@@ -3,7 +3,7 @@
 {
   hardware.uinput.enable = true;
 
-  # Install the uaccess rule with a priority lower than 73
+  # uaccess rule so theclicker can inject clicks while limiting input sniffing to just the mouse inputs to this exact mouse
   services.udev.packages = [
     (pkgs.writeTextFile {
       name = "70-mouse-uaccess.rules";

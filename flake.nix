@@ -8,10 +8,6 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    llm-agents = {
-      url = "github:numtide/llm-agents.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -34,7 +30,7 @@
     };
   };
 
-  outputs = { nixpkgs, home-manager, sops-nix, chaotic, quadra, llm-agents, stylix, yapfast, ... }@inputs: {
+  outputs = { nixpkgs, home-manager, sops-nix, chaotic, quadra, stylix, yapfast, ... }@inputs: {
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       specialArgs = { inherit inputs; }; # enables flake inputs to modules

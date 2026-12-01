@@ -1,5 +1,5 @@
-# modules/desktop/themes.nix
 { pkgs, ... }:
+
 {
   stylix = {
     enable = true;

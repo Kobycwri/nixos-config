@@ -1,4 +1,5 @@
 { pkgs, lib, ... }: # <-- added `lib` for lib.getExe
+
 {
   programs.zed-editor = {
     enable = true;

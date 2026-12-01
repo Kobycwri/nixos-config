@@ -4,10 +4,11 @@
 # can be applied both by the system activation (home-manager.users.main) and
 # standalone (e.g. nix profile or nix build) if desired.
 { ... }:
+
 {
   imports = [
     ./common.nix
-    ./themes.nix
+    ./programs/default.nix
     ./programs/sway.nix
     ./programs/notification.nix
     ./programs/coding.nix

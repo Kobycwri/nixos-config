@@ -7,14 +7,13 @@
 # brightness/temperature controls, screenshot scripts, cursor theme) is added
 # via `wayland.windowManager.sway.extraConfig`.
 { config, pkgs, ... }:
+
 {
   # Sway session dependencies used in key bindings below. Declared via
   # home.packages so they live in the home profile (kept even if sway itself
   # is later disabled); the generated sway config pins their store paths.
   home.packages = with pkgs; [
     broot
-    foot
-    fuzzel
     grim
     slurp
     sway-contrib.grimshot

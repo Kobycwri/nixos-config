@@ -5,6 +5,7 @@
 # system-managed activation and a standalone `nix build .#homeConfigurations
 # ...` always produce identical results.
 { inputs, ... }:
+
 {
   home-manager.useGlobalPkgs = true;
   home-manager.useUserPackages = true;
