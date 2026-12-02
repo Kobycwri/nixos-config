@@ -1,6 +1,12 @@
 { pkgs, ... }:
 
 {
+  home.packages = with pkgs; [
+    gimp
+    krita
+    satty
+  ];
+
   programs.foot.enable = true;
   programs.fuzzel.enable = true;
   programs.btop = {

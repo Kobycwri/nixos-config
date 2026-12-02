@@ -125,6 +125,8 @@
       ### Extra keybindings
       # File browser (keeps the stock $mod+b = splith)
       bindsym ${config.wayland.windowManager.sway.config.modifier}+Shift+b exec ${pkgs.broot}/bin/broot
+      # Screenshot annotation
+      bindsym ${config.wayland.windowManager.sway.config.modifier}+Insert exec wl-paste -t image/png | satty -f -
 
       ### Brightness / color temperature (software, via wl-gammarelay-rs)
       # Decrease brightness

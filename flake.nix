@@ -28,9 +28,13 @@
       url = "github:yapfast/yapfast";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    fleasion = {
+      url = "path:/home/main/fleasion-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { nixpkgs, home-manager, sops-nix, chaotic, quadra, stylix, yapfast, ... }@inputs: {
+  outputs = { nixpkgs, home-manager, sops-nix, chaotic, quadra, stylix, yapfast, fleasion, ... }@inputs: {
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       specialArgs = { inherit inputs; }; # enables flake inputs to modules
