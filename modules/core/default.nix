@@ -8,7 +8,6 @@
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   nix.settings.auto-optimise-store = true;
-  programs.nix-ld.enable = true;
   nixpkgs.config.allowUnfree = true;
   hardware.enableRedistributableFirmware = true;
 
@@ -20,6 +19,7 @@
 
   boot = {
     loader.systemd-boot.enable = true;
+    loader.systemd-boot.configurationLimit = 10;
     loader.efi.canTouchEfiVariables = true;
     kernelPackages = pkgs.linuxPackages_cachyos;
     kernel.sysctl = {

@@ -13,5 +13,6 @@
     ./programs/noctalia.nix
     ./programs/coding.nix
     ./programs/browsers.nix
+    ./programs/steam.nix
   ];
 }

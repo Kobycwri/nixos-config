@@ -1,3 +1,4 @@
+# Fix for faugus-launcher and heroic not supporting an env to reduce compattool duplications
 { pkgs, ... }:
 
 {

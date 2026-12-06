@@ -3,7 +3,7 @@
 {
   programs.zed-editor = {
     enable = true;
-    extensions = [ "nix" "luau" ];
+    extensions = [ "nix" "luau" "lua" ];
 
     # Injected directly into Zed's PATH (replaces the need for nix-ld!)
     extraPackages = with pkgs; [
@@ -23,6 +23,10 @@
       # Luau
       luau-lsp
       stylua
+
+      # Lua
+      lua-language-server
+      lua
 
       # Nix
       nixd
@@ -48,6 +52,25 @@
           formatter.external = {
             command = "stylua";
             arguments = [ "-" ];
+          };
+        };
+        Lua = {
+          format_on_save = "on";
+          formatter.external = {
+            command = "stylua";
+            arguments = [ "-" ];
+          };
+        };
+      };
+
+      lsp = {
+        lua-language-server = {
+          settings = {
+            Lua = {
+              diagnostics = {
+                globals = [ "hl" ];
+              };
+            };
           };
         };
       };

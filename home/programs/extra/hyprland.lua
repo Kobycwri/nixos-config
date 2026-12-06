@@ -3,50 +3,55 @@ local ipc = "noctalia msg "
 
 -- 1. Output
 hl.monitor({
-  output = "HDMI-A-1",
-  mode = "1920x1080@60",
-  position = "0x0",
-  scale = 1,
+	output = "HDMI-A-1",
+	mode = "1920x1080@60",
+	position = "0x0",
+	scale = 1,
 })
 
--- 2. Performance & Stripped Effects (Zero VRAM/Lag on NVIDIA)
+-- 2. Config
 hl.config({
-  general = {
-    gaps_in = 5,
-    gaps_out = 10,
-  },
-  input = {
-    kb_layout = "gb",
-    repeat_delay = 250,
-    repeat_rate = 40,
-    accel_profile = "flat",
-  },
-  decoration = {
-    rounding = 20,
-    rounding_power = 2,
+	general = {
+		gaps_in = 5,
+		gaps_out = 10,
+	},
+	input = {
+		kb_layout = "gb",
+		repeat_delay = 250,
+		repeat_rate = 40,
+		accel_profile = "flat",
+	},
+	decoration = {
+		rounding = 20,
+		rounding_power = 2,
 
-    shadow = {
-      enabled = true,
-      range = 4,
-      render_power = 3,
-      color = 0xee1a1a1a,
-    },
+		shadow = {
+			enabled = true,
+			range = 4,
+			render_power = 3,
+			color = 0xee1a1a1a,
+		},
 
-    blur = {
-      enabled = true,
-      xray = true,
-      size = 3,
-      passes = 2,
-      vibrancy = 0.1696,
-    },
-  },
-  animations = {
-    enabled = true,
-  },
-  misc = {
-    disable_hyprland_logo = true,
-    disable_splash_rendering = true,
-  },
+		blur = {
+			enabled = true,
+			xray = true,
+			size = 3,
+			passes = 2,
+			vibrancy = 0.1696,
+		},
+	},
+	animations = {
+		enabled = true,
+	},
+
+	render = {
+		direct_scanout = true,
+	},
+
+	misc = {
+		disable_hyprland_logo = true,
+		disable_splash_rendering = true,
+	},
 })
 
 -- Workspaces
@@ -58,7 +63,9 @@ hl.workspace_rule({ workspace = "5", monitor = "HDMI-A-1", persistent = true, de
 
 -- 3. Autostart Noctalia on launch
 hl.on("hyprland.start", function()
-  hl.exec_cmd("noctalia")
+	hl.exec_cmd("noctalia")
+	hl.exec_cmd("wl-gammarelay-rs")
+	hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")
 end)
 
 -- 4. Keybindings
@@ -66,7 +73,8 @@ end)
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("foot"))
 hl.bind(mainMod .. " + BackSpace", hl.dsp.window.close())
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
-hl.bind(mainMod .. " + V", hl.dsp.window.toggle_floating())
+hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
 
 -- Focus (Arrows)
 hl.bind(mainMod .. " + Left", hl.dsp.focus({ direction = "l" }))
@@ -80,10 +88,10 @@ hl.bind(mainMod .. " + SHIFT + Right", hl.dsp.window.move({ direction = "r" }))
 hl.bind(mainMod .. " + SHIFT + Up", hl.dsp.window.move({ direction = "u" }))
 hl.bind(mainMod .. " + SHIFT + Down", hl.dsp.window.move({ direction = "d" }))
 
--- Workspaces 1-5
-for i = 1, 5 do
-  hl.bind(mainMod .. " + " .. i, hl.dsp.focus({ workspace = i }))
-  hl.bind(mainMod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
+-- Workspaces 1-9
+for i = 1, 9 do
+	hl.bind(mainMod .. " + " .. i, hl.dsp.focus({ workspace = i }))
+	hl.bind(mainMod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
 end
 
 -- Tools & Screenshots
@@ -92,6 +100,13 @@ hl.bind(mainMod .. " + Insert", hl.dsp.exec_cmd("wl-paste -t image/png | satty -
 hl.bind("Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-region.sh"))
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-window.sh"))
 hl.bind("ALT + Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-full.sh"))
+
+-- Push to Talk (Mouse 4 / BTN_SIDE)
+-- Press to unmute:
+hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0"), { locked = true })
+
+-- Release to mute:
+hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1"), { locked = true, release = true })
 
 -- Media Keys (Playback)
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
@@ -113,27 +128,71 @@ hl.bind("XF86AudioMute", hl.dsp.exec_cmd(ipc .. "volume-mute"))
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(ipc .. "brightness-up"))
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(ipc .. "brightness-down"))
 
+hl.bind(
+	mainMod .. " + XF86AudioMute",
+	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
+	{ locked = true }
+)
+hl.bind(
+	mainMod .. " + XF86AudioRaiseVolume",
+	hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%+"),
+	{ locked = true, repeating = true }
+)
+hl.bind(
+	mainMod .. " + XF86AudioLowerVolume",
+	hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-"),
+	{ locked = true, repeating = true }
+)
+
+hl.bind(
+	mainMod .. " + F5",
+	hl.dsp.exec_cmd("busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateBrightness d -0.02"),
+	{ repeating = true }
+)
+hl.bind(
+	mainMod .. " + F6",
+	hl.dsp.exec_cmd("busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateBrightness d +0.02"),
+	{ repeating = true }
+)
+hl.bind(
+	mainMod .. " + SHIFT + F5",
+	hl.dsp.exec_cmd("busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateTemperature n -100"),
+	{ repeating = true }
+)
+hl.bind(
+	mainMod .. " + SHIFT + F6",
+	hl.dsp.exec_cmd("busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateTemperature n +100"),
+	{ repeating = true }
+)
+
 -- Noctalia Window / Layer Rules
 hl.window_rule({
-  match = { class = "dev.noctalia.Noctalia" },
-  float = true,
-  size = "monitor_w*0.5625 monitor_h*0.85",
+	match = { class = "dev.noctalia.Noctalia" },
+	float = true,
+	size = "monitor_w*0.5625 monitor_h*0.85",
 })
 
 hl.layer_rule({
-  name = "noctalia-no-anim",
-  match = {
-    namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$",
-  },
-  no_anim = true,
+	name = "noctalia-no-anim",
+	match = {
+		namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$",
+	},
+	no_anim = true,
 })
 
 hl.layer_rule({
-  name = "noctalia-blur",
-  match = {
-    namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$",
-  },
-  ignore_alpha = 0.5,
-  blur = true,
-  blur_popups = true,
+	name = "noctalia-blur",
+	match = {
+		namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$",
+	},
+	ignore_alpha = 0.5,
+	blur = true,
+	blur_popups = true,
+})
+
+-- Gamescope rule for low-latency integer scaling
+hl.window_rule({
+	match = { class = "^gamescope$" },
+	fullscreen = true,
+	immediate = true, -- Enables tearing/immediate flips for zero input lag
 })

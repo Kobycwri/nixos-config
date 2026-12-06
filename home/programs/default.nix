@@ -5,6 +5,16 @@
     gimp
     krita
     satty
+    theclicker
+    librewolf
+    wl-clipboard
+    playerctl
+    grim
+    grimblast
+    slurp
+    wayfreeze
+    wiremix
+    wl-gammarelay-rs
   ];
 
   programs.foot.enable = true;

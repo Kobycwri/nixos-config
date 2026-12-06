@@ -11,8 +11,8 @@
     open = true;
     branch = "latest";
   };
+
   hardware.graphics = {
     enable = true;
-    enable32Bit = true;
   };
 }
