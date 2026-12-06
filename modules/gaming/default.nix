@@ -9,7 +9,6 @@
     prismlauncher
     inputs.quadra.packages.${pkgs.stdenv.hostPlatform.system}.quadra
     inputs.nightcap.packages.${pkgs.stdenv.hostPlatform.system}.default
-    inputs.fleasion.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
   programs.steam.enable = true;

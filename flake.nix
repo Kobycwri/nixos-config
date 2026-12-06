@@ -12,6 +12,10 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    noctalia = {
+      url = "github:noctalia-dev/noctalia";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     quadra = {
       url = "github:QuadraHQ/quadra";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -28,13 +32,9 @@
       url = "github:yapfast/yapfast";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    fleasion = {
-      url = "path:/home/main/fleasion-flake";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
-  outputs = { nixpkgs, home-manager, sops-nix, chaotic, quadra, stylix, yapfast, fleasion, ... }@inputs: {
+  outputs = { nixpkgs, home-manager, sops-nix, noctalia, chaotic, quadra, stylix, yapfast, ... }@inputs: {
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       specialArgs = { inherit inputs; }; # enables flake inputs to modules

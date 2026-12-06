@@ -9,8 +9,8 @@
   imports = [
     ./common.nix
     ./programs/default.nix
-    ./programs/sway.nix
-    ./programs/notification.nix
+    ./programs/hyprland.nix
+    ./programs/noctalia.nix
     ./programs/coding.nix
     ./programs/browsers.nix
   ];

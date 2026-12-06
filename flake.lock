@@ -163,24 +163,6 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1794427683,
-        "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
-        "owner": "numtide",
-        "repo": "flake-utils",
-        "rev": "cd489559845d81f673a12885576016c65cbe9363",
-        "type": "github"
-      },
-      "original": {
-        "owner": "numtide",
-        "repo": "flake-utils",
-        "type": "github"
-      }
-    },
-    "flake-utils_2": {
-      "inputs": {
-        "systems": "systems_2"
-      },
-      "locked": {
         "lastModified": 1791914995,
         "narHash": "sha256-Zf/xfQEAasnwnmEfHqW/4hjDE/s44yn2hD4RuVIZRjA=",
         "owner": "numtide",
@@ -191,42 +173,6 @@
       "original": {
         "owner": "numtide",
         "repo": "flake-utils",
-        "type": "github"
-      }
-    },
-    "fleasion": {
-      "inputs": {
-        "flake-utils": "flake-utils",
-        "fleasionSrc": "fleasionSrc",
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1796226185,
-        "narHash": "sha256-3D79TX2511qb3eYWVNXNBmtw+7E7492tkt+pOjgiZ2s=",
-        "path": "/home/main/fleasion-flake",
-        "type": "path"
-      },
-      "original": {
-        "path": "/home/main/fleasion-flake",
-        "type": "path"
-      }
-    },
-    "fleasionSrc": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1792509177,
-        "narHash": "sha256-YOd1owvP6Ag41JTydYHcekSVRQl3/wVRrL816WU8Xqs=",
-        "owner": "fleasion",
-        "repo": "Fleasion",
-        "rev": "2f8518388ceace00b430d0382556a8d184ddc95b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "fleasion",
-        "ref": "v2.4.1",
-        "repo": "Fleasion",
         "type": "github"
       }
     },
@@ -371,6 +317,26 @@
         "type": "github"
       }
     },
+    "noctalia": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796348078,
+        "narHash": "sha256-ALs9IZaPgUSIIUADFcVicxCC1TZwCaqDGbnaW1IbmmU=",
+        "owner": "noctalia-dev",
+        "repo": "noctalia",
+        "rev": "2ddbb8b640534d74821305731b39848ed922d26f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "noctalia-dev",
+        "repo": "noctalia",
+        "type": "github"
+      }
+    },
     "nur": {
       "inputs": {
         "flake-parts": [
@@ -398,7 +364,7 @@
     },
     "quadra": {
       "inputs": {
-        "flake-utils": "flake-utils_2",
+        "flake-utils": "flake-utils",
         "nixpkgs": [
           "nixpkgs"
         ]
@@ -420,10 +386,10 @@
     "root": {
       "inputs": {
         "chaotic": "chaotic",
-        "fleasion": "fleasion",
         "home-manager": "home-manager_2",
         "nightcap": "nightcap",
         "nixpkgs": "nixpkgs_2",
+        "noctalia": "noctalia",
         "quadra": "quadra",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
@@ -484,7 +450,7 @@
           "nixpkgs"
         ],
         "nur": "nur",
-        "systems": "systems_3",
+        "systems": "systems_2",
         "tinted-kitty": "tinted-kitty",
         "tinted-schemes": "tinted-schemes",
         "tinted-tmux": "tinted-tmux",
@@ -506,21 +472,6 @@
     },
     "systems": {
       "locked": {
-        "lastModified": 1791244623,
-        "narHash": "sha256-uuanbkFk8a313Zfrxdcz8Us/yQtaxNnKJtX8v0ZPpd8=",
-        "owner": "nix-systems",
-        "repo": "default",
-        "rev": "d36eeed142f88b5a636f2e3856a53c61654cf29b",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-systems",
-        "repo": "default",
-        "type": "github"
-      }
-    },
-    "systems_2": {
-      "locked": {
         "lastModified": 1681028828,
         "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
         "owner": "nix-systems",
@@ -534,7 +485,7 @@
         "type": "github"
       }
     },
-    "systems_3": {
+    "systems_2": {
       "locked": {
         "lastModified": 1774449309,
         "narHash": "sha256-brhZ8DmuGtzkCYHJg4HEd602amKm89Y9ytsFZ5uWD1w=",
