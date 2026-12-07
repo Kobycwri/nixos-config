@@ -36,9 +36,13 @@
       url = "github:numtide/llm-agents.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    nix-index-database = {
+      url = "github:nix-community/nix-index-database";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { nixpkgs, home-manager, sops-nix, noctalia, chaotic, quadra, stylix, yapfast, llm-agents, ... }@inputs: {
+  outputs = { nixpkgs, home-manager, sops-nix, noctalia, chaotic, quadra, stylix, yapfast, llm-agents, nix-index-database, ... }@inputs: {
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       specialArgs = { inherit inputs; }; # enables flake inputs to modules
