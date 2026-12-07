@@ -1,9 +1,11 @@
-{ pkgs, lib, ... }: # <-- added `lib` for lib.getExe
-
 {
+  pkgs,
+  lib,
+  ...
+}: {
   programs.zed-editor = {
     enable = true;
-    extensions = [ "nix" "luau" "lua" ];
+    extensions = ["nix" "luau" "lua"];
 
     # Injected directly into Zed's PATH (replaces the need for nix-ld!)
     extraPackages = with pkgs; [
@@ -42,23 +44,23 @@
 
       languages = {
         Nix = {
-          language_servers = [ "nixd" "!nil" ];
+          language_servers = ["nixd" "!nil"];
           formatter.external = {
             command = "nixfmt";
-            arguments = [ "--quiet" "--" ];
+            arguments = ["--quiet" "--"];
           };
         };
         Luau = {
           formatter.external = {
             command = "stylua";
-            arguments = [ "-" ];
+            arguments = ["-"];
           };
         };
         Lua = {
           format_on_save = "on";
           formatter.external = {
             command = "stylua";
-            arguments = [ "-" ];
+            arguments = ["-"];
           };
         };
       };
@@ -68,7 +70,7 @@
           settings = {
             Lua = {
               diagnostics = {
-                globals = [ "hl" ];
+                globals = ["hl"];
               };
             };
           };

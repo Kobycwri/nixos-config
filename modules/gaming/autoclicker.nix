@@ -1,6 +1,4 @@
-{ pkgs, ... }:
-
-{
+{pkgs, ...}: {
   hardware.uinput.enable = true;
 
   # uaccess rule so theclicker can inject clicks while limiting input sniffing to just the mouse inputs to this exact mouse

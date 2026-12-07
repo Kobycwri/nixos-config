@@ -1,6 +1,4 @@
-{ pkgs, ... }:
-
-{
+{pkgs, ...}: {
   stylix = {
     enable = true;
     autoEnable = true;
@@ -46,6 +44,6 @@
 
   console = {
     font = "Lat2-Terminus16";
-    packages = [ pkgs.terminus_font ];
+    packages = [pkgs.terminus_font];
   };
 }

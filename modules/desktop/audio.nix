@@ -1,6 +1,4 @@
-{ ... }:
-
-{
+{...}: {
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
 
@@ -16,9 +14,9 @@
     "monitor.alsa.rules" = [
       {
         matches = [
-          { "device.name" = "~alsa_card.usb-0d8c_C-Media.*"; }
-          { "device.vendor.id" = "usb:0d8c"; }
-          { "device.product.id" = "0x000c"; }
+          {"device.name" = "~alsa_card.usb-0d8c_C-Media.*";}
+          {"device.vendor.id" = "usb:0d8c";}
+          {"device.product.id" = "0x000c";}
         ];
         actions = {
           update-props = {

@@ -1,8 +1,5 @@
-# modules/hardware/nvidia.nix
-{ ... }:
-
-{
-  services.xserver.videoDrivers = [ "nvidia" ];
+{...}: {
+  services.xserver.videoDrivers = ["nvidia"];
   hardware.nvidia = {
     nvidiaSettings = true;
     modesetting.enable = true;

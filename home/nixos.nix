@@ -1,11 +1,9 @@
-# Host-specific user configuration for home-manager.
+# Home-manager entry point for the `main` user.
 #
-# Imported from the flake (homeConfigurations."main@nixos") so the same module
-# can be applied both by the system activation (home-manager.users.main) and
-# standalone (e.g. nix profile or nix build) if desired.
-{ ... }:
-
-{
+# Imported from the flake (homeConfigurations."main@nixos") and from
+# hosts/nixos/home-manager.nix, so the same modules describe the profile both
+# when the system activates it and when it is built standalone.
+{lib, ...}: {
   imports = [
     ./common.nix
     ./programs/default.nix
@@ -15,4 +13,9 @@
     ./programs/browsers.nix
     ./programs/steam.nix
   ];
+
+  # Supplied by the NixOS user definition when activated through the system;
+  # only the standalone output needs these to be spelled out.
+  home.username = lib.mkDefault "main";
+  home.homeDirectory = lib.mkDefault "/home/main";
 }

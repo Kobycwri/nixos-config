@@ -42,10 +42,22 @@
     };
   };
 
-  outputs = { nixpkgs, home-manager, sops-nix, noctalia, chaotic, quadra, stylix, yapfast, llm-agents, nix-index-database, ... }@inputs: {
-    nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
+  outputs = {
+    nixpkgs,
+    home-manager,
+    sops-nix,
+    noctalia,
+    chaotic,
+    quadra,
+    stylix,
+    yapfast,
+    llm-agents,
+    nix-index-database,
+    ...
+  } @ inputs: let
+    system = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
-      specialArgs = { inherit inputs; }; # enables flake inputs to modules
+      specialArgs = {inherit inputs;}; # enables flake inputs to modules
       modules = [
         ./hosts/nixos
         sops-nix.nixosModules.sops
@@ -54,10 +66,16 @@
         inputs.chaotic.nixosModules.default
       ];
     };
+  in {
+    nixosConfigurations.nixos = system;
 
+    # Standalone home-manager output. The system applies the same modules via
+    # home-manager.users.main (hosts/nixos/home-manager.nix); this entry only
+    # exists so the profile can be built/evaluated on its own.
     homeConfigurations."main@nixos" = home-manager.lib.homeManagerConfiguration {
-      specialArgs = { inputs = inputs; };
-      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      # Reuse the system's package set so both paths see identical packages.
+      pkgs = system.pkgs;
+      extraSpecialArgs = {inherit inputs;};
       modules = [
         ./home/nixos.nix
       ];
