@@ -1,2 +1,9 @@
+# Build outputs
 result
 result-*
+
+# Local tool state (machine-specific, not reproducible configuration)
+/.freebuff/
+
+# Editor temp files
+*.swp
