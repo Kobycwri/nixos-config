@@ -4,9 +4,9 @@ local ipc = "noctalia msg "
 -- 1. Output
 hl.monitor({
 	output = "HDMI-A-1",
-	mode = "1920x1080@60",
+	mode = "3840x2160@60",
 	position = "0x0",
-	scale = 1,
+	scale = 1.5,
 })
 
 -- 2. Config
@@ -195,4 +195,13 @@ hl.window_rule({
 	match = { class = "^gamescope$" },
 	fullscreen = true,
 	immediate = true, -- Enables tearing/immediate flips for zero input lag
+})
+
+-- Fix screenshot animation issues
+hl.layer_rule({
+	name = "screenshot-no-anim",
+	match = {
+		namespace = "^(wayfreeze|selection)$",
+	},
+	no_anim = true,
 })

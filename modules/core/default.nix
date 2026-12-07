@@ -15,6 +15,7 @@
     isNormalUser = true;
     description = "main";
     extraGroups = [ "wheel" ];
+    shell = pkgs.nushell;
   };
 
   boot = {
@@ -52,6 +53,24 @@
 
   console.keyMap = "uk";
 
+  # Nushell test
+  programs.nushell.enable = true;
+
+  # Use the ever more smaller dash
+  environment.binsh = "${pkgs.dash}/bin/dash";
+
+  programs.starship = {
+      enable = true;
+      # You can customize settings directly in Nix if you want:
+      settings = {
+        add_newline = false; # Don't print an empty line before the prompt
+        nix_shell = {
+          symbol = "❄️ ";
+          format = "via [$symbol\\($name\\)]($style) ";
+        };
+      };
+    };
+
   environment.systemPackages = with pkgs; [
     wget
     git
@@ -60,5 +79,12 @@
     fastfetch
     nvtop
     android-tools
+    unzip
+    _7zz
+    libarchive
+    dust
+    compsize
+    dash
+    bash
   ];
 }

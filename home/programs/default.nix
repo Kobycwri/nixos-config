@@ -15,6 +15,7 @@
     wayfreeze
     wiremix
     wl-gammarelay-rs
+    rayburst
   ];
 
   programs.foot.enable = true;

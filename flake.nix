@@ -21,7 +21,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nightcap = {
-      url = "github:CoderDayton/nightcap";
+      url = "github:CoderDayton/nightcap-mac";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     stylix = {
