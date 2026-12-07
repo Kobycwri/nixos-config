@@ -9,6 +9,7 @@
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
   nix.settings.auto-optimise-store = true;
   nixpkgs.config.allowUnfree = true;
+  programs.nix-ld.enable = true;
   hardware.enableRedistributableFirmware = true;
 
   users.users."main" = {

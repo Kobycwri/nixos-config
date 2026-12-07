@@ -9,6 +9,7 @@
     ../../modules/desktop
     ../../modules/gaming
     ../../modules/services
+    ../../modules/agents
     ./home-manager.nix
   ];
 
