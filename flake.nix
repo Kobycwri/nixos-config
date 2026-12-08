@@ -64,9 +64,10 @@
     # Tooling outputs are not part of the system, so they take a plain package
     # set instead of `nixos.pkgs`: that keeps an error in any module from
     # breaking `nix fmt`/`nix develop`, and keeps the module system from having
-    # to evaluate for outputs that do not need it. They are published for both
-    # desktop architectures so naming one explicitly works on either machine.
-    toolSystems = ["x86_64-linux" "aarch64-linux"];
+    # to evaluate for outputs that do not need it. They are keyed by the host's
+    # architecture, so `nix flake check` does not warn about systems that cannot
+    # be built here.
+    toolSystems = [system];
     forToolSystems = f: nixpkgs.lib.genAttrs toolSystems (s: f nixpkgs.legacyPackages.${s});
 
     # The same plain package set, for this host's architecture.
@@ -84,22 +85,17 @@
       # evaluation).
       toplevel = nixos.config.system.build.toplevel;
 
-      # Fails when a tracked .nix file is not alejandra-formatted.
+      # Fails when a tracked .nix file is not alejandra-formatted. The tools
+      # only read, so the source is checked in place instead of being copied.
       formatting = pkgs.runCommandLocal "check-formatting" {nativeBuildInputs = [pkgs.alejandra];} ''
-        cp -r ${./.} src
-        chmod -R u+w src
-        cd src
-        alejandra --check .
+        alejandra --check ${./.}
         touch $out
       '';
 
       # deadnix reports unused bindings, statix reports anti-patterns.
       lint = pkgs.runCommandLocal "check-lint" {nativeBuildInputs = [pkgs.deadnix pkgs.statix];} ''
-        cp -r ${./.} src
-        chmod -R u+w src
-        cd src
-        deadnix --fail .
-        statix check .
+        deadnix --fail ${./.}
+        statix check ${./.}
         touch $out
       '';
 
@@ -107,25 +103,23 @@
       # `git ls-files` is unavailable in the store copy, so every .sh file in
       # the tree is linted by path instead.
       shellcheck = pkgs.runCommandLocal "check-shellcheck" {nativeBuildInputs = [pkgs.shellcheck];} ''
-        cp -r ${./.} src
-        chmod -R u+w src
-        cd src
-        find . -name '*.sh' -print0 | xargs -0 --no-run-if-empty shellcheck
+        find ${./.} -name '*.sh' -print0 | xargs -0 --no-run-if-empty shellcheck
         touch $out
       '';
 
       # Hyprland reads hyprland.lua through `builtins.readFile`, which Nix sees
       # as an opaque string, so a syntax error in it would otherwise only
-      # surface at login.
+      # surface at login. Every .lua under extra/ is checked, so adding or
+      # renaming one needs no change here.
       lua = pkgs.runCommandLocal "check-lua" {nativeBuildInputs = [pkgs.lua5_4];} ''
-        luac -p ${./home/programs/extra/hyprland.lua}
+        find ${./home/programs/extra} -name '*.lua' -exec luac -p {} +
         touch $out
       '';
     };
 
     # `nix run .#check` runs the repository's own checks against the working
     # tree (a store copy could not see or dry-build uncommitted changes).
-    apps = nixpkgs.lib.genAttrs toolSystems (_: {
+    apps = forToolSystems (_: {
       check = {
         type = "app";
         program = "${./scripts/check.sh}";

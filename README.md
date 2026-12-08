@@ -95,6 +95,12 @@ them from their caches. The trade-off is one extra nixpkgs source tree each.
 are absent from or older in nixpkgs. Removing an input means removing its
 consumer as well.
 
+Because of that split, update selectively: `nix flake update nixpkgs` bumps the
+root package set (`home-manager`, `sops-nix`, `stylix`, `llm-agents` and
+`nix-index-database` follow it), while each pinned input only moves when named —
+`nix flake update chaotic`, `nix flake update quadra`, and so on. A bare
+`nix flake update` updates everything at once, which defeats the pins.
+
 ## Secrets
 
 `secrets/secrets.yaml` is sops-encrypted to the age key in `.sops.yaml`. The
@@ -115,8 +121,8 @@ The GitHub token is exposed to Nix only through a rendered template included by
   `~/.scripts/<name>`. Add a script there, `chmod +x` it (the store keeps the
   source mode), and reference it by absolute path.
 - `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
-  typecheck it; the `lua` check in `flake.nix` runs `luac -p` on it, and
-  `hyprctl reload` applies edits.
+  typecheck it; the `lua` check in `flake.nix` runs `luac -p` on every `.lua`
+  under `extra/`, and `hyprctl reload` applies edits.
 
 ## Commands
 
