@@ -48,12 +48,10 @@
     sops-nix,
     ...
   } @ inputs: let
-    # Single source of truth for the host platform: hardware.nix no longer
-    # declares it, so changing this one line retargets the whole flake.
-    system = "x86_64-linux";
-
+    # No `system` argument: `nixosSystem` takes the platform from the host's own
+    # `nixpkgs.hostPlatform` (hosts/nixos/default.nix), so an arm64 machine is
+    # another host directory rather than an edit to this file.
     nixos = nixpkgs.lib.nixosSystem {
-      inherit system;
       specialArgs = {inherit inputs;}; # enables flake inputs to modules
       modules = [
         ./hosts/nixos
@@ -64,7 +62,10 @@
       ];
     };
 
-    pkgs = nixpkgs.legacyPackages.${system};
+    # The host's evaluated package set and platform drive the flake's other
+    # outputs, so there is nothing to keep in sync by hand.
+    inherit (nixos) pkgs;
+    system = pkgs.stdenv.hostPlatform.system;
   in {
     nixosConfigurations.nixos = nixos;
 
@@ -94,6 +95,25 @@
         statix check .
         touch $out
       '';
+
+      # shellcheck lints the scripts home-manager installs and check.sh itself.
+      # `git ls-files` is unavailable in the store copy, so every .sh file in
+      # the tree is linted by path instead.
+      shellcheck = pkgs.runCommandLocal "check-shellcheck" {nativeBuildInputs = [pkgs.shellcheck];} ''
+        cp -r ${./.} src
+        chmod -R u+w src
+        cd src
+        find . -name '*.sh' -print0 | xargs -0 --no-run-if-empty shellcheck
+        touch $out
+      '';
+
+      # Hyprland reads hyprland.lua through `builtins.readFile`, which Nix sees
+      # as an opaque string, so a syntax error in it would otherwise only
+      # surface at login.
+      lua = pkgs.runCommandLocal "check-lua" {nativeBuildInputs = [pkgs.lua5_4];} ''
+        luac -p ${./home/programs/extra/hyprland.lua}
+        touch $out
+      '';
     };
 
     # `nix run .#check` runs the repository's own checks against the working
@@ -104,15 +124,19 @@
     };
 
     # `nix develop` provides the tools the checks use, plus jq and
-    # desktop-file-utils for inspecting what the configuration generates.
+    # desktop-file-utils for inspecting what the configuration generates, and
+    # nvd for diffing two store closures after a rebuild.
     devShells.${system}.default = pkgs.mkShell {
       packages = with pkgs; [
         alejandra
         deadnix
         desktop-file-utils
         jq
+        lua5_4
         nix-index
         nom
+        nvd
+        shellcheck
         statix
       ];
     };

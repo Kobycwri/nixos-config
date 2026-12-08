@@ -9,6 +9,8 @@
     satty
     theclicker
     librewolf
+    # notify-send, for theclicker-toggle.sh's started/stopped feedback.
+    libnotify
     wl-clipboard
     playerctl
     grim

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Repository checks: format, evaluate, dry-build.
+# Repository checks: format, evaluate, lint, dry-build.
 #
 # Run from anywhere inside the repo (`./scripts/check.sh`, `nix run .#check`) or
-# pass --fast to stop after evaluation instead of building the system.
+# pass --fast to skip the system dry-build.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -18,7 +18,15 @@ echo "== formatting =="
 alejandra --check .
 
 echo "== evaluation =="
+# --no-build only evaluates the checks, so they are built for real below.
 nix flake check --no-build
+
+# The fast checks. `toplevel` is left out because the dry-build builds it
+# anyway, and `formatting` already ran above. The arch comes from the host, not
+# from this script.
+echo "== checks =="
+system=$(nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system)
+nix build --no-link .#checks."$system".{lint,shellcheck,lua}
 
 if [ "${1:-}" = "--fast" ]; then
   echo "== dry-build skipped (--fast) =="

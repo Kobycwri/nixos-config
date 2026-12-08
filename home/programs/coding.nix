@@ -33,7 +33,7 @@
 
       # Nix
       nixd
-      nixfmt
+      alejandra
     ];
 
     userSettings = {
@@ -46,9 +46,11 @@
       languages = {
         Nix = {
           language_servers = ["nixd" "!nil"];
+          # The same formatter `alejandra --check` in scripts/check.sh
+          # enforces, so saving in Zed cannot break the formatting check.
           formatter.external = {
-            command = "nixfmt";
-            arguments = ["--quiet" "--"];
+            command = "alejandra";
+            arguments = ["--quiet" "-"];
           };
         };
         Luau = {
