@@ -14,11 +14,9 @@
     pkgs.nix-output-monitor
   ];
 
-  programs.nix-index.enable = true;
-
-  # Command-not-found suggestions come from nix-index here: the bash/zsh/fish
-  # hooks are on by default and search the prebuilt nix-index-database.
-  # nixpkgs' own programs.command-not-found is mutually exclusive with them
-  # and cannot work anyway, since it needs a programs.sqlite that only channel
+  # nix-index-database's module enables programs.nix-index itself, with the
+  # prebuilt database, and turns off command-not-found. nixpkgs' own
+  # programs.command-not-found is mutually exclusive with those hooks and
+  # cannot work anyway, since it needs a programs.sqlite that only channel
   # tarballs ship and a flake input does not have.
 }

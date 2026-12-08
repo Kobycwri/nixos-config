@@ -15,17 +15,8 @@
     # Ensure important programs are provided by home-manager rather than the
     # system configuration, so the two cannot drift apart.
     packages = [
-      (inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (oldAttrs: {
-        # Build yapfast against its bundled AWS-LC instead of the system one.
-        dontCargoUseSystemLibs = true;
-
-        # aws-lc-sys compiles that bundled C library with cmake.
-        nativeBuildInputs =
-          (oldAttrs.nativeBuildInputs or [])
-          ++ [
-            pkgs.cmake
-          ];
-      }))
+      # Upstream already builds against its bundled AWS-LC with cmake.
+      inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default
     ];
   };
 }
