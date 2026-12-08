@@ -83,12 +83,17 @@ scripts/check.sh       the repository's checks (see Commands)
 
 ## Inputs
 
-All inputs are pinned in `flake.lock` and follow the root `nixpkgs` (and
-home-manager follows it too), so there is exactly one nixpkgs source tree.
-`chaotic` is what provides the CachyOS kernel and Proton builds; `quadra`,
-`nightcap`, `yapfast`, `llm-agents` and `nix-index-database` are packages and
-modules that are absent from or older in nixpkgs. Removing an
-input means removing its consumer as well.
+All inputs are pinned in `flake.lock`. The inputs that only configure things
+(`home-manager`, `sops-nix`, `stylix`, and the bin/copy-only `llm-agents` and
+`nix-index-database`) follow the root `nixpkgs`. The ones that ship built
+packages (`chaotic`, `quadra`, `nightcap`, `yapfast`) keep their own pin: a
+derivation's hash includes its nixpkgs, so following would recompile them —
+including the CachyOS kernel — on every nixpkgs bump rather than substituting
+them from their caches. The trade-off is one extra nixpkgs source tree each.
+`chaotic` provides the CachyOS kernel and Proton builds; `quadra`, `nightcap`,
+`yapfast`, `llm-agents` and `nix-index-database` are packages and modules that
+are absent from or older in nixpkgs. Removing an input means removing its
+consumer as well.
 
 ## Secrets
 

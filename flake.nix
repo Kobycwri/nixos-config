@@ -3,11 +3,15 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Everything below that ships packages keeps its own nixpkgs pin instead of
+    # following the root one. A derivation's identity includes its build inputs,
+    # so following would give every package here a new hash on each nixpkgs
+    # bump: the CachyOS kernel and Proton would miss chaotic's cache, and
+    # yapfast, Quadra and nightcap would recompile from source. Pinning lets
+    # them be substituted and only rebuilds them when their own input moves.
+    # The cost is one extra nixpkgs source tree per input.
     chaotic = {
       url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
-      # Only chaotic's NixOS module is imported, so its own nixpkgs and
-      # home-manager pins would otherwise be locked as extra source trees.
-      inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
     home-manager = {
@@ -18,22 +22,13 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    quadra = {
-      url = "github:QuadraHQ/quadra";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    nightcap = {
-      url = "github:CoderDayton/nightcap-mac";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    quadra.url = "github:QuadraHQ/quadra";
+    nightcap.url = "github:CoderDayton/nightcap-mac";
     stylix = {
       url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    yapfast = {
-      url = "github:yapfast/yapfast";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    yapfast.url = "github:yapfast/yapfast";
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
       inputs.nixpkgs.follows = "nixpkgs";
