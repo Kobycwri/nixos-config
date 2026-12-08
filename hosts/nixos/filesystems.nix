@@ -1,7 +1,6 @@
 {
-  # Mount options for the three Btrfs mount points declared in
-  # hardware-configuration.nix. NixOS merges these with the "subvol=home" and
-  # "subvol=nix" options already set there.
+  # Mount options for the three Btrfs mount points declared in hardware.nix.
+  # NixOS merges these with the "subvol=home" and "subvol=nix" options set there.
   # (Use "compress-force=zstd:1" instead if you prefer maximum space savings.)
   fileSystems."/".options = ["compress=zstd:1" "noatime"];
   fileSystems."/home".options = ["compress=zstd:1" "noatime"];
