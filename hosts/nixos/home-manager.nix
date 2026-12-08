@@ -7,9 +7,9 @@
 {inputs, ...}: {
   home-manager.useGlobalPkgs = true;
   home-manager.useUserPackages = true;
+  home-manager.extraSpecialArgs = {inherit inputs;};
   # On activation, move pre-existing (non-HM) files to a .bak copy instead
   # of aborting the whole activation when a managed path is occupied.
-  home-manager.extraSpecialArgs = {inherit inputs;};
   home-manager.backupFileExtension = "bak";
   home-manager.users.main = import ../../home/nixos.nix;
 }

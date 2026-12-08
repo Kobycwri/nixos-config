@@ -7,7 +7,8 @@
     enable = true;
     extensions = ["nix" "luau" "lua"];
 
-    # Injected directly into Zed's PATH (replaces the need for nix-ld!)
+    # Exposed on Zed's own PATH so its built-in tooling and LSPs find them
+    # without nix-ld (which only serves binaries run outside the sandbox).
     extraPackages = with pkgs; [
       # Needed by Zed itself (settings.json / built-in tooling)
       nodejs

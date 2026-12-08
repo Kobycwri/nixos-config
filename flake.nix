@@ -55,8 +55,12 @@
     nix-index-database,
     ...
   } @ inputs: let
-    system = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
+    # Single source of truth for the host platform: hardware.nix no longer
+    # declares it, so changing this one line retargets the whole flake.
+    system = "x86_64-linux";
+
+    nixos = nixpkgs.lib.nixosSystem {
+      inherit system;
       specialArgs = {inherit inputs;}; # enables flake inputs to modules
       modules = [
         ./hosts/nixos
@@ -66,15 +70,35 @@
         inputs.chaotic.nixosModules.default
       ];
     };
+
+    pkgs = nixpkgs.legacyPackages.${system};
   in {
-    nixosConfigurations.nixos = system;
+    nixosConfigurations.nixos = nixos;
+
+    # `nix fmt` formats the tree with the same tool `alejandra .` uses.
+    formatter.${system} = pkgs.alejandra;
+
+    checks.${system} = {
+      # `nix flake check` builds the full system (use --no-build to stop after
+      # evaluation).
+      toplevel = nixos.config.system.build.toplevel;
+
+      # Fails when a tracked .nix file is not alejandra-formatted.
+      formatting = pkgs.runCommandLocal "check-formatting" {nativeBuildInputs = [pkgs.alejandra];} ''
+        cp -r ${./.} src
+        chmod -R u+w src
+        cd src
+        alejandra --check .
+        touch $out
+      '';
+    };
 
     # Standalone home-manager output. The system applies the same modules via
     # home-manager.users.main (hosts/nixos/home-manager.nix); this entry only
     # exists so the profile can be built/evaluated on its own.
     homeConfigurations."main@nixos" = home-manager.lib.homeManagerConfiguration {
       # Reuse the system's package set so both paths see identical packages.
-      pkgs = system.pkgs;
+      pkgs = nixos.pkgs;
       extraSpecialArgs = {inherit inputs;};
       modules = [
         ./home/nixos.nix

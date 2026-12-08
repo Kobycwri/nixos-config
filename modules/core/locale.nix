@@ -14,10 +14,7 @@
     LC_TIME = "en_GB.UTF-8";
   };
 
-  services.xserver.xkb = {
-    layout = "gb";
-    variant = "";
-  };
-
+  # X11 is not enabled, so the console is the only place this system needs a
+  # keymap; Hyprland sets its own layout in home/programs/extra/hyprland.lua.
   console.keyMap = "uk";
 }
