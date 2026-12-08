@@ -17,10 +17,10 @@
     ./home-manager.nix
   ];
 
-  # The one place this host's architecture is set. `nixosSystem` in flake.nix
-  # takes no `system`, so it is read from here; an arm64 machine only needs its
-  # own hardware modules and this line.
-  nixpkgs.hostPlatform = "x86_64-linux";
+  # The one place this host's architecture is set (./platform.nix).
+  # `nixosSystem` in flake.nix takes no `system`, so it is read from here; an
+  # arm64 machine only needs its own hardware modules and that file.
+  nixpkgs.hostPlatform = import ./platform.nix;
 
   system.stateVersion = "26.05";
 }

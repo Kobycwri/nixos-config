@@ -48,9 +48,11 @@
     sops-nix,
     ...
   } @ inputs: let
-    # No `system` argument: `nixosSystem` takes the platform from the host's own
-    # `nixpkgs.hostPlatform` (hosts/nixos/default.nix), so an arm64 machine is
-    # another host directory rather than an edit to this file.
+    # The platform lives in the host directory, not here. hosts/nixos/default.nix
+    # sets `nixpkgs.hostPlatform` from the same file, so the two cannot disagree
+    # and `nixosSystem` needs no `system` argument.
+    system = import ./hosts/nixos/platform.nix;
+
     nixos = nixpkgs.lib.nixosSystem {
       specialArgs = {inherit inputs;}; # enables flake inputs to modules
       modules = [
@@ -62,16 +64,24 @@
       ];
     };
 
-    # The host's evaluated package set and platform drive the flake's other
-    # outputs, so there is nothing to keep in sync by hand.
-    inherit (nixos) pkgs;
-    system = pkgs.stdenv.hostPlatform.system;
+    # Tooling outputs are not part of the system, so they take a plain package
+    # set instead of `nixos.pkgs`: that keeps an error in any module from
+    # breaking `nix fmt`/`nix develop`, and keeps the module system from having
+    # to evaluate for outputs that do not need it. They are published for both
+    # desktop architectures so naming one explicitly works on either machine.
+    toolSystems = ["x86_64-linux" "aarch64-linux"];
+    forToolSystems = f: nixpkgs.lib.genAttrs toolSystems (s: f nixpkgs.legacyPackages.${s});
+
+    # The same plain package set, for this host's architecture.
+    pkgs = nixpkgs.legacyPackages.${system};
   in {
     nixosConfigurations.nixos = nixos;
 
     # `nix fmt` formats the tree with the same tool `alejandra .` uses.
-    formatter.${system} = pkgs.alejandra;
+    formatter = forToolSystems (p: p.alejandra);
 
+    # Keyed by the host's platform because `toplevel` only builds for the
+    # machine this configuration describes.
     checks.${system} = {
       # `nix flake check` builds the full system (use --no-build to stop after
       # evaluation).
@@ -118,28 +128,33 @@
 
     # `nix run .#check` runs the repository's own checks against the working
     # tree (a store copy could not see or dry-build uncommitted changes).
-    apps.${system}.check = {
-      type = "app";
-      program = "${./scripts/check.sh}";
-    };
+    apps = nixpkgs.lib.genAttrs toolSystems (_: {
+      check = {
+        type = "app";
+        program = "${./scripts/check.sh}";
+        meta.description = "Run the repository's checks against the working tree";
+      };
+    });
 
     # `nix develop` provides the tools the checks use, plus jq and
     # desktop-file-utils for inspecting what the configuration generates, and
     # nvd for diffing two store closures after a rebuild.
-    devShells.${system}.default = pkgs.mkShell {
-      packages = with pkgs; [
-        alejandra
-        deadnix
-        desktop-file-utils
-        jq
-        lua5_4
-        nix-index
-        nom
-        nvd
-        shellcheck
-        statix
-      ];
-    };
+    devShells = forToolSystems (p: {
+      default = p.mkShell {
+        packages = with p; [
+          alejandra
+          deadnix
+          desktop-file-utils
+          jq
+          lua5_4
+          nix-index
+          nom
+          nvd
+          shellcheck
+          statix
+        ];
+      };
+    });
 
     # Standalone home-manager output. The system applies the same modules via
     # home-manager.users.main (hosts/nixos/home-manager.nix); this entry only

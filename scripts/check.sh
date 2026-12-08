@@ -22,10 +22,11 @@ echo "== evaluation =="
 nix flake check --no-build
 
 # The fast checks. `toplevel` is left out because the dry-build builds it
-# anyway, and `formatting` already ran above. The arch comes from the host, not
-# from this script.
-echo "== checks =="
+# anyway, and `formatting` already ran above. The platform comes from the host,
+# not from this script, and is printed so a renamed `checks.<system>` attribute
+# is obvious rather than just "does not exist".
 system=$(nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system)
+echo "== checks ($system) =="
 nix build --no-link .#checks."$system".{lint,shellcheck,lua}
 
 if [ "${1:-}" = "--fast" ]; then

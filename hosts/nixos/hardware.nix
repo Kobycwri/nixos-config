@@ -47,7 +47,7 @@
 
   swapDevices = [];
 
-  # The platform is declared once, in hosts/nixos/default.nix
-  # (`nixpkgs.hostPlatform`); this file only describes the hardware itself.
+  # The platform is declared once, in hosts/nixos/platform.nix; this file only
+  # describes the hardware itself.
   hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
 }
