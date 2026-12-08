@@ -6,6 +6,7 @@
 {lib, ...}: {
   imports = [
     ./common.nix
+    ./scripts/default.nix
     ./programs/default.nix
     ./programs/hyprland.nix
     ./programs/noctalia.nix
