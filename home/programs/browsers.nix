@@ -1,3 +1,6 @@
+# Browsers: LibreWolf for normal use, Chromium installed alongside it for the
+# sites that need a Chromium engine. The MIME defaults below are what make
+# LibreWolf open links from other applications.
 _: {
   programs.chromium = {
     enable = true;

@@ -1,3 +1,7 @@
+# Core system settings: boot, locale, networking policy, secrets, shell and
+# users, plus the system-wide switches (flakes, unfree packages, firmware,
+# nix-ld) that belong to no smaller group. Values that name this machine live
+# in hosts/<host>/, not here.
 {pkgs, ...}: {
   imports = [
     ./boot.nix

@@ -1,3 +1,6 @@
+# Boot: systemd-boot, the CachyOS kernel and this machine's sysctl tuning.
+# The kernel comes from the `chaotic` input (nixpkgs has no
+# `linuxPackages_cachyos`), and BBR3 congestion control is one of its features.
 {pkgs, ...}: {
   boot = {
     loader = {

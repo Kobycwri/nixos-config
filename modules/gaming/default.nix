@@ -1,3 +1,7 @@
+# Gaming stack: Steam, gamescope, MangoHud, Wine and the launcher front-ends
+# (Heroic, Prism, faugus-launcher, Quadra, nightcap). Proton builds are linked
+# into Steam's compatibilitytools.d by home/programs/steam.nix; autoclicker.nix
+# adds the device access theclicker needs.
 {
   pkgs,
   inputs,

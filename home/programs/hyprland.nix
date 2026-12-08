@@ -1,3 +1,8 @@
+# Hyprland's user side. `configType = "lua"` hands extra/hyprland.lua to
+# Hyprland as its whole config (read as an opaque string, so the `lua` check in
+# flake.nix exists to catch syntax errors), which is where keybinds and window
+# rules live. `package`/`portalPackage` are null so the system's copy from
+# modules/desktop/hyprland.nix is used instead of a second one in the profile.
 _: {
   wayland.windowManager.hyprland = {
     enable = true;

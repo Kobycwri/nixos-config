@@ -1,3 +1,11 @@
+-- Hyprland's whole config: loaded verbatim by home/programs/hyprland.nix
+-- (configType = "lua") and checked for syntax by the `lua` check in flake.nix.
+-- The scripts under $HOME/.scripts are linked there by home/scripts/default.nix.
+-- Reload after editing with `hyprctl reload`.
+--
+-- Sections: 1 output, 2 general config, 3 workspaces, 4 autostart,
+-- 5 keybinds, 6 window/layer rules.
+
 local mainMod = "SUPER"
 local ipc = "noctalia msg "
 
@@ -54,21 +62,21 @@ hl.config({
 	},
 })
 
--- Workspaces
+-- 3. Workspaces (persistent, with names shown by Noctalia)
 hl.workspace_rule({ workspace = "1", monitor = "HDMI-A-1", persistent = true, default_name = "web" })
 hl.workspace_rule({ workspace = "2", monitor = "HDMI-A-1", persistent = true, default_name = "code" })
 hl.workspace_rule({ workspace = "3", monitor = "HDMI-A-1", persistent = true, default_name = "chat" })
 hl.workspace_rule({ workspace = "4", monitor = "HDMI-A-1", persistent = true, default_name = "game" })
 hl.workspace_rule({ workspace = "5", monitor = "HDMI-A-1", persistent = true, default_name = "design" })
 
--- 3. Autostart Noctalia on launch
+-- 4. Autostart (Noctalia, the colour-temperature daemon, and muting the mic)
 hl.on("hyprland.start", function()
 	hl.exec_cmd("noctalia")
 	hl.exec_cmd("wl-gammarelay-rs")
 	hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")
 end)
 
--- 4. Keybindings
+-- 5. Keybinds
 -- System & Session
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("foot"))
 hl.bind(mainMod .. " + BackSpace", hl.dsp.window.close())
@@ -164,7 +172,7 @@ hl.bind(
 	{ repeating = true }
 )
 
--- Noctalia Window / Layer Rules
+-- 6. Window and layer rules
 hl.window_rule({
 	match = { class = "dev.noctalia.Noctalia" },
 	float = true,

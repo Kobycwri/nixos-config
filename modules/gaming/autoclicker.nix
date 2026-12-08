@@ -1,3 +1,5 @@
+# Device access for theclicker (packaged in home/programs/default.nix, toggled
+# by ~/.scripts/theclicker-toggle.sh).
 {pkgs, ...}: {
   hardware.uinput.enable = true;
 

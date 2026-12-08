@@ -1,7 +1,35 @@
 # nixos-config
 
-Single-host NixOS flake (`nixosConfigurations.nixos`) with home-manager for the
-`main` user.
+Single-host NixOS flake (`nixosConfigurations.nixos`) with home-manager managing
+the `main` user. Everything about the machine is described here; the only state
+outside the store is `/home` (including the sops age key) and the bootloader.
+
+Agent-facing rules for working in this repo live in [AGENTS.md](AGENTS.md).
+
+## How the pieces fit together
+
+```
+flake.nix                     inputs, nixosConfigurations.nixos, repo tooling
+└── hosts/nixos/              everything tied to this machine
+    ├── hardware.nix          disks, UUIDs, kernel modules
+    ├── filesystems.nix       Btrfs options, zram, scrub
+    ├── network.nix           hostname, interface, static address, DNS
+    ├── platform.nix          the architecture (read by flake.nix too)
+    ├── home-manager.nix      attaches home/nixos.nix to user `main`
+    └── default.nix           imports the groups below
+        ├── modules/<group>/  settings that would survive a move to new hardware
+        └── home/nixos.nix    the `main` profile (imports home/programs/*)
+```
+
+- **`hosts/<host>/`** is the only place that names this hardware. Copying the
+  directory and changing `platform.nix` is what targeting a second machine
+  would take; modules below stay shared.
+- **`modules/`** is split by concern. Each group's `default.nix` is an import
+  list plus any group-wide setting — the options themselves are in the sibling
+  files, so a group header is the quickest way to find where something lives.
+- **`home/`** is the user profile. It is imported twice: by the system through
+  `hosts/nixos/home-manager.nix`, and by `homeConfigurations."main@nixos"` for
+  standalone builds. Both see the same package set, so they cannot diverge.
 
 ## Layout
 
@@ -19,11 +47,71 @@ home/
   common.nix           home-manager settings shared by every profile
   nixos.nix            profile entry point (imports programs/*)
   programs/            per-program home-manager config
+    extra/hyprland.lua the actual Hyprland config (keybinds, rules)
+  scripts/             *.sh linked to ~/.scripts by home-manager
 secrets/               sops-encrypted secrets (see .sops.yaml)
+scripts/check.sh       the repository's checks (see Commands)
 ```
 
-Each group's `default.nix` only lists imports and group-wide settings; the
-options themselves live in the sibling files.
+## What each module does
+
+| File | Contents |
+| --- | --- |
+| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, base packages |
+| `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 sysctls |
+| `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
+| `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
+| `modules/core/secrets.nix` | sops-nix: age key, GitHub token, `nix.conf` include |
+| `modules/core/shell.nix` | nushell, dash as `/bin/sh`, starship |
+| `modules/core/users.nix` | the `main` account and its groups |
+| `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer rule |
+| `modules/desktop/themes.nix` | stylix base16 palette, cursors, fonts |
+| `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
+| `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
+| `modules/gaming/default.nix` | Steam, gamescope, MangoHud, Wine, launchers |
+| `modules/gaming/autoclicker.nix` | uinput enable + udev `uaccess` rules for theclicker |
+| `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
+| `modules/services/keyrings.nix` | GNOME Keyring via PAM, Seahorse |
+| `modules/agents/default.nix` | freebuff, nix-index-database, nix tooling |
+| `home/common.nix` | `stateVersion`, release-check toggle, shared packages |
+| `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry |
+| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` as the Hyprland config |
+| `home/programs/noctalia.nix` | bar/launcher UI from the `noctalia` input |
+| `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
+| `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
+| `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
+
+## Inputs
+
+All inputs are pinned in `flake.lock` and follow the root `nixpkgs` (and
+home-manager follows it too), so there is exactly one nixpkgs source tree.
+`chaotic` is what provides the CachyOS kernel and Proton builds; `quadra`,
+`nightcap`, `yapfast`, `noctalia`, `llm-agents` and `nix-index-database` are
+packages and modules that are absent from or older in nixpkgs. Removing an
+input means removing its consumer as well.
+
+## Secrets
+
+`secrets/secrets.yaml` is sops-encrypted to the age key in `.sops.yaml`. The
+private key lives outside the store at `~/.config/sops/age/keys.txt`
+(`modules/core/secrets.nix`); without it a rebuild cannot decrypt, and a fresh
+machine has to restore that file by hand.
+
+```sh
+sops secrets/secrets.yaml     # edit (needs the age key)
+```
+
+The GitHub token is exposed to Nix only through a rendered template included by
+`nix.conf`, so it is never world-readable in the store.
+
+## user scripts and the Hyprland config
+
+- `home/scripts/default.nix` links every other file in that directory to
+  `~/.scripts/<name>`. Add a script there, `chmod +x` it (the store keeps the
+  source mode), and reference it by absolute path.
+- `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
+  typecheck it; the `lua` check in `flake.nix` runs `luac -p` on it, and
+  `hyprctl reload` applies edits.
 
 ## Commands
 
@@ -59,7 +147,10 @@ system normally applies it through `home-manager.users.main`.
 
 ## Editing notes
 
-- Format with `alejandra .`.
+- Format with `alejandra .` (the `formatting` check fails otherwise).
+- Where a setting goes: if it is tied to this machine's hardware or network, it
+  belongs in `hosts/nixos/`; if it is system-wide, in the right `modules/`
+  group; if it configures the user's session, in `home/`.
 - `hosts/nixos/hardware.nix` is hand-maintained. It started life as the
   `nixos-generate-config` output, but the generator is no longer used: edit the
   file directly when disks or kernel modules change. Running

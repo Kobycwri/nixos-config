@@ -1,3 +1,6 @@
+# Everyday packages for the `main` user: desktop apps, the screenshot and audio
+# helpers Hyprland binds, and a few command-line tools. Programs that need more
+# than a package entry get their own file in this directory.
 {
   pkgs,
   config,

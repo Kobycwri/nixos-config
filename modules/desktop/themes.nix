@@ -1,3 +1,7 @@
+# Theming through stylix: one base16 palette (Rose Pine) drives every
+# application stylix supports, so colours are changed here rather than per app.
+# Cursors, fonts and the console font are set here too; `console.font` is the TTY
+# font, unrelated to the Wayland session.
 {pkgs, ...}: {
   stylix = {
     enable = true;

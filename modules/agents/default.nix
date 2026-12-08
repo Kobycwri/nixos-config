@@ -1,3 +1,6 @@
+# Coding-agent tooling: freebuff comes from the llm-agents flake input, and
+# nix-index-database supplies a prebuilt index so `nix-locate` and
+# command-not-found answer without building the index on this machine.
 {
   pkgs,
   inputs,

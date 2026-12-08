@@ -1,3 +1,6 @@
+# PipeWire/WirePlumber for the session. The extra WirePlumber rule is for the
+# USB DAC this machine uses (C-Media), which reports a hardware mixer that does
+# not work; `api.alsa.soft-mixer` makes volume control happen in software.
 _: {
   services = {
     pulseaudio.enable = false;

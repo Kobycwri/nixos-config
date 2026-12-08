@@ -1,3 +1,7 @@
+# Editor and toolchain: Zed with every language server, formatter and debugger
+# it needs supplied by Nix instead of downloaded at runtime. `extraPackages`
+# only reaches Zed's own PATH, so anything also used in a terminal is repeated
+# in `home.packages` at the bottom.
 {
   pkgs,
   lib,
