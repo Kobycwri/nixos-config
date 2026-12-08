@@ -1,7 +1,13 @@
 # PipeWire/WirePlumber for the session. The extra WirePlumber rule is for the
 # USB DAC this machine uses (C-Media), which reports a hardware mixer that does
 # not work; `api.alsa.soft-mixer` makes volume control happen in software.
-_: {
+#
+# Soft-mixer also means nothing ever writes the hardware mixer, so the card
+# stays at the level it powers up with (100%) and the software slider alone
+# controls loudness, forcing it far down. `cmedia-hardware-level` puts the
+# hardware mixer back to 44% every time the card appears, so it survives both
+# boots and replugs.
+{pkgs, ...}: {
   services = {
     pulseaudio.enable = false;
 
@@ -34,4 +40,17 @@ _: {
   };
 
   security.rtkit.enable = true;
+
+  # Runs when udev sees the card, so a replug is covered as well as a boot.
+  systemd.services.cmedia-hardware-level = {
+    description = "Set the C-Media USB headphone hardware mixer to 44%";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.alsa-utils}/bin/amixer -c Set sset PCM 44% unmute";
+    };
+  };
+
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="sound", KERNEL=="card*", ATTRS{idVendor}=="0d8c", ATTRS{idProduct}=="000c", TAG+="systemd", ENV{SYSTEMD_WANTS}+="cmedia-hardware-level.service"
+  '';
 }

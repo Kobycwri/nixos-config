@@ -64,7 +64,7 @@ scripts/check.sh       the repository's checks (see Commands)
 | `modules/core/secrets.nix` | sops-nix: age key, GitHub token, `nix.conf` include |
 | `modules/core/shell.nix` | nushell, dash as `/bin/sh`, starship |
 | `modules/core/users.nix` | the `main` account and its groups |
-| `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer rule |
+| `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
 | `modules/desktop/themes.nix` | stylix base16 palette, cursors, fonts |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
