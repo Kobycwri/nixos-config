@@ -6,7 +6,9 @@
 # and the window is only kept once an image is actually there; with no focused
 # window it fails, and that must not leave a broken PNG or a cleared clipboard.
 # The path grimblast prints is dropped. mktemp also keeps the name unique when
-# two shots fire in the same second.
+# two shots fire in the same second. Both outcomes are reported with notify-send,
+# otherwise a keybind gives no feedback at all; notify-send is non-fatal, the
+# image is already saved by then.
 DIR="$HOME/Pictures/Screenshots"
 
 mkdir -p "$DIR" || exit 1
@@ -18,9 +20,17 @@ grimblast copysave active "$FILE" > /dev/null || rc=$?
 
 if [ ! -s "$FILE" ]; then
 	echo "screenshot: grimblast produced no image (no focused window?)" >&2
+	notify-send -a Screenshot -u critical "Screenshot failed" "grimblast produced no image (no focused window?)" 2>/dev/null || true
 	exit 1
 fi
 
 trap - EXIT
-[ "$rc" -eq 0 ] ||
+
+if [ "$rc" -ne 0 ]; then
 	echo "screenshot: $FILE saved, copying to the clipboard failed" >&2
+	NOTE="$(basename "$FILE") — clipboard copy failed"
+else
+	NOTE="$(basename "$FILE") — copied to clipboard"
+fi
+
+notify-send -a Screenshot -i "$FILE" "Screenshot saved" "$NOTE" 2>/dev/null || true

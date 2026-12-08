@@ -12,7 +12,8 @@
     satty
     theclicker
     librewolf
-    # notify-send, for theclicker-toggle.sh's started/stopped feedback.
+    # notify-send, for theclicker-toggle.sh's started/stopped feedback and the
+    # screenshot scripts' saved/failed notices.
     libnotify
     wl-clipboard
     playerctl
