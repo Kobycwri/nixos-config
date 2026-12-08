@@ -83,22 +83,24 @@ scripts/check.sh       the repository's checks (see Commands)
 
 ## Inputs
 
-All inputs are pinned in `flake.lock`. The inputs that only configure things
-(`home-manager`, `sops-nix`, `stylix`, and the bin/copy-only `llm-agents` and
-`nix-index-database`) follow the root `nixpkgs`. The ones that ship built
-packages (`chaotic`, `quadra`, `nightcap`, `yapfast`) keep their own pin: a
-derivation's hash includes its nixpkgs, so following would recompile them —
-including the CachyOS kernel — on every nixpkgs bump rather than substituting
-them from their caches. The trade-off is one extra nixpkgs source tree each.
-`chaotic` provides the CachyOS kernel and Proton builds; `quadra`, `nightcap`,
-`yapfast`, `llm-agents` and `nix-index-database` are packages and modules that
-are absent from or older in nixpkgs. Removing an input means removing its
-consumer as well.
+All inputs are pinned in `flake.lock`. Only two keep their own `nixpkgs`, and
+only where the pin pays for itself. `chaotic`'s cache is built against chaotic's
+own nixpkgs, so following the root one would turn the CachyOS kernel and Proton
+into local compiles; `yapfast` has no cache and builds a large Rust tree, so its
+pin keeps a nixpkgs-only bump from rebuilding it. The trade-off is one extra
+nixpkgs source tree each.
+
+Everything else follows the root `nixpkgs`: `home-manager`, `sops-nix`,
+`stylix`, `llm-agents`, `nix-index-database`, and also `quadra` (which compiles
+locally either way) and `nightcap` (which ships the release AppImage, so nothing
+compiles). `chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
+`nightcap`, `yapfast`, `llm-agents` and `nix-index-database` are packages and
+modules that are absent from or older in nixpkgs. Removing an input means
+removing its consumer as well.
 
 Because of that split, update selectively: `nix flake update nixpkgs` bumps the
-root package set (`home-manager`, `sops-nix`, `stylix`, `llm-agents` and
-`nix-index-database` follow it), while each pinned input only moves when named —
-`nix flake update chaotic`, `nix flake update quadra`, and so on. A bare
+root package set and everything that follows it, which now includes `quadra`
+and `nightcap`. `chaotic` and `yapfast` only move when named. A bare
 `nix flake update` updates everything at once, which defeats the pins.
 
 ## Secrets

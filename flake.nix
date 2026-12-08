@@ -3,13 +3,14 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # Everything below that ships packages keeps its own nixpkgs pin instead of
-    # following the root one. A derivation's identity includes its build inputs,
-    # so following would give every package here a new hash on each nixpkgs
-    # bump: the CachyOS kernel and Proton would miss chaotic's cache, and
-    # yapfast, Quadra and nightcap would recompile from source. Pinning lets
-    # them be substituted and only rebuilds them when their own input moves.
-    # The cost is one extra nixpkgs source tree per input.
+    # An input only keeps its own nixpkgs pin when that pin pays for itself.
+    # chaotic's cache (nyx-cache.chaotic.cx) is built against chaotic's own
+    # nixpkgs, so following the root one would turn the CachyOS kernel and
+    # Proton into local compiles. yapfast has no cache and builds a large Rust
+    # tree (LLVM, x264), so its pin keeps a nixpkgs-only bump from rebuilding
+    # it. Everything else follows: nightcap ships the release AppImage and
+    # Quadra compiles locally either way, so a separate pin would only add a
+    # source tree and let a named update move their nixpkgs along with them.
     chaotic = {
       url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
       inputs.home-manager.follows = "home-manager";
@@ -22,12 +23,20 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    quadra.url = "github:QuadraHQ/quadra";
-    nightcap.url = "github:CoderDayton/nightcap-mac";
+    quadra = {
+      url = "github:QuadraHQ/quadra";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nightcap = {
+      url = "github:CoderDayton/nightcap-mac";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     stylix = {
       url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Kept on its own nixpkgs: it builds from source, so a root bump would
+    # mean recompiling instead of reusing the build already in the store.
     yapfast.url = "github:yapfast/yapfast";
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
