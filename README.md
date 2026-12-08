@@ -76,7 +76,7 @@ scripts/check.sh       the repository's checks (see Commands)
 | `home/common.nix` | `stateVersion`, release-check toggle, shared packages |
 | `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry |
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` as the Hyprland config |
-| `home/programs/noctalia.nix` | bar/launcher UI from the `noctalia` input |
+| `home/programs/noctalia.nix` | bar/launcher UI (Home Manager module, package from nixpkgs) |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
@@ -86,8 +86,8 @@ scripts/check.sh       the repository's checks (see Commands)
 All inputs are pinned in `flake.lock` and follow the root `nixpkgs` (and
 home-manager follows it too), so there is exactly one nixpkgs source tree.
 `chaotic` is what provides the CachyOS kernel and Proton builds; `quadra`,
-`nightcap`, `yapfast`, `noctalia`, `llm-agents` and `nix-index-database` are
-packages and modules that are absent from or older in nixpkgs. Removing an
+`nightcap`, `yapfast`, `llm-agents` and `nix-index-database` are packages and
+modules that are absent from or older in nixpkgs. Removing an
 input means removing its consumer as well.
 
 ## Secrets

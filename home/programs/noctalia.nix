@@ -1,11 +1,8 @@
-# Noctalia: the bar, launcher, control centre and notifications. Installed from
-# the `noctalia` flake input rather than nixpkgs to track upstream. Hyprland
-# starts it and drives it over IPC from extra/hyprland.lua.
-{inputs, ...}: {
-  imports = [
-    inputs.noctalia.homeModules.default
-  ];
-
+# Noctalia: the bar, launcher, control centre and notifications. Home Manager
+# ships the module and the package comes from this flake's nixpkgs, so no extra
+# input is needed. Hyprland starts it and drives it over IPC from
+# extra/hyprland.lua.
+{
   programs.noctalia = {
     enable = true;
   };
