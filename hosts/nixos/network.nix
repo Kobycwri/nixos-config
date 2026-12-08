@@ -2,7 +2,7 @@
 # The stack-wide settings live in modules/core/networking.nix; everything that
 # names a device or an address belongs here so cloning this host onto other
 # hardware means copying one file.
-{...}: {
+_: {
   networking.hostName = "nixos";
 
   systemd.network.networks."10-enp34s0" = {

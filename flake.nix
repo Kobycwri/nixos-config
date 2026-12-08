@@ -46,13 +46,6 @@
     nixpkgs,
     home-manager,
     sops-nix,
-    noctalia,
-    chaotic,
-    quadra,
-    stylix,
-    yapfast,
-    llm-agents,
-    nix-index-database,
     ...
   } @ inputs: let
     # Single source of truth for the host platform: hardware.nix no longer
@@ -91,6 +84,37 @@
         alejandra --check .
         touch $out
       '';
+
+      # deadnix reports unused bindings, statix reports anti-patterns.
+      lint = pkgs.runCommandLocal "check-lint" {nativeBuildInputs = [pkgs.deadnix pkgs.statix];} ''
+        cp -r ${./.} src
+        chmod -R u+w src
+        cd src
+        deadnix --fail .
+        statix check .
+        touch $out
+      '';
+    };
+
+    # `nix run .#check` runs the repository's own checks against the working
+    # tree (a store copy could not see or dry-build uncommitted changes).
+    apps.${system}.check = {
+      type = "app";
+      program = "${./scripts/check.sh}";
+    };
+
+    # `nix develop` provides the tools the checks use, plus jq and
+    # desktop-file-utils for inspecting what the configuration generates.
+    devShells.${system}.default = pkgs.mkShell {
+      packages = with pkgs; [
+        alejandra
+        deadnix
+        desktop-file-utils
+        jq
+        nix-index
+        nom
+        statix
+      ];
     };
 
     # Standalone home-manager output. The system applies the same modules via
@@ -98,7 +122,7 @@
     # exists so the profile can be built/evaluated on its own.
     homeConfigurations."main@nixos" = home-manager.lib.homeManagerConfiguration {
       # Reuse the system's package set so both paths see identical packages.
-      pkgs = nixos.pkgs;
+      inherit (nixos) pkgs;
       extraSpecialArgs = {inherit inputs;};
       modules = [
         ./home/nixos.nix

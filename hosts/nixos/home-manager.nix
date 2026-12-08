@@ -5,11 +5,15 @@
 # system-managed activation and a standalone `nix build .#homeConfigurations
 # ...` always produce identical results.
 {inputs, ...}: {
-  home-manager.useGlobalPkgs = true;
-  home-manager.useUserPackages = true;
-  home-manager.extraSpecialArgs = {inherit inputs;};
-  # On activation, move pre-existing (non-HM) files to a .bak copy instead
-  # of aborting the whole activation when a managed path is occupied.
-  home-manager.backupFileExtension = "bak";
-  home-manager.users.main = import ../../home/nixos.nix;
+  home-manager = {
+    useGlobalPkgs = true;
+    useUserPackages = true;
+    extraSpecialArgs = {inherit inputs;};
+
+    # On activation, move pre-existing (non-HM) files to a .bak copy instead
+    # of aborting the whole activation when a managed path is occupied.
+    backupFileExtension = "bak";
+
+    users.main = import ../../home/nixos.nix;
+  };
 }

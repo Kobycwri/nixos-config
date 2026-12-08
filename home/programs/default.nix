@@ -20,11 +20,13 @@
     rayburst
   ];
 
-  programs.foot.enable = true;
-  programs.fuzzel.enable = true;
-  programs.btop = {
-    enable = true;
-    package = null;
+  programs = {
+    foot.enable = true;
+    fuzzel.enable = true;
+    btop = {
+      enable = true;
+      package = null;
+    };
   };
 
   gtk.iconTheme = {

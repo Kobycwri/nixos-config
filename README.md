@@ -40,6 +40,16 @@ sudo nixos-rebuild switch --flake .#nixos
 # Format, or fail if a .nix file is not formatted
 nix fmt
 nix flake check --no-build
+
+# Everything at once: formatting, evaluation, dry-build (--fast stops after
+# evaluation). Marks untracked .nix/.sh files intent-to-add first, since Nix
+# ignores them otherwise.
+./scripts/check.sh
+nix run .#check
+
+# Tools used by the checks (alejandra, deadnix, statix, nom, jq, nix-index,
+# desktop-file-utils)
+nix develop
 ```
 
 `nix flake check` also builds the system derivation (`checks.<system>.toplevel`).

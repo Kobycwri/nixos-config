@@ -18,17 +18,17 @@
     inputs.nightcap.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
-  hardware.graphics = {
-    enable32Bit = true;
-  };
+  hardware.graphics.enable32Bit = true;
 
-  programs.steam.enable = true;
+  programs = {
+    steam.enable = true;
 
-  programs.gpu-screen-recorder.enable = true;
-  programs.gamemode.enable = true;
+    gpu-screen-recorder.enable = true;
+    gamemode.enable = true;
 
-  programs.gamescope = {
-    enable = true;
-    capSysNice = true;
+    gamescope = {
+      enable = true;
+      capSysNice = true;
+    };
   };
 }

@@ -15,7 +15,12 @@
    - After modifying any `.nix` file, run `alejandra <file>` (or `alejandra .`) to format it.
 
 3. **Build Verification:**
-   - Before finishing a task, test evaluation and building via `nom`:
+   - Before finishing a task, run `./scripts/check.sh` (or `nix run .#check`).
+     It marks untracked `.nix`/`.sh` files intent-to-add first, because `nix eval`
+     ignores untracked files and a new module otherwise does not exist to Nix.
+     It then runs the formatting check, `nix flake check --no-build`, and the
+     dry-build below (`--fast` stops after evaluation).
+   - Or test evaluation and building via `nom` directly:
      `nixos-rebuild dry-build --flake .#nixos --log-format internal-json -v |& nom --json`
 
 4. **Binary / Package Lookup:**

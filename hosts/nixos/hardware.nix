@@ -13,32 +13,36 @@
     (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
-  boot.initrd.availableKernelModules = ["nvme" "xhci_pci" "ahci" "usbhid" "usb_storage" "sd_mod" "sr_mod"];
-  boot.initrd.kernelModules = [];
-  boot.kernelModules = ["kvm-amd"];
-  boot.extraModulePackages = [];
-
-  fileSystems."/" = {
-    device = "/dev/disk/by-uuid/33aadf93-42c7-4de5-9420-11bddae558cf";
-    fsType = "btrfs";
+  boot = {
+    initrd.availableKernelModules = ["nvme" "xhci_pci" "ahci" "usbhid" "usb_storage" "sd_mod" "sr_mod"];
+    initrd.kernelModules = [];
+    kernelModules = ["kvm-amd"];
+    extraModulePackages = [];
   };
 
-  fileSystems."/home" = {
-    device = "/dev/disk/by-uuid/33aadf93-42c7-4de5-9420-11bddae558cf";
-    fsType = "btrfs";
-    options = ["subvol=home"];
-  };
+  fileSystems = {
+    "/" = {
+      device = "/dev/disk/by-uuid/33aadf93-42c7-4de5-9420-11bddae558cf";
+      fsType = "btrfs";
+    };
 
-  fileSystems."/nix" = {
-    device = "/dev/disk/by-uuid/33aadf93-42c7-4de5-9420-11bddae558cf";
-    fsType = "btrfs";
-    options = ["subvol=nix"];
-  };
+    "/home" = {
+      device = "/dev/disk/by-uuid/33aadf93-42c7-4de5-9420-11bddae558cf";
+      fsType = "btrfs";
+      options = ["subvol=home"];
+    };
 
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/39D5-25C0";
-    fsType = "vfat";
-    options = ["fmask=0077" "dmask=0077"];
+    "/nix" = {
+      device = "/dev/disk/by-uuid/33aadf93-42c7-4de5-9420-11bddae558cf";
+      fsType = "btrfs";
+      options = ["subvol=nix"];
+    };
+
+    "/boot" = {
+      device = "/dev/disk/by-uuid/39D5-25C0";
+      fsType = "vfat";
+      options = ["fmask=0077" "dmask=0077"];
+    };
   };
 
   swapDevices = [];
