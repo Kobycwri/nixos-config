@@ -75,14 +75,14 @@ hl.workspace_rule({ workspace = "3", monitor = monitor, persistent = true, defau
 hl.workspace_rule({ workspace = "4", monitor = monitor, persistent = true, default_name = "game" })
 hl.workspace_rule({ workspace = "5", monitor = monitor, persistent = true, default_name = "design" })
 
--- 4. Autostart (Noctalia, the colour-temperature daemon, muting the mic, and
--- the idle daemon). hypridle is started here rather than as a systemd unit
--- because graphical-session.target is never started without a display manager.
+-- 4. Autostart (Noctalia, the colour-temperature daemon, muting the mic).
+-- Noctalia is also the idle daemon and the lock screen (home/programs/noctalia.nix),
+-- so it has to come up with the session; its IPC is how the keybinds below
+-- drive it.
 hl.on("hyprland.start", function()
 	hl.exec_cmd("noctalia")
 	hl.exec_cmd("wl-gammarelay-rs")
 	hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")
-	hl.exec_cmd("hypridle")
 end)
 
 -- 5. Keybinds
@@ -92,8 +92,8 @@ hl.bind(mainMod .. " + BackSpace", hl.dsp.window.close())
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
--- pidof keeps a second press from stacking a second lock screen.
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("pidof hyprlock || hyprlock"))
+-- Noctalia owns the lock surface; a second request while locked is a no-op.
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(ipc .. "session lock"))
 
 -- Focus (Arrows)
 hl.bind(mainMod .. " + Left", hl.dsp.focus({ direction = "l" }))

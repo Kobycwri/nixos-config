@@ -108,6 +108,17 @@
         touch $out
       '';
 
+      # Fails when a script does not match shfmt's style (tabs, no space after a
+      # redirection). `--diff` prints the patch and exits non-zero; the check
+      # only reads the copy, so `nix develop --command shfmt -w .` in the tree is
+      # the fix. shfmt is not on the system PATH, which is why this is a check
+      # and not a line in scripts/check.sh.
+      shellformat = pkgs.runCommandLocal "check-shellformat" {nativeBuildInputs = [pkgs.shfmt];} ''
+        cd ${./.}
+        find . -name '*.sh' -print0 | xargs -0 --no-run-if-empty shfmt --diff
+        touch $out
+      '';
+
       # deadnix reports unused bindings, statix reports anti-patterns.
       lint = pkgs.runCommandLocal "check-lint" {nativeBuildInputs = [pkgs.deadnix pkgs.statix];} ''
         deadnix --fail ${./.}
@@ -171,6 +182,7 @@
           nom
           nvd
           shellcheck
+          shfmt
           statix
         ];
       };
@@ -189,7 +201,7 @@
       modules = [
         ./home/nixos.nix
         inputs.stylix.homeModules.stylix
-        # Home-manager applies stylix targets (hyprlock among them) only when
+        # Home-manager applies stylix targets (Noctalia among them) only when
         # its own stylix module is enabled. Importing the system's stylix module
         # keeps a standalone build themed like home-manager.users.main and
         # cannot drift from it the way a copied set of values would.

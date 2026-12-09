@@ -64,6 +64,9 @@ gsr_monitor="HDMI-A-1"
 #   -q 12000       in cbr mode this is kbit/s. 12 Mbit/s is a generous HEVC
 #                  budget at 1080p60, and it caps the buffer at ~90 MB for the
 #                  minute below.
+#   -cursor yes    the pointer is in the clip. Screen recordings of a game are
+#                  easier to follow with it, and `-cursor no` (or `-cursor
+#                  stealth`) is a one-word change if it ever gets in the way.
 #   -a default_output
 #                  the desktop mix, so game sound and a voice chat are both in
 #                  the clip. Add `-a default_input` to record the microphone

@@ -17,7 +17,7 @@ file=$(mktemp "$screenshot_dir/$(date +%Y-%m-%d-%H%M%S)-XXXX.png") || exit 1
 trap 'rm -f "$file"' EXIT
 
 rc=0
-grimblast copysave active "$file" > /dev/null || rc=$?
+grimblast copysave active "$file" >/dev/null || rc=$?
 
 if ! png_complete "$file"; then
 	screenshot_failed "grimblast produced no image (no focused window?)"

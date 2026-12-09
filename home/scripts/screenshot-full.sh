@@ -15,13 +15,13 @@ mkdir -p "$screenshot_dir" || exit 1
 file=$(mktemp "$screenshot_dir/$(date +%Y-%m-%d-%H%M%S)-XXXX.png") || exit 1
 trap 'rm -f "$file"' EXIT
 
-if ! grim - > "$file" || ! png_complete "$file"; then
+if ! grim - >"$file" || ! png_complete "$file"; then
 	screenshot_failed "grim produced no image"
 	exit 1
 fi
 trap - EXIT
 
 rc=0
-wl-copy -t image/png < "$file" || rc=$?
+wl-copy -t image/png <"$file" || rc=$?
 
 screenshot_saved "$file" "$rc"

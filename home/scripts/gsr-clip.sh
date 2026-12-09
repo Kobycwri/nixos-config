@@ -14,8 +14,16 @@ script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
 . "$script_dir/gsr-common.sh"
 
 if ! gsr_running; then
-	gsr_notify -u critical "Clip not saved" "Replay buffer is not running — press SUPER+F9 first"
-	exit 1
+	# F9 pressed just before this may have stopped the buffer: gsr-cli returns
+	# before the recorder has exited, so the socket still answers for a moment.
+	# One retry saves the clip instead of reporting a recorder that is still
+	# shutting down, and a press on a genuinely stopped buffer is only delayed
+	# by the sleep below.
+	sleep 1
+	if ! gsr_running; then
+		gsr_notify -u critical "Clip not saved" "Replay buffer is not running — press SUPER+F9 first"
+		exit 1
+	fi
 fi
 
 # stderr is captured too, so a refusal says what went wrong instead of

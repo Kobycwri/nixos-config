@@ -72,7 +72,7 @@ scripts/check-session.sh  reload the live Hyprland session and report errors
 | `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
 | `modules/desktop/stylix.nix` | base16 palette, cursors, fonts (shared with the standalone home profile) |
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font |
-| `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals, hyprlock/hypridle and the PAM service |
+| `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
 | `modules/gaming/default.nix` | Steam, gamescope, MangoHud, Wine, launchers |
 | `modules/gaming/autoclicker.nix` | uinput enable + udev `uaccess` rules for theclicker |
@@ -81,8 +81,8 @@ scripts/check-session.sh  reload the live Hyprland session and report errors
 | `modules/agents/default.nix` | freebuff, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, release-check toggle, shared packages |
 | `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry |
-| `home/programs/hyprland.nix` | loads `extra/hyprland.lua`, plus hyprlock/hypridle config |
-| `home/programs/noctalia.nix` | bar/launcher UI (Home Manager module, package from nixpkgs) |
+| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (keybinds, rules, autostart) |
+| `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (Home Manager module) |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
@@ -125,7 +125,7 @@ works on the host. At boot the token is written to `/run/secrets/` and the
 rendered template to `/run/secrets-rendered/`, and `nix.conf` includes the
 latter, so the token is never world-readable in the store.
 
-## user scripts and the Hyprland config
+## User scripts and the Hyprland config
 
 - `home/scripts/default.nix` links every `*.sh` file in that directory to
   `~/.scripts/<name>`; other files and subdirectories are ignored. Add a script
@@ -153,12 +153,14 @@ nixos-rebuild dry-build --flake .#nixos --log-format internal-json -v |& nom --j
 # Apply
 sudo nixos-rebuild switch --flake .#nixos
 
-# Format, or fail if a .nix file is not formatted
+# Format, or fail if a file is not formatted (Nix and shell)
 nix fmt
-nix flake check --no-build
+nix develop --command shfmt -w .
+./scripts/check.sh --fast     # runs both checks
 
-# Everything at once: formatting, evaluation, dry-build (--fast stops after
-# evaluation). Marks untracked .nix/.sh files intent-to-add first, since Nix
+# Everything at once: script parsing, formatting, evaluation, the fast flake
+# checks (lint, shellcheck, shellformat, lua) and the dry-build (--fast stops
+# after evaluation). Marks untracked .nix/.sh files intent-to-add first, since Nix
 # ignores them otherwise, and drops those index entries again on exit. The
 # dry-build uses nom only when stderr is a terminal, so captured output is plain.
 ./scripts/check.sh
@@ -167,8 +169,8 @@ nix run .#check
 # Apply the config to the running Hyprland session and report any complaints
 ./scripts/check-session.sh
 
-# Tools used by the checks (alejandra, deadnix, statix, nom, jq, nix-index,
-# desktop-file-utils)
+# Tools used by the checks (alejandra, shfmt, deadnix, statix, nom, jq,
+# nix-index, desktop-file-utils, lua5_4)
 nix develop
 ```
 
@@ -180,7 +182,8 @@ system normally applies it through `home-manager.users.main`.
 
 ## Editing notes
 
-- Format with `alejandra .` (the `formatting` check fails otherwise).
+- Format with `alejandra .` for Nix and `nix develop --command shfmt -w .` for
+  the scripts (the `formatting` and `shellformat` checks fail otherwise).
 - Where a setting goes: if it is tied to this machine's hardware or network, it
   belongs in `hosts/nixos/`; if it is system-wide, in the right `modules/`
   group; if it configures the user's session, in `home/`.

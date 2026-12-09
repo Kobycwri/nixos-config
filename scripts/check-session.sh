@@ -10,8 +10,8 @@
 set -euo pipefail
 
 if ! hyprctl version >/dev/null 2>&1; then
-  echo "no running Hyprland session for this user (HYPRLAND_INSTANCE_SIGNATURE unset?)" >&2
-  exit 1
+	echo "no running Hyprland session for this user (HYPRLAND_INSTANCE_SIGNATURE unset?)" >&2
+	exit 1
 fi
 
 echo "== reload =="
@@ -22,9 +22,9 @@ hyprctl reload
 # fails, since there is no exit status to rely on.
 errors=$(hyprctl configerrors 2>&1 | sed -e 's/[[:space:]]*$//')
 if [ -n "$errors" ] && [ "$errors" != "no errors" ]; then
-  echo "== config errors ==" >&2
-  printf '%s\n' "$errors" >&2
-  exit 1
+	echo "== config errors ==" >&2
+	printf '%s\n' "$errors" >&2
+	exit 1
 fi
 
 echo "== session reloaded, no config errors =="

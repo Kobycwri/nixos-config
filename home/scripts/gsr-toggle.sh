@@ -26,6 +26,14 @@ if gsr_running; then
 		gsr_notify -u critical "Replay buffer" "Could not stop: $out"
 		exit 1
 	fi
+	# `stop` returns before the recorder has exited: it finalises the mp4 and
+	# removes the socket afterwards, which takes a moment. Pressing F9 again in
+	# that window has to start a new buffer, not repeat "Stopped" at a dead
+	# socket, so wait for the socket to go away before reporting.
+	for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+		gsr_running || break
+		sleep 0.2
+	done
 	gsr_notify "Replay buffer" "Stopped"
 	exit 0
 fi

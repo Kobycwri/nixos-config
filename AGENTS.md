@@ -16,21 +16,25 @@
 
 3. **Linting:**
    - `flake.nix`'s devShell is the only list of lint and diagnostic tools
-     (`alejandra`, `shellcheck`, `statix`, `deadnix`, `jq`, `nom`, `nvd`,
-     `nix-index`, `desktop-file-utils`), so it cannot drift from what the checks
-     run. `alejandra` and `nom` are also installed system-wide by
-     `modules/agents/default.nix`, so those two run directly; the rest are only
-     in the shell, which still gives file:line output:
+     (`alejandra`, `shellcheck`, `shfmt`, `statix`, `deadnix`, `jq`, `nom`,
+     `nvd`, `nix-index`, `desktop-file-utils`, `lua5_4`), so it cannot drift from
+     what the checks run. `alejandra` and `nom` are also installed system-wide
+     by `modules/agents/default.nix`, so those two run directly; the rest are
+     only in the shell, which still gives file:line output:
      `nix develop --command shellcheck -x scripts/check.sh`
-     (likewise `statix check <path>`, `deadnix --fail <path>`, `jq`, `nvd diff`).
-   - The same linters run as checks: `nix build .#checks.<system>.{lint,shellcheck,lua}`.
+     (likewise `statix check <path>`, `deadnix --fail <path>`, `shfmt -d`, `jq`,
+     `nvd diff`). `lua5_4` is there as an interpreter to try snippets in, not as
+     a check: the `lua` check uses Hyprland's own parser.
+   - The same linters run as checks:
+     `nix build .#checks.<system>.{lint,shellcheck,shellformat,lua}`.
 
 4. **Build Verification:**
    - Before finishing a task, run `./scripts/check.sh` (or `nix run .#check`).
      It marks untracked `.nix`/`.sh` files intent-to-add first, because `nix eval`
      ignores untracked files and a new module otherwise does not exist to Nix.
-     It then runs the formatting check, `nix flake check --no-build`, and the
-     dry-build below (`--fast` stops after evaluation).
+     It then parses every script, runs `alejandra --check`, `nix flake check
+     --no-build`, the fast flake checks (lint, shellcheck, shellformat, lua) and
+     the dry-build below (`--fast` stops after evaluation).
    - The dry-build goes through `nom` only when stderr is a terminal; captured
      output is plain so it stays greppable. Do not add `|& nom --json` to your
      own piped reruns.
@@ -57,7 +61,7 @@
      notes quoting paths or command output stay local.
 
 8. **Binary / Package Lookup:**
-   - If you need to find which package provides a binary, use `nix-locate --minimal bin/<name>` (note: requires the `nix-index` database to be populated) or search via the `nixos` MCP.
+   - If you need to find which package provides a binary, use `nix-locate --minimal bin/<name>` (the index comes prebuilt from `modules/agents/default.nix`) or search via the `nixos` MCP.
 
 9. **Security & Scope:**
    - Only read, search, and edit files inside this repository.

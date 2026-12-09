@@ -1,25 +1,14 @@
 # System side of the Hyprland session: the compositor, XWayland, the portal
 # backends (screenshots, file pickers, screen sharing) and the Wayland hint
 # Electron/Chromium apps read. The user config is loaded by home-manager
-# (home/programs/hyprland.nix).
+# (home/programs/hyprland.nix); the lock screen and idle timer are Noctalia's
+# (home/programs/noctalia.nix), which is why no lock/idle daemon is installed
+# here.
 {pkgs, ...}: {
   programs.hyprland = {
     enable = true;
     xwayland.enable = true;
   };
-
-  # Screen locking. hyprlock authenticates through PAM, so its service has to
-  # exist here; the configs are in home/programs/hyprland.nix. The NixOS
-  # `programs.hyprlock` module is not used because it force-enables a hypridle
-  # unit bound to graphical-session.target, which nothing starts on this
-  # machine (there is no display manager); hypridle is started from
-  # extra/hyprland.lua instead.
-  environment.systemPackages = with pkgs; [
-    hyprlock
-    hypridle
-  ];
-
-  security.pam.services.hyprlock = {};
 
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";
@@ -35,9 +24,17 @@
       xdg-desktop-portal-hyprland
       xdg-desktop-portal-gtk
     ];
-    config.hyprland = {
-      default = ["hyprland" "gtk"];
-      "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
+    config = {
+      # Desktops without a per-desktop block fall back to `common`. Without it,
+      # a process that starts with XDG_CURRENT_DESKTOP unset (a systemd user
+      # unit, anything spawned outside the compositor) finds no configuration
+      # and xdg-desktop-portal logs "No portal configuration file found" before
+      # using the backends' own defaults.
+      common.default = ["gtk"];
+      hyprland = {
+        default = ["hyprland" "gtk"];
+        "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
+      };
     };
   };
 }

@@ -1,9 +1,46 @@
-# Noctalia: the bar, launcher, control centre and notifications. Home Manager
-# ships the module and the package comes from this flake's nixpkgs, so no extra
-# input is needed. Hyprland starts it and drives it over IPC from
-# extra/hyprland.lua.
+# Noctalia: the bar, launcher, control centre, notifications, session lock and
+# idle timer. Home Manager ships the module and the package comes from this
+# flake's nixpkgs, so no extra input is needed. Hyprland starts it and drives it
+# over IPC from extra/hyprland.lua.
 {
   programs.noctalia = {
     enable = true;
+
+    settings = {
+      # The idle timer replaces hypridle's listeners with the same timings:
+      # lock after 5 minutes, screens off after 10. `action` stays native
+      # (rather than running `hyprctl`, as hypridle did) so Noctalia restores
+      # monitor power itself on activity and respects inhibitors, and
+      # `pre_action_fade_seconds = 0` keeps the lock immediate as before.
+      idle = {
+        pre_action_fade_seconds = 0.0;
+
+        behavior = {
+          lock = {
+            enabled = true;
+            timeout = 300;
+            action = "lock";
+          };
+
+          "screen-off" = {
+            enabled = true;
+            timeout = 600;
+            action = "screen_off";
+          };
+        };
+      };
+
+      lockscreen = {
+        enabled = true;
+
+        # What hypridle's `before_sleep_cmd` did: lock on logind's
+        # PrepareForSleep, so lid close and an explicit suspend both land on
+        # the lock screen instead of waking straight into the session.
+        lock_before_suspend = true;
+
+        # hyprlock's `grace = 3`: three passwordless seconds after locking.
+        grace_period_seconds = 3;
+      };
+    };
   };
 }
