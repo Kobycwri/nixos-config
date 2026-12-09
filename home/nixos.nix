@@ -8,6 +8,7 @@
     ./common.nix
     ./scripts/default.nix
     ./programs/default.nix
+    ./programs/nushell.nix
     ./programs/hyprland.nix
     ./programs/noctalia.nix
     ./programs/coding.nix

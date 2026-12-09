@@ -75,14 +75,14 @@ hl.workspace_rule({ workspace = "3", monitor = monitor, persistent = true, defau
 hl.workspace_rule({ workspace = "4", monitor = monitor, persistent = true, default_name = "game" })
 hl.workspace_rule({ workspace = "5", monitor = monitor, persistent = true, default_name = "design" })
 
--- 4. Autostart (Noctalia, the colour-temperature daemon, the polkit agent,
--- muting the mic). Noctalia is also the idle daemon and the lock screen
--- (home/programs/noctalia.nix), so it has to come up with the session; its IPC
--- is how the keybinds below drive it. hyprpolkitagent answers polkit prompts
--- (pkexec, partition tools, some Flatpak/Steam actions) and is a small wrapper
--- around the package's libexec binary; see home/programs/default.nix.
+-- 4. Autostart (the colour-temperature daemon, the polkit agent, muting the
+-- mic). Noctalia is not here: it is the idle daemon and the lock screen
+-- (home/programs/noctalia.nix), so a systemd user unit starts it and restarts
+-- it if it dies; its IPC is how the keybinds below drive it. hyprpolkitagent
+-- answers polkit prompts (pkexec, partition tools, some Flatpak/Steam actions)
+-- and is a small wrapper around the package's libexec binary; see
+-- home/programs/default.nix.
 hl.on("hyprland.start", function()
-	hl.exec_cmd("noctalia")
 	hl.exec_cmd("wl-gammarelay-rs")
 	hl.exec_cmd("hyprpolkitagent")
 	hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")

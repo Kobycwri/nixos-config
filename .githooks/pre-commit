@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Pre-commit gate: lint what is staged, before it becomes a commit.
+#
+# alejandra, statix and deadnix otherwise run only inside `nix flake check`,
+# which builds the checks and dry-builds the whole system; a formatting mistake
+# survives until then. This runs the same three tools on the staged files only,
+# which takes about a second.
+#
+# Installed by pointing git at this directory (repo-local, reversible):
+#
+#   git config core.hooksPath .githooks
+#   git config --unset core.hooksPath      # to disable again
+#
+# Files must be staged for real: an intent-to-add entry (`git add -N`) shows up
+# in `git diff` but not in `git diff --cached`, so it is not linted here.
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+# alejandra, nom and the base system tools are on the PATH; statix, deadnix,
+# shfmt and shellcheck live in the devShell, so fall back to it for anything
+# missing rather than skipping the check.
+tool() {
+	if command -v "$1" >/dev/null 2>&1; then
+		"$@"
+	else
+		nix develop --command "$@"
+	fi
+}
+
+mapfile -d '' -t nix_files < <(git diff --cached --name-only -z --diff-filter=ACMR -- '*.nix')
+if [ "${#nix_files[@]}" -gt 0 ]; then
+	tool alejandra --check "${nix_files[@]}"
+	# statix takes a single TARGET and rejects a second argument, so the files are
+	# walked. The loop runs inside the devShell when statix is not on the PATH, so
+	# it still costs only one `nix develop`.
+	if command -v statix >/dev/null 2>&1; then
+		for f in "${nix_files[@]}"; do statix check "$f"; done
+	else
+		# shellcheck disable=SC2016  # $@ and $f belong to the inner bash
+		nix develop --command bash -c 'for f in "$@"; do statix check "$f" || exit 1; done' _ "${nix_files[@]}"
+	fi
+	tool deadnix --fail "${nix_files[@]}"
+fi
+
+mapfile -d '' -t sh_files < <(git diff --cached --name-only -z --diff-filter=ACMR -- '*.sh')
+if [ "${#sh_files[@]}" -gt 0 ]; then
+	tool shfmt -d "${sh_files[@]}"
+	tool shellcheck -x "${sh_files[@]}"
+fi

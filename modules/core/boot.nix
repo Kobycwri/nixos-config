@@ -4,8 +4,13 @@
 {pkgs, ...}: {
   boot = {
     loader = {
-      systemd-boot.enable = true;
-      systemd-boot.configurationLimit = 10;
+      systemd-boot = {
+        enable = true;
+        configurationLimit = 10;
+        # systemd-boot has no password; leaving the editor on means anyone at
+        # the keyboard can boot with init=/bin/sh and read the age key.
+        editor = false;
+      };
       efi.canTouchEfiVariables = true;
     };
 

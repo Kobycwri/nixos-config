@@ -1,12 +1,29 @@
 #!/usr/bin/env bash
 # Repository checks: format, evaluate, lint, dry-build.
 #
-# Run from anywhere inside the repo (`./scripts/check.sh`, `nix run .#check`) or
-# pass --fast to skip the system dry-build.
+# Run from anywhere inside the repo (`./scripts/check.sh`, `nix run .#check`).
+#
+#   --fast    stop after evaluation, skipping the system dry-build
+#   --strict  fail when evaluation emits a warning (see below)
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
+
+fast=0
+strict=0
+for arg in "$@"; do
+	case $arg in
+	--fast) fast=1 ;;
+	--strict) strict=1 ;;
+	*)
+		echo "usage: $0 [--fast] [--strict]" >&2
+		exit 2
+		;;
+	esac
+done
+
+work_dir=$(mktemp -d)
 
 # Nix ignores untracked files in a dirty tree, so a newly written module does
 # not exist as far as `nix eval` is concerned until it is added. Intent-to-add
@@ -17,6 +34,7 @@ drop_intent_to_add() {
 	if [ "${#intent_added[@]}" -gt 0 ]; then
 		git update-index --force-remove -- "${intent_added[@]}"
 	fi
+	rm -rf "$work_dir"
 }
 trap drop_intent_to_add EXIT
 
@@ -35,8 +53,9 @@ done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' '*.lua')
 echo "== scripts =="
 # home-manager links the store copy verbatim, so a missing executable bit makes
 # a keybind fail silently, and a syntax error only shows up when it is pressed.
-# Parse each script with the shell its shebang names.
-for f in scripts/*.sh home/scripts/*.sh; do
+# Parse each script with the shell its shebang names. The pre-commit hook has no
+# .sh extension (git requires that name) and is covered here instead.
+for f in scripts/*.sh home/scripts/*.sh .githooks/pre-commit; do
 	if [ ! -x "$f" ]; then
 		echo "$f is not executable (chmod +x it)" >&2
 		exit 1
@@ -59,6 +78,33 @@ echo "== evaluation =="
 # --no-build only evaluates the checks, so they are built for real below.
 nix flake check --no-build
 
+# Warnings here are not cosmetic. Dropping a "redundant" networking.useNetworkd
+# once left networkd and dhcpcd fighting over the same interface and silently
+# removed the generated 99-*.network units; the only trace was one warning line
+# buried in this script's output. Evaluate the same derivations the build does
+# and collect stderr, which apart from Nix's dirty-tree notice holds only
+# warnings, so a multi-line warning arrives intact instead of being cut to its
+# first line.
+echo "== evaluation warnings =="
+warnlog="$work_dir/warnings"
+: >"$warnlog"
+nix eval --raw .#nixosConfigurations.nixos.config.system.build.toplevel.drvPath >/dev/null 2>>"$warnlog"
+nix eval --raw '.#homeConfigurations."main@nixos".activationPackage.drvPath' >/dev/null 2>>"$warnlog"
+grep -v '^warning: Git tree ' "$warnlog" >"$work_dir/warnings.txt" || true
+warnings=$(grep -c 'evaluation warning:' "$work_dir/warnings.txt" || true)
+
+if [ "$warnings" -eq 0 ]; then
+	echo "none"
+else
+	echo "$warnings evaluation warning(s):"
+	cat "$work_dir/warnings.txt"
+	if [ "$strict" -eq 1 ]; then
+		echo "--strict given, failing" >&2
+		exit 1
+	fi
+	echo "rerun with --strict to fail on these"
+fi
+
 # The fast checks. `toplevel` is left out because the dry-build builds it
 # anyway, `formatting` already ran above, and `shellformat`'s shfmt is not on
 # the system PATH (it lives in the devShell), so it runs here where Nix provides
@@ -73,7 +119,7 @@ system=$(nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.
 echo "== checks ($system) =="
 nix build --no-link .#checks."$system".{lint,shellcheck,shellformat,lua}
 
-if [ "${1:-}" = "--fast" ]; then
+if [ "$fast" -eq 1 ]; then
 	echo "== dry-build skipped (--fast) =="
 	exit 0
 fi

@@ -8,8 +8,8 @@
     # nixpkgs, so following the root one would turn the CachyOS kernel and
     # Proton into local compiles. yapfast has no cache and builds a large Rust
     # tree (LLVM, x264), so its pin keeps a nixpkgs-only bump from rebuilding
-    # it; nightcap-android compiles its C++ tree from source for the same
-    # reason. Everything else follows: nightcap ships the release AppImage and
+    # it. Everything else follows: nightcap ships the release AppImage,
+    # nightcap-android is a small source build that is cheap to rebuild, and
     # Quadra compiles locally either way, so a separate pin would only add a
     # source tree and let a named update move their nixpkgs along with them.
     chaotic = {
@@ -34,8 +34,12 @@
     };
     # The Android edition, installed next to the Mac one. Different binary
     # (`mocktail`) and app id (io.github.CoderDayton.nightcap), so nothing
-    # collides. Builds from source, hence its own nixpkgs pin above.
-    nightcap-android.url = "github:CoderDayton/nightcap";
+    # collides. Follows the root nixpkgs: its own pin saved no closure paths
+    # and added a second full nixpkgs evaluation to every command.
+    nightcap-android = {
+      url = "github:CoderDayton/nightcap";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     stylix = {
       url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -121,6 +125,9 @@
       shellformat = pkgs.runCommandLocal "check-shellformat" {nativeBuildInputs = [pkgs.shfmt];} ''
         cd ${./.}
         find . -name '*.sh' -print0 | xargs -0 --no-run-if-empty shfmt --diff
+        # The pre-commit hook cannot be named with an extension (git requires
+        # the bare name), so `-name '*.sh'` misses it.
+        if [ -f .githooks/pre-commit ]; then shfmt --diff .githooks/pre-commit; fi
         touch $out
       '';
 
@@ -139,6 +146,8 @@
       shellcheck = pkgs.runCommandLocal "check-shellcheck" {nativeBuildInputs = [pkgs.shellcheck];} ''
         cd ${./.}
         find . -name '*.sh' -print0 | xargs -0 --no-run-if-empty shellcheck -x
+        # Same reason as the shellformat check: the hook has no .sh suffix.
+        if [ -f .githooks/pre-commit ]; then shellcheck -x .githooks/pre-commit; fi
         touch $out
       '';
 

@@ -56,6 +56,11 @@ secrets/               sops-encrypted secrets (see .sops.yaml)
 .agents/               MCP server config, plus gitignored local review notes
 scripts/check.sh       the repository's checks (see Commands)
 scripts/check-session.sh  reload the live Hyprland session and report errors
+scripts/check-lock-inputs.sh  which inputs pin their own nixpkgs, which follow
+scripts/nix-eval.sh    nix eval that can see untracked files
+scripts/pty-run.sh     run an interactive program with a pty, for checking it
+scripts/post-switch.sh read-only smoke test of the state a switch should produce
+.githooks/pre-commit   fast lint of staged files (opt in per clone)
 ```
 
 ## What each module does
@@ -67,7 +72,7 @@ scripts/check-session.sh  reload the live Hyprland session and report errors
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
 | `modules/core/secrets.nix` | sops-nix: age key, GitHub token, `nix.conf` include, the `sops` CLI |
-| `modules/core/shell.nix` | nushell, dash as `/bin/sh`, starship |
+| `modules/core/shell.nix` | nushell (incl. `/etc/shells`), dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups |
 | `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
 | `modules/desktop/stylix.nix` | base16 palette, cursors, fonts (shared with the standalone home profile) |
@@ -79,36 +84,37 @@ scripts/check-session.sh  reload the live Hyprland session and report errors
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM, Seahorse |
 | `modules/agents/default.nix` | freebuff, nix-index-database, nix tooling |
-| `home/common.nix` | `stateVersion`, release-check toggle, shared packages |
+| `home/common.nix` | `stateVersion`, shared packages |
 | `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry |
+| `home/programs/nushell.nix` | shell config: banner off, startup time only |
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (keybinds, rules, autostart) |
-| `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (Home Manager module) |
+| `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit) |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
 
 ## Inputs
 
-All inputs are pinned in `flake.lock`. Only three keep their own `nixpkgs`,
-and only where the pin pays for itself. `chaotic`'s cache is built against
-chaotic's own nixpkgs, so following the root one would turn the CachyOS kernel
-and Proton into local compiles; `yapfast` has no cache and builds a large Rust
-tree, so its pin keeps a nixpkgs-only bump from rebuilding it; `nightcap-android`
-likewise compiles its C++ tree from source. The trade-off is one extra nixpkgs
-source tree each.
+All inputs are pinned in `flake.lock`. Only two keep their own `nixpkgs`, and
+only where the pin pays for itself. `chaotic`'s cache is built against chaotic's
+own nixpkgs, so following the root one would turn the CachyOS kernel and Proton
+into local compiles; `yapfast` has no cache and builds a large Rust tree, so its
+pin keeps a nixpkgs-only bump from rebuilding it. The trade-off is one extra
+nixpkgs source tree each.
 
 Everything else follows the root `nixpkgs`: `home-manager`, `sops-nix`,
 `stylix`, `llm-agents`, `nix-index-database`, and also `quadra` (which compiles
-locally either way) and `nightcap` (which ships the release AppImage, so nothing
-compiles). `chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
+locally either way), `nightcap` (which ships the release AppImage, so nothing
+compiles) and `nightcap-android` (a small source build that is cheap to
+rebuild, and whose own pin added no paths the system did not already have). `chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
 both `nightcap` editions (`nightcap` is the Mac client, `nightcap-android` the
 Android one, installed as `mocktail` so the two coexist), `yapfast`, `llm-agents`
 and `nix-index-database` are packages and modules that are absent from or older
 in nixpkgs. Removing an input means removing its consumer as well.
 
 Because of that split, update selectively: `nix flake update nixpkgs` bumps the
-root package set and everything that follows it, which now includes `quadra`
-and `nightcap`. `chaotic`, `yapfast` and `nightcap-android` only move when
+root package set and everything that follows it, which now includes `quadra`,
+`nightcap` and `nightcap-android`. `chaotic` and `yapfast` only move when
 named. A bare `nix flake update` updates everything at once, which defeats the
 pins.
 
@@ -160,17 +166,32 @@ sudo nixos-rebuild switch --flake .#nixos
 nix fmt
 nix develop --command shfmt -w .
 ./scripts/check.sh --fast     # runs both checks
+./scripts/check.sh --strict   # ...and fails on evaluation warnings
 
 # Everything at once: script parsing, formatting, evaluation, the fast flake
 # checks (lint, shellcheck, shellformat, lua) and the dry-build (--fast stops
 # after evaluation). Marks untracked .nix/.sh files intent-to-add first, since Nix
-# ignores them otherwise, and drops those index entries again on exit. The
-# dry-build uses nom only when stderr is a terminal, so captured output is plain.
+# ignores them otherwise, and drops those index entries again on exit. Prints a
+# summary of evaluation warnings (--strict makes them fatal). The dry-build uses
+# nom only when stderr is a terminal, so captured output is plain.
 ./scripts/check.sh
 nix run .#check
 
 # Apply the config to the running Hyprland session and report any complaints
 ./scripts/check-session.sh
+
+# Read-only check of what a switch should have produced: login shell vs
+# /etc/shells, failed units, noctalia.service, hyprctl configerrors
+./scripts/post-switch.sh
+
+# Evaluate a value even when the module holding it is still untracked
+./scripts/nix-eval.sh --raw .#nixosConfigurations.nixos.config.boot.loader.timeout
+
+# Run an interactive program with a pty; --plain strips escape codes for logs
+./scripts/pty-run.sh --plain nu
+
+# Which inputs keep their own nixpkgs (advisory, never fails)
+./scripts/check-lock-inputs.sh
 
 # Tools used by the checks (alejandra, shfmt, deadnix, statix, nom, jq,
 # nix-index, desktop-file-utils, lua5_4)
@@ -198,6 +219,14 @@ system normally applies it through `home-manager.users.main`.
 - `.agents/mcp.json` pins `mcp-nixos` to a revision, so the MCP tools only
   change on purpose. `nix flake metadata github:utensils/mcp-nixos` prints the
   current rev to paste into that URL.
+- `./scripts/check.sh` is the slow, complete gate; `.githooks/pre-commit` is the
+  fast one (alejandra, statix and deadnix on staged files, plus shfmt and
+  shellcheck on staged scripts). It is opt-in per clone:
+  `git config core.hooksPath .githooks`, undone with
+  `git config --unset core.hooksPath`.
+- Evaluation warnings are summarized by `check.sh` and fatal under `--strict`;
+  they have already caught real breakage here (a dropped `99-*.network` unit),
+  so treat one as a defect rather than noise.
 - Numbered reviews and plans belong in `.agents/reviews/` (gitignored, so notes
   quoting paths or command output stay local); that way an item list survives a
   context reset and can be answered point by point.

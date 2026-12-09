@@ -19,6 +19,12 @@ _: {
       "x-scheme-handler/https" = browser;
       "x-scheme-handler/about" = browser;
       "x-scheme-handler/unknown" = browser;
+      # Both Nightcap editions advertise these handlers; declare the Mac
+      # client here so a fresh profile does not depend on whichever one the
+      # mutable ~/.config/mimeapps.list happened to pick. The Android entry
+      # stays reachable from the app menu.
+      "x-scheme-handler/roblox" = "io.github.CoderDayton.nightcap-mac.desktop";
+      "x-scheme-handler/roblox-player" = "io.github.CoderDayton.nightcap-mac.desktop";
     };
   };
 }

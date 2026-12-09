@@ -1,7 +1,8 @@
 # Noctalia: the bar, launcher, control centre, notifications, session lock and
 # idle timer. Home Manager ships the module and the package comes from this
-# flake's nixpkgs, so no extra input is needed. Hyprland starts it and drives it
-# over IPC from extra/hyprland.lua.
+# flake's nixpkgs, so no extra input is needed. A systemd user unit starts it
+# (and restarts it if it dies), and Hyprland drives it over IPC from
+# extra/hyprland.lua.
 #
 # Ownership note: any `settings` set here make home-manager own
 # ~/.config/noctalia/config.toml as an immutable store symlink. The GUI's
@@ -12,6 +13,10 @@
 {
   programs.noctalia = {
     enable = true;
+
+    # Without this it is a bare child process: if it dies the session loses
+    # the bar, the idle timer and the lock screen with no restart.
+    systemd.enable = true;
 
     settings = {
       # The idle timer replaces hypridle's listeners with the same timings:
