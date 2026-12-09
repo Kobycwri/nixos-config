@@ -75,13 +75,16 @@ hl.workspace_rule({ workspace = "3", monitor = monitor, persistent = true, defau
 hl.workspace_rule({ workspace = "4", monitor = monitor, persistent = true, default_name = "game" })
 hl.workspace_rule({ workspace = "5", monitor = monitor, persistent = true, default_name = "design" })
 
--- 4. Autostart (Noctalia, the colour-temperature daemon, muting the mic).
--- Noctalia is also the idle daemon and the lock screen (home/programs/noctalia.nix),
--- so it has to come up with the session; its IPC is how the keybinds below
--- drive it.
+-- 4. Autostart (Noctalia, the colour-temperature daemon, the polkit agent,
+-- muting the mic). Noctalia is also the idle daemon and the lock screen
+-- (home/programs/noctalia.nix), so it has to come up with the session; its IPC
+-- is how the keybinds below drive it. hyprpolkitagent answers polkit prompts
+-- (pkexec, partition tools, some Flatpak/Steam actions) and is a small wrapper
+-- around the package's libexec binary; see home/programs/default.nix.
 hl.on("hyprland.start", function()
 	hl.exec_cmd("noctalia")
 	hl.exec_cmd("wl-gammarelay-rs")
+	hl.exec_cmd("hyprpolkitagent")
 	hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")
 end)
 
@@ -126,11 +129,12 @@ hl.bind(mainMod .. " + F9", hl.dsp.exec_cmd("$HOME/.scripts/gsr-toggle.sh"))
 hl.bind(mainMod .. " + F10", hl.dsp.exec_cmd("$HOME/.scripts/gsr-clip.sh"))
 
 -- Push to Talk (Mouse 4 / BTN_SIDE)
--- Press to unmute:
-hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0"), { locked = true })
+-- Deliberately not `locked`: a stray click on the lock screen must not unmute
+-- the microphone. Press to unmute:
+hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0"))
 
 -- Release to mute:
-hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1"), { locked = true, release = true })
+hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1"), { release = true })
 
 -- Media Keys (Playback)
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })

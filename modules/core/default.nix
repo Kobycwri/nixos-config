@@ -30,14 +30,13 @@
   environment.systemPackages = with pkgs; [
     wget
     git
+    # root's interactive tools stay system-wide; the user-facing ones
+    # (fastfetch, nvtop, dust) live in home/programs/default.nix.
     btop-cuda
-    fastfetch
-    nvtop
     android-tools
     unzip
     _7zz
     libarchive
-    dust
     compsize
     dash
     # bash is not /bin/sh (that is dash) and no home/scripts script needs it;

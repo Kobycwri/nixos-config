@@ -12,6 +12,17 @@
     satty
     theclicker
     librewolf
+    # Interactive tools for this user only; they used to be in
+    # environment.systemPackages, which put them in every user's PATH.
+    fastfetch
+    nvtop
+    dust
+    # polkit authentication agent for the Wayland session. The package only
+    # ships libexec/hyprpolkitagent and no profile links libexec, so this
+    # wrapper gives the autostart line in extra/hyprland.lua a plain command.
+    (writeShellScriptBin "hyprpolkitagent" ''
+      exec ${hyprpolkitagent}/libexec/hyprpolkitagent
+    '')
     # notify-send, for theclicker-toggle.sh's started/stopped feedback and the
     # screenshot scripts' saved/failed notices.
     libnotify

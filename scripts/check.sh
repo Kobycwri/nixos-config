@@ -30,7 +30,7 @@ while IFS= read -r -d '' f; do
 	fi
 	git add -N -- "$f"
 	intent_added+=("$f")
-done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh')
+done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' '*.lua')
 
 echo "== scripts =="
 # home-manager links the store copy verbatim, so a missing executable bit makes

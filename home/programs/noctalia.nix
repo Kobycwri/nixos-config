@@ -2,6 +2,13 @@
 # idle timer. Home Manager ships the module and the package comes from this
 # flake's nixpkgs, so no extra input is needed. Hyprland starts it and drives it
 # over IPC from extra/hyprland.lua.
+#
+# Ownership note: any `settings` set here make home-manager own
+# ~/.config/noctalia/config.toml as an immutable store symlink. The GUI's
+# settings menu can still save at runtime, but the next `nixos-rebuild switch`
+# replaces the file (moving the edited copy to config.toml.bak, since
+# hosts/nixos/home-manager.nix sets backupFileExtension). Declare anything that
+# should survive a rebuild here; treat the GUI as read-only for these keys.
 {
   programs.noctalia = {
     enable = true;

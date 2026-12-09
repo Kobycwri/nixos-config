@@ -3,21 +3,14 @@
 # module now, so edit it directly when the hardware or partitioning changes.
 # `nixos-generate-config --show-hardware-config` still prints a fresh copy if
 # you ever want to diff against one.
-{
-  config,
-  lib,
-  modulesPath,
-  ...
-}: {
+{modulesPath, ...}: {
   imports = [
     (modulesPath + "/installer/scan/not-detected.nix")
   ];
 
   boot = {
     initrd.availableKernelModules = ["nvme" "xhci_pci" "ahci" "usbhid" "usb_storage" "sd_mod" "sr_mod"];
-    initrd.kernelModules = [];
     kernelModules = ["kvm-amd"];
-    extraModulePackages = [];
   };
 
   fileSystems = {
@@ -45,9 +38,8 @@
     };
   };
 
-  swapDevices = [];
-
   # The platform is declared once, in hosts/nixos/platform.nix; this file only
-  # describes the hardware itself.
-  hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+  # describes the hardware itself. CPU microcode updates are on by default in
+  # nixpkgs; stated explicitly because they matter for this CPU's errata.
+  hardware.cpu.amd.updateMicrocode = true;
 }

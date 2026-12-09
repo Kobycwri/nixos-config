@@ -12,8 +12,9 @@
     # than the release home-manager was written for.
     enableNixpkgsReleaseCheck = false;
 
-    # Ensure important programs are provided by home-manager rather than the
-    # system configuration, so the two cannot drift apart.
+    # Flake packages (which have no NixOS module to install them) go here
+    # rather than in environment.systemPackages, so only this user pays for
+    # them and they follow the flake input's pin.
     packages = [
       # Upstream already builds against its bundled AWS-LC with cmake.
       inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default
