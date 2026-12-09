@@ -2,7 +2,10 @@
 
 Single-host NixOS flake (`nixosConfigurations.nixos`) with home-manager managing
 the `main` user. Everything about the machine is described here; the only state
-outside the store is `/home` (including the sops age key) and the bootloader.
+outside the store is `/home` (including the sops age key), the bootloader, and
+the `main` account's password. `users.users.main.hashedPassword` is deliberately
+left unset and the password is set with `passwd` at runtime, so a rebuild cannot
+reset it or commit a hash to the repo.
 
 Agent-facing rules for working in this repo live in [AGENTS.md](AGENTS.md).
 
@@ -65,7 +68,8 @@ scripts/check.sh       the repository's checks (see Commands)
 | `modules/core/shell.nix` | nushell, dash as `/bin/sh`, starship |
 | `modules/core/users.nix` | the `main` account and its groups |
 | `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
-| `modules/desktop/themes.nix` | stylix base16 palette, cursors, fonts |
+| `modules/desktop/stylix.nix` | base16 palette, cursors, fonts (shared with the standalone home profile) |
+| `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals, hyprlock/hypridle and the PAM service |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
 | `modules/gaming/default.nix` | Steam, gamescope, MangoHud, Wine, launchers |
@@ -125,8 +129,9 @@ The GitHub token is exposed to Nix only through a rendered template included by
   fails without it), and reference it by absolute path. `screenshot-common.sh`
   is sourced by the three screenshot scripts rather than run directly.
 - `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
-  typecheck it; the `lua` check in `flake.nix` runs `luac -p` on every `.lua`
-  under `extra/`, and `hyprctl reload` applies edits.
+  typecheck it; the `lua` check in `flake.nix` runs `Hyprland --verify-config`
+  on every `.lua` under `extra/`, which catches a misspelled `hl.*` call as well
+  as a syntax error, and `hyprctl reload` applies edits.
 
 ## Commands
 
@@ -146,7 +151,7 @@ nix flake check --no-build
 
 # Everything at once: formatting, evaluation, dry-build (--fast stops after
 # evaluation). Marks untracked .nix/.sh files intent-to-add first, since Nix
-# ignores them otherwise.
+# ignores them otherwise, and drops those index entries again on exit.
 ./scripts/check.sh
 nix run .#check
 
@@ -155,7 +160,8 @@ nix run .#check
 nix develop
 ```
 
-`nix flake check` also builds the system derivation (`checks.<system>.toplevel`).
+`nix flake check` also builds the system derivation (`checks.<system>.toplevel`)
+and the standalone home profile (`checks.<system>.home`).
 
 `homeConfigurations."main@nixos"` evaluates the same profile standalone; the
 system normally applies it through `home-manager.users.main`.

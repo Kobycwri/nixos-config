@@ -55,6 +55,13 @@
   # delay instead of accepting that first failure.
   systemd.services.cmedia-hardware-level = {
     description = "Set the C-Media USB headphone hardware mixer to 44% (-21.3 dB)";
+    # The udev rule below only fires when the card appears, so a switch that
+    # introduces or changes this unit while the card is already plugged would
+    # leave the hardware mixer alone until the next replug. Being wanted by
+    # multi-user.target makes systemd start it on that switch as well as on
+    # every boot; the retry loop covers the card not being ready yet.
+    wantedBy = ["multi-user.target"];
+    after = ["sound.target"];
     serviceConfig = {
       Type = "oneshot";
       ExecStart = pkgs.writeShellScript "cmedia-hardware-level" ''

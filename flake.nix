@@ -49,6 +49,7 @@
   };
 
   outputs = {
+    self,
     nixpkgs,
     home-manager,
     sops-nix,
@@ -94,6 +95,12 @@
       # evaluation).
       toplevel = nixos.config.system.build.toplevel;
 
+      # The system never builds the standalone profile, so a change that only
+      # breaks homeConfigurations."main@nixos" would otherwise go unnoticed
+      # until someone built it by hand. `--no-build` still catches evaluation
+      # errors, which is where an option the standalone path lacks shows up.
+      home = self.homeConfigurations."main@nixos".activationPackage;
+
       # Fails when a tracked .nix file is not alejandra-formatted. The tools
       # only read, so the source is checked in place instead of being copied.
       formatting = pkgs.runCommandLocal "check-formatting" {nativeBuildInputs = [pkgs.alejandra];} ''
@@ -121,10 +128,20 @@
 
       # Hyprland reads hyprland.lua through `builtins.readFile`, which Nix sees
       # as an opaque string, so a syntax error in it would otherwise only
-      # surface at login. Every .lua under extra/ is checked, so adding or
+      # surface at login. `luac -p` would catch that but not a misspelled API
+      # call (`hl.bindd` is valid Lua), so Hyprland's own parser is used: with
+      # --verify-config it loads the real `hl` API and reports errors without
+      # starting a compositor. Every .lua under extra/ is checked, so adding or
       # renaming one needs no change here.
-      lua = pkgs.runCommandLocal "check-lua" {nativeBuildInputs = [pkgs.lua5_4];} ''
-        find ${./home/programs/extra} -name '*.lua' -exec luac -p {} +
+      # `find -exec` reports its own status, not the command's, so the files are
+      # walked explicitly and any failure is kept.
+      lua = pkgs.runCommandLocal "check-lua" {nativeBuildInputs = [pkgs.hyprland];} ''
+        export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR
+        failed=0
+        while IFS= read -r -d "" f; do
+          Hyprland --verify-config -c "$f" || failed=1
+        done < <(find ${./home/programs/extra} -name '*.lua' -print0)
+        [ "$failed" -eq 0 ]
         touch $out
       '';
     };
@@ -173,20 +190,10 @@
         ./home/nixos.nix
         inputs.stylix.homeModules.stylix
         # Home-manager applies stylix targets (hyprlock among them) only when
-        # its own stylix module is enabled. Mirror the system's settings so a
-        # standalone build is themed like home-manager.users.main instead of
-        # falling back to stylix's defaults.
-        {
-          stylix = {
-            enable = nixos.config.stylix.enable;
-            autoEnable = nixos.config.stylix.autoEnable;
-            enableReleaseChecks = nixos.config.stylix.enableReleaseChecks;
-            polarity = nixos.config.stylix.polarity;
-            base16Scheme = nixos.config.stylix.base16Scheme;
-            cursor = nixos.config.stylix.cursor;
-            fonts = nixos.config.stylix.fonts;
-          };
-        }
+        # its own stylix module is enabled. Importing the system's stylix module
+        # keeps a standalone build themed like home-manager.users.main and
+        # cannot drift from it the way a copied set of values would.
+        ./modules/desktop/stylix.nix
       ];
     };
   };

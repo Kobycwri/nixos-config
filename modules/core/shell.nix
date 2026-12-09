@@ -1,6 +1,6 @@
 # Interactive shell: nushell for `main` (assigned in users.nix), a minimal dash
-# as /bin/sh, and a starship prompt. The scripts under home/scripts are sh/bash,
-# which is why /bin/sh has to stay a POSIX shell.
+# as /bin/sh, and a starship prompt. Every script under home/scripts runs under
+# sh, which is why /bin/sh has to stay a POSIX shell.
 {pkgs, ...}: {
   programs.nushell.enable = true;
 

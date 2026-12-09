@@ -40,8 +40,9 @@
     dust
     compsize
     dash
-    # bash stays for the `#!/usr/bin/env bash` script under home/scripts; it is
-    # not otherwise on the system PATH (binsh is dash).
+    # bash is not /bin/sh (that is dash) and no home/scripts script needs it;
+    # it stays for compatibility with scripts that ask for it, including
+    # scripts/check.sh's `#!/usr/bin/env bash`.
     bash
   ];
 }

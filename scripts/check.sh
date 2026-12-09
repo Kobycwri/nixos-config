@@ -10,9 +10,20 @@ cd "$root"
 
 # Nix ignores untracked files in a dirty tree, so a newly written module does
 # not exist as far as `nix eval` is concerned until it is added. Intent-to-add
-# makes it visible without staging any content.
-git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' |
-  xargs -0 --no-run-if-empty git add -N --
+# makes it visible without staging any content, and the entries are removed
+# again on exit so a check run leaves the index exactly as it found it.
+intent_added=()
+drop_intent_to_add() {
+  if [ "${#intent_added[@]}" -gt 0 ]; then
+    git update-index --force-remove -- "${intent_added[@]}"
+  fi
+}
+trap drop_intent_to_add EXIT
+
+while IFS= read -r -d '' f; do
+  git add -N -- "$f"
+  intent_added+=("$f")
+done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh')
 
 echo "== scripts =="
 # home-manager links the store copy verbatim, so a missing executable bit makes

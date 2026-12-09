@@ -10,15 +10,16 @@ _: {
     address = ["192.168.0.136/22"];
     routes = [{Gateway = "192.168.0.1";}];
     networkConfig = {
-      # IPv4 only: this host has no IPv6 address (the interface only gets a
-      # link-local one, and the router advertises no prefix), so the ULA
-      # resolvers fdf9:6341:caa2::40/41 are unreachable and would only add
-      # failed lookups. Add an address on that prefix here before adding
-      # them back to DNS.
+      # IPv4 resolvers only, although IPv6 is enabled (IPv6AcceptRA below):
+      # the host has no static IPv6 address, so the ULA resolvers
+      # fdf9:6341:caa2::40/41 that used to be listed here are not reachable and
+      # would only add failed lookups. Add an address on that prefix before
+      # adding them back to DNS.
       DNS = [
         "192.168.0.40"
         "192.168.0.41"
       ];
+      # IPv6 is on: the interface picks up RA and gets a link-local address.
       IPv6AcceptRA = true;
     };
   };
