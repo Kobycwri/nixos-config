@@ -19,46 +19,52 @@
 # quarter second of frozen screen. Unfreezing mid-encode would need a raw grab
 # plus a converter, and none is installed.
 #
+# This script execs wayfreeze, so WAYFREEZE_PID is the overlay itself and the
+# snippet can dismiss exactly this capture. `pkill -x wayfreeze` used to kill
+# every instance, so a second shot started while one was open would unfreeze
+# the first one's screen. The pkill stays only as a fallback for the case where
+# wayfreeze does not survive as the exec'd process.
+#
 # The file is created by mktemp, which keeps the name unique when two shots
-# fire in the same second, and it is removed again if grim fails, so a failed
-# capture leaves no empty PNG and no empty clipboard. The result is reported with
-# notify-send (the snippet inherits the session bus from wayfreeze); a cancelled
-# selection exits quietly before that.
-wayfreeze --hide-cursor --after-freeze-cmd '
+# fire in the same second, and it is removed again if grim fails or the file is
+# incomplete, so a failed capture leaves no broken PNG and no empty clipboard.
+# The result is reported with notify-send (the snippet inherits the session bus
+# from wayfreeze); a cancelled selection exits quietly before that.
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
+export WAYFREEZE_PID=$$
+export WAYFREEZE_SCRIPT_DIR="$script_dir"
+
+exec wayfreeze --hide-cursor --after-freeze-cmd '
 	# Whatever happens below, never leave the screen frozen.
-	trap "pkill -x wayfreeze" EXIT
+	trap "kill \"$WAYFREEZE_PID\" 2>/dev/null || pkill -x wayfreeze" EXIT
+
+	. "$WAYFREEZE_SCRIPT_DIR/screenshot-common.sh"
 
 	GEOM=$(slurp) || GEOM=
 	[ -n "$GEOM" ] || exit 0
 
-	DIR="$HOME/Pictures/Screenshots"
-	mkdir -p "$DIR" || exit 1
-	FILE=$(mktemp "$DIR/$(date +%Y-%m-%d-%H%M%S)-XXXX.png") || exit 1
+	mkdir -p "$screenshot_dir" || exit 1
+	FILE=$(mktemp "$screenshot_dir/$(date +%Y-%m-%d-%H%M%S)-XXXX.png") || exit 1
 
 	CAPTURED=0
-	if grim -g "$GEOM" -t png -l 1 - > "$FILE" && [ -s "$FILE" ]; then
+	if grim -g "$GEOM" -t png -l 1 - > "$FILE" && png_complete "$FILE"; then
 		CAPTURED=1
 	fi
 
 	# The pixels are in hand, so release the overlay before the slower steps:
 	# the clipboard copy and the notification belong on a live screen, and
 	# their extra time should not be spent frozen. The trap is dropped with it,
-	# so a shot taken right after this one cannot be unfrozen by the old trap.
-	pkill -x wayfreeze || true
+	# so a shot taken right after this one cannot unfreeze it.
+	kill "$WAYFREEZE_PID" 2>/dev/null || pkill -x wayfreeze || true
 	trap - EXIT
 
 	if [ "$CAPTURED" = 1 ]; then
-		if wl-copy -t image/png < "$FILE"; then
-			NOTE="$(basename "$FILE") — copied to clipboard"
-		else
-			echo "screenshot: $FILE saved, copying to the clipboard failed" >&2
-			NOTE="$(basename "$FILE") — clipboard copy failed"
-		fi
-		notify-send -a Screenshot -i "$FILE" "Screenshot saved" "$NOTE" 2>/dev/null || true
+		rc=0
+		wl-copy -t image/png < "$FILE" || rc=$?
+		screenshot_saved "$FILE" "$rc"
 	else
 		rm -f "$FILE"
-		echo "screenshot: grim produced no image" >&2
-		notify-send -a Screenshot -u critical "Screenshot failed" "grim produced no image" 2>/dev/null || true
+		screenshot_failed "grim produced no image"
 		exit 1
 	fi
 '

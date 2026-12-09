@@ -66,7 +66,7 @@ scripts/check.sh       the repository's checks (see Commands)
 | `modules/core/users.nix` | the `main` account and its groups |
 | `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
 | `modules/desktop/themes.nix` | stylix base16 palette, cursors, fonts |
-| `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
+| `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals, hyprlock/hypridle and the PAM service |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
 | `modules/gaming/default.nix` | Steam, gamescope, MangoHud, Wine, launchers |
 | `modules/gaming/autoclicker.nix` | uinput enable + udev `uaccess` rules for theclicker |
@@ -75,7 +75,7 @@ scripts/check.sh       the repository's checks (see Commands)
 | `modules/agents/default.nix` | freebuff, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, release-check toggle, shared packages |
 | `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry |
-| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` as the Hyprland config |
+| `home/programs/hyprland.nix` | loads `extra/hyprland.lua`, plus hyprlock/hypridle config |
 | `home/programs/noctalia.nix` | bar/launcher UI (Home Manager module, package from nixpkgs) |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
@@ -119,9 +119,11 @@ The GitHub token is exposed to Nix only through a rendered template included by
 
 ## user scripts and the Hyprland config
 
-- `home/scripts/default.nix` links every other file in that directory to
-  `~/.scripts/<name>`. Add a script there, `chmod +x` it (the store keeps the
-  source mode), and reference it by absolute path.
+- `home/scripts/default.nix` links every `*.sh` file in that directory to
+  `~/.scripts/<name>`; other files and subdirectories are ignored. Add a script
+  there, `chmod +x` it (the store keeps the source mode; `scripts/check.sh`
+  fails without it), and reference it by absolute path. `screenshot-common.sh`
+  is sourced by the three screenshot scripts rather than run directly.
 - `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
   typecheck it; the `lua` check in `flake.nix` runs `luac -p` on every `.lua`
   under `extra/`, and `hyprctl reload` applies edits.

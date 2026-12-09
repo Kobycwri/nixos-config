@@ -110,9 +110,12 @@
 
       # shellcheck lints the scripts home-manager installs and check.sh itself.
       # `git ls-files` is unavailable in the store copy, so every .sh file in
-      # the tree is linted by path instead.
+      # the tree is linted by path instead. The check runs from the copy's root
+      # and passes -x so the screenshot scripts' `source=home/scripts/...`
+      # directive resolves and the shared helper's definitions are visible.
       shellcheck = pkgs.runCommandLocal "check-shellcheck" {nativeBuildInputs = [pkgs.shellcheck];} ''
-        find ${./.} -name '*.sh' -print0 | xargs -0 --no-run-if-empty shellcheck
+        cd ${./.}
+        find . -name '*.sh' -print0 | xargs -0 --no-run-if-empty shellcheck -x
         touch $out
       '';
 
@@ -158,13 +161,32 @@
 
     # Standalone home-manager output. The system applies the same modules via
     # home-manager.users.main (hosts/nixos/home-manager.nix); this entry only
-    # exists so the profile can be built/evaluated on its own.
+    # exists so the profile can be built/evaluated on its own. stylix's home
+    # module is part of that: the system gets it from nixosModules.stylix, but
+    # home/programs/* enable stylix targets, so without it here the standalone
+    # profile would build with those targets unthemed.
     homeConfigurations."main@nixos" = home-manager.lib.homeManagerConfiguration {
       # Reuse the system's package set so both paths see identical packages.
       inherit (nixos) pkgs;
       extraSpecialArgs = {inherit inputs;};
       modules = [
         ./home/nixos.nix
+        inputs.stylix.homeModules.stylix
+        # Home-manager applies stylix targets (hyprlock among them) only when
+        # its own stylix module is enabled. Mirror the system's settings so a
+        # standalone build is themed like home-manager.users.main instead of
+        # falling back to stylix's defaults.
+        {
+          stylix = {
+            enable = nixos.config.stylix.enable;
+            autoEnable = nixos.config.stylix.autoEnable;
+            enableReleaseChecks = nixos.config.stylix.enableReleaseChecks;
+            polarity = nixos.config.stylix.polarity;
+            base16Scheme = nixos.config.stylix.base16Scheme;
+            cursor = nixos.config.stylix.cursor;
+            fonts = nixos.config.stylix.fonts;
+          };
+        }
       ];
     };
   };

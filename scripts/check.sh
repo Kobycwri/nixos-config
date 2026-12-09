@@ -14,6 +14,26 @@ cd "$root"
 git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' |
   xargs -0 --no-run-if-empty git add -N --
 
+echo "== scripts =="
+# home-manager links the store copy verbatim, so a missing executable bit makes
+# a keybind fail silently, and a syntax error only shows up when it is pressed.
+# Parse each script with the shell its shebang names.
+for f in home/scripts/*.sh; do
+  if [ ! -x "$f" ]; then
+    echo "$f is not executable (chmod +x it)" >&2
+    exit 1
+  fi
+
+  case "$(head -n 1 "$f")" in
+    '#!/bin/sh') sh -n "$f" ;;
+    '#!/usr/bin/env bash' | '#!/bin/bash') bash -n "$f" ;;
+    *)
+      echo "$f: unrecognised shebang: $(head -n 1 "$f")" >&2
+      exit 1
+      ;;
+  esac
+done
+
 echo "== formatting =="
 alejandra --check .
 

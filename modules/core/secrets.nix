@@ -1,7 +1,10 @@
 {config, ...}: {
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
-    age.keyFile = "/home/main/.config/sops/age/keys.txt";
+    # Derived from the account instead of repeating the path, so changing the
+    # user's home directory cannot leave sops pointed at a directory that no
+    # longer exists.
+    age.keyFile = "${config.users.users.main.home}/.config/sops/age/keys.txt";
 
     secrets.github_token = {
       owner = "root";

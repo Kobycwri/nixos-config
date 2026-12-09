@@ -41,12 +41,24 @@
 
   security.rtkit.enable = true;
 
-  # Runs when udev sees the card, so a replug is covered as well as a boot.
+  # Runs when udev sees the card, so a replug is covered as well as a boot. The
+  # udev rule fires as soon as the card device exists, which can be before ALSA
+  # has created the mixer controls, so a single amixer call sometimes fails and
+  # leaves the hardware mixer at 100% until the next replug. Retry with a short
+  # delay instead of accepting that first failure.
   systemd.services.cmedia-hardware-level = {
     description = "Set the C-Media USB headphone hardware mixer to 44%";
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = "${pkgs.alsa-utils}/bin/amixer -c Set sset PCM 44% unmute";
+      ExecStart = pkgs.writeShellScript "cmedia-hardware-level" ''
+        tries=10
+        while [ "$tries" -gt 0 ]; do
+          ${pkgs.alsa-utils}/bin/amixer -c Set sset PCM 44% unmute && exit 0
+          tries=$((tries - 1))
+          ${pkgs.coreutils}/bin/sleep 0.5
+        done
+        exit 1
+      '';
     };
   };
 

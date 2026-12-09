@@ -10,11 +10,14 @@ _: {
     address = ["192.168.0.136/22"];
     routes = [{Gateway = "192.168.0.1";}];
     networkConfig = {
+      # IPv4 only: this host has no IPv6 address (the interface only gets a
+      # link-local one, and the router advertises no prefix), so the ULA
+      # resolvers fdf9:6341:caa2::40/41 are unreachable and would only add
+      # failed lookups. Add an address on that prefix here before adding
+      # them back to DNS.
       DNS = [
         "192.168.0.40"
         "192.168.0.41"
-        "fdf9:6341:caa2::40"
-        "fdf9:6341:caa2::41"
       ];
       IPv6AcceptRA = true;
     };

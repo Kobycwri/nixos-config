@@ -3,30 +3,25 @@
 # Bound to ALT+Print in home/programs/extra/hyprland.lua.
 #
 # The file is created by mktemp, so the name is unique even when two shots fire
-# in the same second or two scripts run together, and the file is removed again
-# if grim fails: a failed capture used to leave an empty PNG behind (the file
-# exists before any pixels are written), replace the clipboard with nothing and
-# still exit 0. Both outcomes are reported with notify-send, otherwise a keybind
-# gives no feedback at all. notify-send is non-fatal: the image is already saved.
-DIR="$HOME/Pictures/Screenshots"
+# in the same second or two scripts run together. grim creates the file before
+# writing pixels, so a failed capture would otherwise leave an empty or
+# truncated PNG behind, replace the clipboard with nothing and still exit 0;
+# the shared png_complete check removes it and reports the failure instead.
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
+# shellcheck source=home/scripts/screenshot-common.sh
+. "$script_dir/screenshot-common.sh"
 
-mkdir -p "$DIR" || exit 1
-FILE=$(mktemp "$DIR/$(date +%Y-%m-%d-%H%M%S)-XXXX.png") || exit 1
-trap 'rm -f "$FILE"' EXIT
+mkdir -p "$screenshot_dir" || exit 1
+file=$(mktemp "$screenshot_dir/$(date +%Y-%m-%d-%H%M%S)-XXXX.png") || exit 1
+trap 'rm -f "$file"' EXIT
 
-if ! grim - > "$FILE" || [ ! -s "$FILE" ]; then
-	echo "screenshot: grim produced no image" >&2
-	notify-send -a Screenshot -u critical "Screenshot failed" "grim produced no image" 2>/dev/null || true
+if ! grim - > "$file" || ! png_complete "$file"; then
+	screenshot_failed "grim produced no image"
 	exit 1
 fi
-
 trap - EXIT
 
-if wl-copy -t image/png < "$FILE"; then
-	NOTE="$(basename "$FILE") — copied to clipboard"
-else
-	echo "screenshot: $FILE saved, copying to the clipboard failed" >&2
-	NOTE="$(basename "$FILE") — clipboard copy failed"
-fi
+rc=0
+wl-copy -t image/png < "$file" || rc=$?
 
-notify-send -a Screenshot -i "$FILE" "Screenshot saved" "$NOTE" 2>/dev/null || true
+screenshot_saved "$file" "$rc"

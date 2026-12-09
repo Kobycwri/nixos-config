@@ -30,7 +30,6 @@
   environment.systemPackages = with pkgs; [
     wget
     git
-    htop
     btop-cuda
     fastfetch
     nvtop
@@ -41,6 +40,8 @@
     dust
     compsize
     dash
+    # bash stays for the `#!/usr/bin/env bash` script under home/scripts; it is
+    # not otherwise on the system PATH (binsh is dash).
     bash
   ];
 }
