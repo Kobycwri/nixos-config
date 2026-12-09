@@ -5,5 +5,21 @@ result-*
 # Local tool state (machine-specific, not reproducible configuration)
 /.freebuff/
 
+# Numbered reviews/plans kept for the agent across context limits. They may
+# quote paths, command output or secret names, so they stay local.
+/.agents/reviews/*
+!/.agents/reviews/.gitkeep
+
+# Anything decrypted or rendered by hand must never reach a commit. The
+# encrypted secrets/secrets.yaml and .sops.yaml stay tracked.
+*.dec.*
+*.decrypted
+secrets/plain*
+*.agekey
+age/keys.txt
+.env
+.env.*
+!.env.example
+
 # Editor temp files
 *.swp

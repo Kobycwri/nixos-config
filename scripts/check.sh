@@ -66,6 +66,13 @@ if [ "${1:-}" = "--fast" ]; then
 fi
 
 echo "== dry-build =="
-nixos-rebuild dry-build --flake ".#nixos" --log-format internal-json -v |& nom --json
+# nom draws progress with cursor escapes, which turn into noise the moment the
+# output is captured (agents, CI, `| tee`) and make the log hard to grep. Give
+# it a terminal, and fall back to plain output otherwise.
+if [ -t 2 ]; then
+  nixos-rebuild dry-build --flake ".#nixos" --log-format internal-json -v |& nom --json
+else
+  nixos-rebuild dry-build --flake ".#nixos"
+fi
 
 echo "== all checks passed =="

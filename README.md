@@ -53,7 +53,9 @@ home/
     extra/hyprland.lua the actual Hyprland config (keybinds, rules)
   scripts/             *.sh linked to ~/.scripts by home-manager
 secrets/               sops-encrypted secrets (see .sops.yaml)
+.agents/               MCP server config, plus gitignored local review notes
 scripts/check.sh       the repository's checks (see Commands)
+scripts/check-session.sh  reload the live Hyprland session and report errors
 ```
 
 ## What each module does
@@ -64,7 +66,7 @@ scripts/check.sh       the repository's checks (see Commands)
 | `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 sysctls |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
-| `modules/core/secrets.nix` | sops-nix: age key, GitHub token, `nix.conf` include |
+| `modules/core/secrets.nix` | sops-nix: age key, GitHub token, `nix.conf` include, the `sops` CLI |
 | `modules/core/shell.nix` | nushell, dash as `/bin/sh`, starship |
 | `modules/core/users.nix` | the `main` account and its groups |
 | `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
@@ -118,8 +120,10 @@ machine has to restore that file by hand.
 sops secrets/secrets.yaml     # edit (needs the age key)
 ```
 
-The GitHub token is exposed to Nix only through a rendered template included by
-`nix.conf`, so it is never world-readable in the store.
+`sops` itself is installed by `modules/core/secrets.nix`, so the command above
+works on the host. At boot the token is written to `/run/secrets/` and the
+rendered template to `/run/secrets-rendered/`, and `nix.conf` includes the
+latter, so the token is never world-readable in the store.
 
 ## user scripts and the Hyprland config
 
@@ -130,8 +134,12 @@ The GitHub token is exposed to Nix only through a rendered template included by
   is sourced by the three screenshot scripts rather than run directly.
 - `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
   typecheck it; the `lua` check in `flake.nix` runs `Hyprland --verify-config`
-  on every `.lua` under `extra/`, which catches a misspelled `hl.*` call as well
-  as a syntax error, and `hyprctl reload` applies edits.
+  on every `.lua` under `extra/`, which catches a misspelled `hl.*` call, an
+  unknown config key and a bad argument as well as a syntax error. Only a
+  running session can apply an edit, so `scripts/check-session.sh` reloads it
+  and prints `hyprctl configerrors`; it refuses to run without
+  `HYPRLAND_INSTANCE_SIGNATURE`, and is kept out of `check.sh` so a check never
+  reloads the compositor the user is working in.
 
 ## Commands
 
@@ -151,9 +159,13 @@ nix flake check --no-build
 
 # Everything at once: formatting, evaluation, dry-build (--fast stops after
 # evaluation). Marks untracked .nix/.sh files intent-to-add first, since Nix
-# ignores them otherwise, and drops those index entries again on exit.
+# ignores them otherwise, and drops those index entries again on exit. The
+# dry-build uses nom only when stderr is a terminal, so captured output is plain.
 ./scripts/check.sh
 nix run .#check
+
+# Apply the config to the running Hyprland session and report any complaints
+./scripts/check-session.sh
 
 # Tools used by the checks (alejandra, deadnix, statix, nom, jq, nix-index,
 # desktop-file-utils)
@@ -177,9 +189,11 @@ system normally applies it through `home-manager.users.main`.
   file directly when disks or kernel modules change. Running
   `nixos-generate-config --show-hardware-config` still prints a fresh version to
   compare against.
-- `.agents/mcp.json` deliberately runs `mcp-nixos` from the tip of its git
-  repository instead of pinning a revision, so the MCP tools track upstream and
-  are often newer than the `nixpkgs` this flake pins. Pin a revision there if
-  that ever has to match the system exactly.
+- `.agents/mcp.json` pins `mcp-nixos` to a revision, so the MCP tools only
+  change on purpose. `nix flake metadata github:utensils/mcp-nixos` prints the
+  current rev to paste into that URL.
+- Numbered reviews and plans belong in `.agents/reviews/` (gitignored, so notes
+  quoting paths or command output stay local); that way an item list survives a
+  context reset and can be answered point by point.
 - Check options against this flake, never `nixos-option`:
   `nix eval .#nixosConfigurations.nixos.options.<path>.description`

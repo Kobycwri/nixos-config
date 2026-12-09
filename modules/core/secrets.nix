@@ -1,4 +1,13 @@
-{config, ...}: {
+{
+  config,
+  pkgs,
+  ...
+}: {
+  # The CLI edits `secrets/secrets.yaml`, which needs the age key below. Without
+  # it, secrets still decrypt at boot but there is no way to add or rotate one
+  # on the host short of `nix run nixpkgs#sops`.
+  environment.systemPackages = [pkgs.sops];
+
   sops = {
     defaultSopsFile = ../../secrets/secrets.yaml;
     # Derived from the account instead of repeating the path, so changing the
