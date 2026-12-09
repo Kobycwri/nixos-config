@@ -67,5 +67,8 @@ while [ "$i" -lt 50 ]; do
 	sleep 0.1
 done
 
-gsr_notify -u critical "Replay buffer" "Failed to start: $(tail -n 1 "$log" 2>/dev/null)"
+# A recorder that died before writing a line leaves no reason, so the message
+# points at the log instead of defaulting to an empty "Failed to start: ".
+reason=$(tail -n 1 "$log" 2>/dev/null) || reason=""
+gsr_notify -u critical "Replay buffer" "Failed to start${reason:+: $reason} (log: $log)"
 exit 1

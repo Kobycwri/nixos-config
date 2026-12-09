@@ -18,9 +18,12 @@ if ! gsr_running; then
 	exit 1
 fi
 
-if ! file=$(gsr-cli -ipc "$gsr_socket" save-replay "$gsr_clip_seconds"); then
-	gsr_notify -u critical "Clip not saved" "The recorder could not write the clip"
+# stderr is captured too, so a refusal says what went wrong instead of
+# repeating the generic message. Saving early is not a refusal: gsr writes the
+# shorter clip it has buffered so far.
+if ! out=$(gsr-cli -ipc "$gsr_socket" save-replay "$gsr_clip_seconds" 2>&1); then
+	gsr_notify -u critical "Clip not saved" "Could not save the clip${out:+: $out}"
 	exit 1
 fi
 
-gsr_notify -i video-x-generic "Clip saved" "$(basename -- "$file") — last ${gsr_clip_seconds}s"
+gsr_notify -i video-x-generic "Clip saved" "$(basename -- "$out") — last ${gsr_clip_seconds}s"
