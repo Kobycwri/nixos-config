@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
 # Start or stop theclicker for this mouse. Launched from the app launcher
 # (home/programs/default.nix), so it reports state with notify-send; the udev

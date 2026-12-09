@@ -7,6 +7,13 @@
 # controls loudness, forcing it far down. `cmedia-hardware-level` puts the
 # hardware mixer back to 44% every time the card appears, so it survives both
 # boots and replugs.
+#
+# The level is set in dB rather than percent because the two percentages in
+# play disagree. amixer's percentage is linear over the control's dB range,
+# while alsamixer (and PipeWire) show the perceptual curve,
+# percentage = gain ** (1/3). On this card -16 dB is "44%" to amixer but
+# "54%" to alsamixer, and 44% on the scale actually looked at is -21.3 dB
+# (which amixer in turn calls 25%).
 {pkgs, ...}: {
   services = {
     pulseaudio.enable = false;
@@ -47,13 +54,13 @@
   # leaves the hardware mixer at 100% until the next replug. Retry with a short
   # delay instead of accepting that first failure.
   systemd.services.cmedia-hardware-level = {
-    description = "Set the C-Media USB headphone hardware mixer to 44%";
+    description = "Set the C-Media USB headphone hardware mixer to 44% (-21.3 dB)";
     serviceConfig = {
       Type = "oneshot";
       ExecStart = pkgs.writeShellScript "cmedia-hardware-level" ''
         tries=10
         while [ "$tries" -gt 0 ]; do
-          ${pkgs.alsa-utils}/bin/amixer -c Set sset PCM 44% unmute && exit 0
+          ${pkgs.alsa-utils}/bin/amixer -c Set sset PCM -- -21.3dB unmute && exit 0
           tries=$((tries - 1))
           ${pkgs.coreutils}/bin/sleep 0.5
         done
