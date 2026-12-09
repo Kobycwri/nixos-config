@@ -1,0 +1,26 @@
+#!/bin/sh
+# Save the last gsr_clip_seconds of the replay buffer. Bound to SUPER+F10 in
+# home/programs/extra/hyprland.lua; SUPER+F9 (gsr-toggle.sh) starts the buffer.
+# Settings live in gsr-common.sh.
+#
+# gsr-cli waits for the save to finish and prints the path it wrote, so the
+# notification names the file that is on disk rather than the one requested.
+# That wait is the reason the keybind can be pressed repeatedly: each save is
+# complete by the time this script returns.
+set -eu
+
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
+# shellcheck source=home/scripts/gsr-common.sh
+. "$script_dir/gsr-common.sh"
+
+if ! gsr_running; then
+	gsr_notify -u critical "Clip not saved" "Replay buffer is not running — press SUPER+F9 first"
+	exit 1
+fi
+
+if ! file=$(gsr-cli -ipc "$gsr_socket" save-replay "$gsr_clip_seconds"); then
+	gsr_notify -u critical "Clip not saved" "The recorder could not write the clip"
+	exit 1
+fi
+
+gsr_notify -i video-x-generic "Clip saved" "$(basename -- "$file") — last ${gsr_clip_seconds}s"

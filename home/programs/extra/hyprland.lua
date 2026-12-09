@@ -113,6 +113,12 @@ hl.bind("Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-region.sh"))
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-window.sh"))
 hl.bind("ALT + Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-full.sh"))
 
+-- Replay buffer (gpu-screen-recorder). F9 starts or stops it, F10 saves the
+-- last 30 s of it. Both scripts talk to the same $XDG_RUNTIME_DIR/gsr.sock, so
+-- F10 knows whether F9 has run; settings are in home/scripts/gsr-common.sh.
+hl.bind(mainMod .. " + F9", hl.dsp.exec_cmd("$HOME/.scripts/gsr-toggle.sh"))
+hl.bind(mainMod .. " + F10", hl.dsp.exec_cmd("$HOME/.scripts/gsr-clip.sh"))
+
 -- Push to Talk (Mouse 4 / BTN_SIDE)
 -- Press to unmute:
 hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0"), { locked = true })
