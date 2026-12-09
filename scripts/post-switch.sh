@@ -23,6 +23,21 @@ fail() {
 }
 skip() { printf 'skip  %s (%s)\n' "$1" "$2"; }
 
+# Noctalia keeps a single-instance lock, so a copy started by Hyprland's old
+# `exec` (before it became a unit) makes the unit exit 1 with "already running".
+# That is a stale session, not a broken unit, and only a relogin fixes it. The
+# process is the home-manager wrapper, so comm reads ".noctalia-wrapped"
+# (truncated to 15 bytes), not "noctalia".
+noctalia_running() {
+	local comm
+	for comm in /proc/[0-9]*/comm; do
+		case $(cat "$comm" 2>/dev/null) in
+		*noctalia*) return 0 ;;
+		esac
+	done
+	return 1
+}
+
 echo "== login shell =="
 user_shell=$(getent passwd main | cut -d: -f7)
 if [ -z "$user_shell" ]; then
@@ -51,6 +66,8 @@ if ! systemctl --user show-environment >/dev/null 2>&1; then
 	skip "noctalia.service" "no systemd user manager for this user"
 elif state=$(systemctl --user is-active noctalia 2>/dev/null) && [ "$state" = active ]; then
 	pass "noctalia.service is active"
+elif noctalia_running; then
+	skip "noctalia.service" "a noctalia from before the switch holds the instance lock; relogin to hand it to the unit"
 else
 	fail "noctalia.service is ${state:-unknown} (systemctl --user status noctalia)"
 fi
@@ -69,6 +86,29 @@ else
 		fail "hyprctl configerrors:"
 		printf '%s\n' "$config_errors"
 	fi
+fi
+
+echo "== generation diff =="
+# The previous system generation, so a package that silently disappeared reads as
+# a removal here instead of surfacing weeks later as a missing command. This is
+# `nix store diff-closures`, which is built in -- nvd only prettifies it, and
+# asking nvd here would drag a devShell into a read-only smoke test.
+prev_generation=$(
+	find /nix/var/nix/profiles -maxdepth 1 -name 'system-*-link' -printf '%f\n' 2>/dev/null |
+		sed -n 's/^system-\([0-9]\+\)-link$/\1/p' | sort -n | tail -n 2 | head -n 1
+)
+generations=$(
+	find /nix/var/nix/profiles -maxdepth 1 -name 'system-*-link' -printf '%f\n' 2>/dev/null |
+		sed -n 's/^system-\([0-9]\+\)-link$/\1/p' | wc -l
+)
+if [ "$generations" -lt 2 ]; then
+	skip "generation diff" "only one system generation exists"
+elif [ ! -e "/nix/var/nix/profiles/system-$prev_generation-link" ]; then
+	skip "generation diff" "previous generation not found"
+else
+	# diff-closures exits 1 when the closures differ, which is the normal case
+	# after a switch; only its output matters here.
+	nix store diff-closures "/nix/var/nix/profiles/system-$prev_generation-link" /run/current-system || true
 fi
 
 if [ "$failed" -ne 0 ]; then

@@ -1,0 +1,55 @@
+---
+name: nixos-switch
+description: >
+  Apply this flake to the running system and verify the switched state. Use only
+  when the user asks to switch, rebuild, apply or test the config live; and when
+  a change can only be confirmed in a real session (a systemd unit, the login
+  shell, /etc/shells, a nushell startup).
+---
+
+# Switching, and proving it worked
+
+**Ask before applying.** A switch changes the running machine and is not
+reversible with `git`: never run it because a change "needs" it. `check.sh` is
+the normal finish line; switching is a separate request.
+
+## Ritual
+
+```bash
+./scripts/check.sh --strict          # 1. must pass first
+sudo nixos-rebuild switch --flake .#nixos
+./scripts/post-switch.sh             # 2. read-only smoke test
+```
+
+`post-switch.sh` reports the login shell against `/etc/shells`, failed system
+units, `noctalia.service`, `hyprctl configerrors`, and the package diff against
+the previous generation. Items it cannot check (no Hyprland session, no systemd
+user manager) are reported as skipped, not failed.
+
+A number in that diff is not automatically a problem — a nixpkgs bump moves
+hundreds of paths. What matters is a *named* package you expected appearing as
+`-` (removed) or a version moving backwards.
+
+## What only a session shows
+
+- **nushell**: a new terminal prints only `Startup Time: …`, no banner, and
+  `~/.config/nushell/*.nu` was moved aside as `*.bak` (home-manager's
+  `backupFileExtension`), because the module now owns those files. An OLD
+  session keeps the old shell until it is restarted.
+- **Noctalia**: `systemctl --user status noctalia` is `active (running)` and it
+  survives `systemctl --user restart noctalia`; the bar and the lock screen come
+  back without a relogin.
+- **Hyprland**: `hyprctl configerrors` is silent after
+  `./scripts/check-session.sh` — a Lua edit is only applied by a reload.
+- **Keybinds**: a script that is not executable, or a misspelled `hl.*` call,
+  only shows up when pressed.
+
+## Rolling back
+
+```bash
+sudo nixos-rebuild switch --rollback     # previous generation, same boot
+```
+
+New implementations also appear in the systemd-boot menu, so a broken session
+can be recovered from there. Say which generation you rolled back to; the
+generation number is the only durable reference.

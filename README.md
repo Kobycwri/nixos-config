@@ -53,14 +53,17 @@ home/
     extra/hyprland.lua the actual Hyprland config (keybinds, rules)
   scripts/             *.sh linked to ~/.scripts by home-manager
 secrets/               sops-encrypted secrets (see .sops.yaml)
-.agents/               MCP server config, plus gitignored local review notes
+.agents/               MCP server config, on-demand agent skills, local review notes
+  skills/              nixos-option-lookup, nixos-verify, nixos-switch, ponytail
 scripts/check.sh       the repository's checks (see Commands)
 scripts/check-session.sh  reload the live Hyprland session and report errors
 scripts/check-lock-inputs.sh  which inputs pin their own nixpkgs, which follow
+scripts/check-secrets.sh  declared sops names vs the keys in the encrypted file
 scripts/nix-eval.sh    nix eval that can see untracked files
 scripts/pty-run.sh     run an interactive program with a pty, for checking it
 scripts/post-switch.sh read-only smoke test of the state a switch should produce
 .githooks/pre-commit   fast lint of staged files (opt in per clone)
+.github/workflows/     CI: the fast half of check.sh on every push and PR
 ```
 
 ## What each module does
@@ -181,7 +184,8 @@ nix run .#check
 ./scripts/check-session.sh
 
 # Read-only check of what a switch should have produced: login shell vs
-# /etc/shells, failed units, noctalia.service, hyprctl configerrors
+# /etc/shells, failed units, noctalia.service, hyprctl configerrors, and the
+# package diff against the previous generation
 ./scripts/post-switch.sh
 
 # Evaluate a value even when the module holding it is still untracked
@@ -192,6 +196,10 @@ nix run .#check
 
 # Which inputs keep their own nixpkgs (advisory, never fails)
 ./scripts/check-lock-inputs.sh
+
+# Every declared sops secret name exists in secrets/secrets.yaml (names only;
+# the decrypted JSON goes through jq's `keys` and is never printed)
+./scripts/check-secrets.sh
 
 # Tools used by the checks (alejandra, shfmt, deadnix, statix, nom, jq,
 # nix-index, desktop-file-utils, lua5_4)
@@ -230,5 +238,14 @@ system normally applies it through `home-manager.users.main`.
 - Numbered reviews and plans belong in `.agents/reviews/` (gitignored, so notes
   quoting paths or command output stay local); that way an item list survives a
   context reset and can be answered point by point.
+- Agent procedures live in `.agents/skills/<name>/SKILL.md` and load on demand,
+  so `AGENTS.md` stays a short list of rules: `nixos-option-lookup` for option
+  and package lookups, `nixos-verify` for the check loop and tool paths,
+  `nixos-switch` for applying and verifying the config. `ponytail` is installed
+  verbatim from `dietrichgebert/ponytail` and is configured to run at `lite`,
+  which is "build what was asked, name the smaller option in one line".
+- `.github/workflows/checks.yml` runs `nix develop --command ./scripts/check.sh
+  --fast --strict`, so a push from a machine that cannot build this system still
+  gets the script, format, eval, lint and Lua checks. The dry-build is local only.
 - Check options against this flake, never `nixos-option`:
   `nix eval .#nixosConfigurations.nixos.options.<path>.description`

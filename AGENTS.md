@@ -1,102 +1,53 @@
 # NixOS Project Instructions
 
 ## Environment Notes
-- Flake target: `.#nixos` (`nixosConfigurations.nixos`).
-- Your tool commands execute in `bash` (do not use `nushell` syntax unless explicitly invoking `nu -c`).
+- Flake target: `.#nixos` (`nixosConfigurations.nixos`), user `main`, standalone
+  home profile `homeConfigurations."main@nixos"`.
+- Your tool commands execute in `bash` (do not use `nushell` syntax unless
+  explicitly invoking `nu -c`).
+
+## Skills
+Procedures live in `.agents/skills/` and load on demand; read the one that fits
+before improvising.
+- `nixos-option-lookup` — before adding or changing any option, package or binary.
+- `nixos-verify` — the check loop, the tool paths, one-off eval and pty recipes.
+- `nixos-switch` — applying the config, and what only a live session shows.
+- `ponytail` — run at **lite**: build what was asked, name the smaller option in
+  one line instead of building it. It never licenses skipping validation,
+  error handling, security or a check the change needs.
 
 ## Guidelines
-1. **Verify Options & Packages First:**
-   - Use the `nixos` MCP tools (when loaded) to search Nixpkgs packages, NixOS options, and Home Manager options.
-   - Verify exact option paths directly against this flake with:
-     `nix eval --raw .#nixosConfigurations.nixos.options.<option.path>.description`
-   - Home Manager options are not reachable under `config.home-manager.users…`.
-     Evaluate the standalone profile instead (about 2 s):
-     `nix eval --raw '.#homeConfigurations."main@nixos".options.<option.path>.description'`
-     The `nixos` MCP does not index every Home Manager option, so when it returns
-     nothing, read the module itself:
-     `nix eval --raw --impure --expr '(builtins.getFlake "path:'"$PWD"'").inputs.home-manager.outPath'`
-     and grep `modules/programs/<name>.nix` in that store path.
-   - Never use `nixos-option` (it inspects `/etc/nixos` rather than this flake).
-
-2. **Formatting:**
-   - After modifying any `.nix` file, run `alejandra <file>` (or `alejandra .`) to format it.
-
-3. **Linting:**
-   - `flake.nix`'s devShell is the only list of lint and diagnostic tools
-     (`alejandra`, `shellcheck`, `shfmt`, `statix`, `deadnix`, `jq`, `nom`,
-     `nvd`, `nix-index`, `desktop-file-utils`, `lua5_4`), so it cannot drift from
-     what the checks run. `alejandra` and `nom` are also installed system-wide
-     by `modules/agents/default.nix`, so those two run directly. Check rather
-     than assume: `command -v statix` is empty — `statix`, `deadnix`, `jq`,
-     `shfmt`, `shellcheck`, `nix-index` and `nushell` are devShell-only. The
-     shell still gives file:line output:
-     `nix develop --command shellcheck -x scripts/check.sh`
-     (likewise `statix check <path>`, `deadnix --fail <path>`, `shfmt -d`, `jq`,
-     `nvd diff`). `lua5_4` is there as an interpreter to try snippets in, not as
-     a check: the `lua` check uses Hyprland's own parser.
-   - The same linters run as checks:
-     `nix build .#checks.<system>.{lint,shellcheck,shellformat,lua}`.
-
-4. **Build Verification:**
-   - Before finishing a task, run `./scripts/check.sh` (or `nix run .#check`).
-     It marks untracked `.nix`/`.sh` files intent-to-add first, because `nix eval`
-     ignores untracked files and a new module otherwise does not exist to Nix.
-     It then parses every script, runs `alejandra --check`, `nix flake check
-     --no-build`, the fast flake checks (lint, shellcheck, shellformat, lua) and
-     the dry-build below (`--fast` stops after evaluation) and summarizes
-     evaluation warnings.
-   - The dry-build goes through `nom` only when stderr is a terminal; captured
-     output is plain so it stays greppable. Do not add `|& nom --json` to your
-     own piped reruns.
-   - Warnings are not cosmetic here. Removing a "redundant"
-     `networking.useNetworkd` once put networkd and dhcpcd on the same interface
-     and silently dropped the generated `99-*.network` units, and a single buried
-     warning line was the only trace. `./scripts/check.sh --strict` fails on them;
-     without it they are summarized and the run continues. Read that summary.
-   - For a one-off value, use `./scripts/nix-eval.sh [nix eval args...]` rather
-     than bare `nix eval`: Nix cannot see untracked files, and `check.sh` removes
-     its own intent-to-add marks on exit, so a module written but not yet added
-     is invisible to the evaluator. The wrapper marks and restores the index.
-   - Interactive programs (a nushell REPL, foot, fuzzel) need a pty:
-     `./scripts/pty-run.sh [--plain] <cmd...>`; `--plain` strips escape codes so
-     the output is readable in a log. Give the program a throwaway config home
-     (`XDG_CONFIG_HOME=$(mktemp -d)`) because a first launch writes files there.
-   - After a switch, `./scripts/post-switch.sh` reports the login shell against
-     `/etc/shells`, failed units, `noctalia.service` and `hyprctl configerrors`.
-     `./scripts/check-lock-inputs.sh` reports which inputs keep their own
-     `nixpkgs` and which follow the root pin (advisory, never fails).
-   - `.githooks/pre-commit` runs alejandra, statix, deadnix (and shfmt,
-     shellcheck on staged scripts) in about a second; enable it per clone with
-     `git config core.hooksPath .githooks`.
-
-5. **Live Hyprland config:**
-   - The `lua` check loads every file with `Hyprland --verify-config`, which
-     catches syntax errors, unknown config keys and bad `hl.*` arguments without
-     a compositor. Applying the config needs a session: `./scripts/check-session.sh`
-     reloads and prints `hyprctl configerrors`, and fails when
-     `HYPRLAND_INSTANCE_SIGNATURE` is not inherited. It is deliberately not part
-     of `check.sh`, which must not reload the live compositor.
-
-6. **Secrets:**
-   - `sops` is installed by `modules/core/secrets.nix`; `sops secrets/secrets.yaml`
-     edits the encrypted file and needs the age key at
-     `~/.config/sops/age/keys.txt`. Secrets are rendered at boot into
-     `/run/secrets/` (files) and `/run/secrets-rendered/` (templates); a rendered
-     token proves decryption works, not that the CLI is present.
-
-7. **Long analyses:**
-   - Write numbered reviews, plans and item lists to
-     `.agents/reviews/<date>-<topic>.md` before sending them, and re-read that
-     file when the user answers point by point. The directory is gitignored, so
-     notes quoting paths or command output stay local.
-
-8. **Binary / Package Lookup:**
-   - If you need to find which package provides a binary, use `nix-locate --minimal bin/<name>` (the index comes prebuilt from `modules/agents/default.nix`) or search via the `nixos` MCP.
-   - To run a binary at the version this system actually ships, build it from
-     the flake, not from the registry: `nix build --no-link --print-out-paths
-     .#nixosConfigurations.nixos.pkgs.<package>`. `nixpkgs#<package>` resolves
-     through the flake registry's own pin, which can differ from this flake's.
-
-9. **Security & Scope:**
-   - Only read, search, and edit files inside this repository.
-   - Never inspect or read files outside this directory (such as `~`, `~/.ssh`, or `~/.gnupg`).
+1. **Verify options and packages first.** Confirm every option name against this
+   flake or you are guessing; `nixos-option` reads `/etc/nixos` and is useless
+   here. Recipes: `nixos-option-lookup`.
+2. **Formatting.** `alejandra <file>` after editing any `.nix` file.
+3. **Linting.** The tools live in the devShell (`nix develop --command statix
+   check <path>`); `alejandra` and `nom` are also on the system PATH. The same
+   linters run as flake checks, so they cannot drift.
+4. **Verification.** `./scripts/check.sh --strict` before finishing a task.
+   Warnings are real here (see `nixos-verify` for why);
+   `./scripts/nix-eval.sh` for a one-off value.
+5. **Definition of done.** `check.sh --strict` passes, and every item
+   `./scripts/post-switch.sh` would report is either passing or named in the
+   final message as unverified. Never describe switch-time behaviour as tested
+   when no switch ran, and never call a check passing because it was not run.
+6. **Live Hyprland config.** `./scripts/check-session.sh` reloads the running
+   compositor. It is deliberately not part of `check.sh`, which must never
+   reload the user's session.
+7. **Secrets.** `sops secrets/secrets.yaml` edits the encrypted file and needs
+   the age key at `~/.config/sops/age/keys.txt`; secrets render at boot into
+   `/run/secrets/` and `/run/secrets-rendered/`.
+   `./scripts/check-secrets.sh` compares the declared names with the file's keys.
+   Never print a secret value, not even to debug: `sops decrypt --output-type
+   json` dumps it, so pipe through `jq 'keys'` instead.
+8. **Long analyses.** Write numbered reviews, plans and item lists to
+   `.agents/reviews/<date>-<topic>.md` before sending them, and re-read that file
+   when the user answers point by point. The directory is gitignored, so notes
+   quoting paths or command output stay local.
+9. **Binary lookup.** `nix-locate --minimal bin/<name>` for "which package owns
+   this", and build from this flake rather than the registry when the version
+   matters; both are in `nixos-option-lookup`.
+10. **Do not commit, push or switch unless asked.** "Apply it" or "does it work"
+    is a request for evidence, not permission to change the running system.
+11. **Security & scope.** Only read, search and edit files inside this
+    repository; never `~`, `~/.ssh` or `~/.gnupg`.

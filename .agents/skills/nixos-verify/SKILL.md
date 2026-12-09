@@ -1,0 +1,81 @@
+---
+name: nixos-verify
+description: >
+  Run this repository's verification loop: format, script parsing, evaluation,
+  lint, dry-build and — when a compositor is running — the live Hyprland reload.
+  Use before finishing any change to configuration, scripts or flake, and when a
+  check fails and you need to know which one and why.
+---
+
+# Verifying a change
+
+## The one command
+
+```bash
+./scripts/check.sh            # format, scripts, eval, lint, dry-build
+./scripts/check.sh --fast     # stop after evaluation
+./scripts/check.sh --strict   # also fail on evaluation warnings
+```
+
+It marks untracked `.nix`/`.sh`/`.lua` files intent-to-add first, because `nix
+eval` cannot see untracked files — a new module would otherwise "not exist" —
+and it removes those marks on exit, so the index is left as it was found.
+
+Use `--strict` when you are finishing a task: warnings are not cosmetic here.
+Dropping a "redundant" `networking.useNetworkd` once put networkd and dhcpcd on
+the same interface and silently removed the generated `99-*.network` units; one
+buried warning line was the only trace. Without `--strict` warnings are
+summarized and the run continues — read that summary.
+
+The dry-build goes through `nom` only when stderr is a terminal; captured output
+is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
+
+## The pieces, if you need one alone
+
+- `alejandra --check .` — format. Fix with `alejandra <file>`.
+- `nix flake check --no-build` — evaluates every check and both profiles.
+- `nix build .#checks.<system>.{lint,shellcheck,shellformat,lua}` — the fast
+  checks. `<system>` comes from
+  `nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system`.
+- `./scripts/check-session.sh` — reloads the running compositor and prints
+  `hyprctl configerrors`; fails when `HYPRLAND_INSTANCE_SIGNATURE` is not
+  inherited. Deliberately not part of `check.sh`, which must not reload the live
+  compositor.
+- `./scripts/check-lock-inputs.sh` — advisory report of which inputs keep their
+  own `nixpkgs`; never fails.
+- `./scripts/check-secrets.sh` — compares the `sops.secrets` names this config
+  declares with the keys in `secrets/secrets.yaml`. Prints names only.
+
+## Tools live in the devShell
+
+`alejandra` and `nom` are on the system PATH; `statix`, `deadnix`, `jq`, `shfmt`,
+`shellcheck`, `nix-index` and `nushell` are not. Run them through the shell:
+
+```bash
+nix develop --command shellcheck -x scripts/check.sh
+nix develop --command statix check <one path>   # statix takes a single TARGET
+```
+
+`flake.nix`'s devShell is the only list of these tools, so it cannot drift from
+what the checks run.
+
+## One-off values and interactive programs
+
+```bash
+./scripts/nix-eval.sh --raw .#nixosConfigurations.nixos.config.<option>
+```
+
+Bare `nix eval` cannot see untracked files, and `check.sh` removes its own
+intent-to-add marks on exit, so a module written but not yet added is invisible.
+The wrapper marks and restores the index.
+
+Interactive programs (a nushell REPL, foot, fuzzel) need a pty:
+`./scripts/pty-run.sh [--plain] <cmd…>`. `--plain` strips escape codes so the
+output is readable in a log. Give the program a throwaway config home
+(`XDG_CONFIG_HOME=$(mktemp -d)`) because a first launch writes files there.
+
+## The pre-commit hook
+
+`.githooks/pre-commit` runs alejandra, statix, deadnix and — on staged scripts —
+shfmt and shellcheck, in about a second. Enable it per clone with
+`git config core.hooksPath .githooks`. It is not enabled automatically.
