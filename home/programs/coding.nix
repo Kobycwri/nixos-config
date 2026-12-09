@@ -58,6 +58,7 @@
           };
         };
         Luau = {
+          format_on_save = "on";
           formatter.external = {
             command = "stylua";
             arguments = ["-"];
@@ -76,6 +77,18 @@
         lua-language-server = {
           settings = {
             Lua = {
+              diagnostics = {
+                globals = ["hl"];
+              };
+            };
+          };
+        };
+
+        # The same global for the Luau server, so extra/hyprland.lua does not
+        # show every hl.* call as one when Zed resolves the file as Luau.
+        luau-lsp = {
+          settings = {
+            "luau-lsp" = {
               diagnostics = {
                 globals = ["hl"];
               };

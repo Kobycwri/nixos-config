@@ -6,6 +6,13 @@ set -eu
 # rules that grant access to the mouse and /dev/uinput are in
 # modules/gaming/autoclicker.nix.
 
+# A second press (or a double-click on the launcher entry) must not run the
+# start branch twice: both would spawn a theclicker, and the pattern below could
+# only ever find one of them, leaving the other unkillable from here. The lock
+# is released when this script exits, so a later press still toggles.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/theclicker.lock" || exit 1
+flock -n 9 || exit 0
+
 # Use the stable by-id path here, NOT /dev/input/event13
 DEVICE="/dev/input/by-id/usb-18f8_USB_GAMING_MOUSE-event-mouse"
 # Match the stable part of the path, not the exact device name: by-id appends a
@@ -19,8 +26,10 @@ if pgrep -f "$PATTERN" >/dev/null 2>&1; then
     exit 0
 fi
 
+# fd 9 is the lock, and theclicker must not inherit it: it would hold the lock
+# for as long as it runs, so the next press could never stop it.
 setsid theclicker run -d "$DEVICE" -c10 -C0 -l276 -H --grab \
-    >/dev/null 2>&1 &
+    >/dev/null 2>&1 9>&- &
 
 # setsid may fork, so poll instead of trusting $!: report "Started" only once
 # the process is actually there, and fail loudly when the device is missing.

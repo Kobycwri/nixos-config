@@ -9,9 +9,15 @@
 local mainMod = "SUPER"
 local ipc = "noctalia msg "
 
+-- The one output every rule below names. home/scripts/gsr-common.sh records
+-- this same screen (a shell script cannot read a Lua local), so changing
+-- monitors means editing both, and the recorder reports the mismatch when only
+-- one of them was updated.
+local monitor = "HDMI-A-1"
+
 -- 1. Output
 hl.monitor({
-	output = "HDMI-A-1",
+	output = monitor,
 	mode = "3840x2160@60",
 	position = "0x0",
 	scale = 1.5,
@@ -63,11 +69,11 @@ hl.config({
 })
 
 -- 3. Workspaces (persistent, with names shown by Noctalia)
-hl.workspace_rule({ workspace = "1", monitor = "HDMI-A-1", persistent = true, default_name = "web" })
-hl.workspace_rule({ workspace = "2", monitor = "HDMI-A-1", persistent = true, default_name = "code" })
-hl.workspace_rule({ workspace = "3", monitor = "HDMI-A-1", persistent = true, default_name = "chat" })
-hl.workspace_rule({ workspace = "4", monitor = "HDMI-A-1", persistent = true, default_name = "game" })
-hl.workspace_rule({ workspace = "5", monitor = "HDMI-A-1", persistent = true, default_name = "design" })
+hl.workspace_rule({ workspace = "1", monitor = monitor, persistent = true, default_name = "web" })
+hl.workspace_rule({ workspace = "2", monitor = monitor, persistent = true, default_name = "code" })
+hl.workspace_rule({ workspace = "3", monitor = monitor, persistent = true, default_name = "chat" })
+hl.workspace_rule({ workspace = "4", monitor = monitor, persistent = true, default_name = "game" })
+hl.workspace_rule({ workspace = "5", monitor = monitor, persistent = true, default_name = "design" })
 
 -- 4. Autostart (Noctalia, the colour-temperature daemon, muting the mic, and
 -- the idle daemon). hypridle is started here rather than as a systemd unit

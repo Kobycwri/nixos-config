@@ -13,6 +13,14 @@ script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
 # shellcheck source=home/scripts/gsr-common.sh
 . "$script_dir/gsr-common.sh"
 
+# A second press inside the startup poll below would see no socket yet (the
+# first recorder has not bound it), unlink the socket that one is about to bind
+# and start a second recorder -- two NVENC sessions and doubled audio. The lock
+# makes a repeat press a no-op; it is released when this script exits, so a
+# later press still toggles normally.
+exec 9>"$XDG_RUNTIME_DIR/gsr.lock" || exit 1
+flock -n 9 || exit 0
+
 if gsr_running; then
 	if ! out=$(gsr-cli -ipc "$gsr_socket" stop 2>&1); then
 		gsr_notify -u critical "Replay buffer" "Could not stop: $out"
@@ -21,6 +29,10 @@ if gsr_running; then
 	gsr_notify "Replay buffer" "Stopped"
 	exit 0
 fi
+
+# Catch a renamed or unplugged output here, where the message can name what is
+# connected, instead of leaving the recorder to fail on it.
+gsr_check_monitor || exit 1
 
 # A socket left behind by an instance that was killed cannot be bound again, and
 # gsr-cli would report a dead recorder as running.
@@ -34,11 +46,13 @@ fi
 # The recorder outlives the keybind that ran it, so it is detached with setsid
 # and its output goes to a log instead of a terminal that does not exist. The
 # last line of that log is what a failed start reports.
-log="${XDG_RUNTIME_DIR:-/tmp}/gsr.log"
+log="$XDG_RUNTIME_DIR/gsr.log"
 
 # gsr_opts is a list of flags to expand, not a single argument.
+# fd 9 is the lock, and the recorder must not inherit it: it would hold the
+# lock for as long as it runs, turning every later press into a no-op.
 # shellcheck disable=SC2086
-setsid gpu-screen-recorder $gsr_opts -o "$gsr_dir" -ipc "$gsr_socket" >"$log" 2>&1 &
+setsid gpu-screen-recorder $gsr_opts -o "$gsr_dir" -ipc "$gsr_socket" >"$log" 2>&1 9>&- &
 
 # setsid may fork, so poll for the socket rather than trusting $!: the recorder
 # is only "started" once it is capturing, and a driver or device error shows up

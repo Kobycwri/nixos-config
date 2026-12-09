@@ -18,8 +18,9 @@
    - `flake.nix`'s devShell is the only list of lint and diagnostic tools
      (`alejandra`, `shellcheck`, `statix`, `deadnix`, `jq`, `nom`, `nvd`,
      `nix-index`, `desktop-file-utils`), so it cannot drift from what the checks
-     run. They are not on the plain system PATH; reach them through the shell,
-     which still gives file:line output:
+     run. `alejandra` and `nom` are also installed system-wide by
+     `modules/agents/default.nix`, so those two run directly; the rest are only
+     in the shell, which still gives file:line output:
      `nix develop --command shellcheck -x scripts/check.sh`
      (likewise `statix check <path>`, `deadnix --fail <path>`, `jq`, `nvd diff`).
    - The same linters run as checks: `nix build .#checks.<system>.{lint,shellcheck,lua}`.

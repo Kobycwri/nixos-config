@@ -31,6 +31,9 @@
     fuzzel.enable = true;
     btop = {
       enable = true;
+      # btop itself comes from the system as btop-cuda
+      # (modules/core/default.nix); this only writes its config, so no second
+      # copy is installed in the profile.
       package = null;
     };
   };

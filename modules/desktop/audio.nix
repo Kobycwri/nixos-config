@@ -64,6 +64,13 @@
     after = ["sound.target"];
     serviceConfig = {
       Type = "oneshot";
+      # Running out of retries means the card is not plugged in (or its mixer
+      # never appeared), which is a normal state for a desktop whose DAC is
+      # unplugged. Counting it as success keeps that case out of
+      # `systemctl --failed` on every such boot; the script's last line says so
+      # in the journal, and the udev rule below starts the unit again when the
+      # card appears.
+      SuccessExitStatus = [1];
       ExecStart = pkgs.writeShellScript "cmedia-hardware-level" ''
         tries=10
         while [ "$tries" -gt 0 ]; do
@@ -71,6 +78,7 @@
           tries=$((tries - 1))
           ${pkgs.coreutils}/bin/sleep 0.5
         done
+        echo "cmedia-hardware-level: no C-Media card after 10 tries" >&2
         exit 1
       '';
     };
