@@ -159,6 +159,24 @@
     },
     "flake-parts_2": {
       "inputs": {
+        "nixpkgs-lib": "nixpkgs-lib"
+      },
+      "locked": {
+        "lastModified": 1785627969,
+        "narHash": "sha256-4dtXQk/NMePegK/nWp5NSeuZKLATItOq61lpEvmXqGw=",
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "rev": "427bf4bd9435fdf21321c8cc628c24efc14c0f7a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hercules-ci",
+        "repo": "flake-parts",
+        "type": "github"
+      }
+    },
+    "flake-parts_3": {
+      "inputs": {
         "nixpkgs-lib": [
           "stylix",
           "nixpkgs"
@@ -295,16 +313,35 @@
         ]
       },
       "locked": {
-        "lastModified": 1796642675,
-        "narHash": "sha256-Hycck+tU4RCFhmpuiIpksaC+2ce8kgolm3jHg7GRVvo=",
+        "lastModified": 1796830281,
+        "narHash": "sha256-NK0QARUF0hokvjm4jJ/9zREBDcwN2diAXrPj6wdz6xw=",
         "owner": "CoderDayton",
         "repo": "nightcap-mac",
-        "rev": "90c013139698533d5121d74f43edc46d6e7d0783",
+        "rev": "e0b33b6b64d7e07fbead1cdced2435a93f58f93a",
         "type": "github"
       },
       "original": {
         "owner": "CoderDayton",
         "repo": "nightcap-mac",
+        "type": "github"
+      }
+    },
+    "nightcap-android": {
+      "inputs": {
+        "flake-parts": "flake-parts_2",
+        "nixpkgs": "nixpkgs_2"
+      },
+      "locked": {
+        "lastModified": 1796754683,
+        "narHash": "sha256-QcVQmstxefkUdyAOb1Kl1IHwvI95pjn+0IIgh7YRHCQ=",
+        "owner": "CoderDayton",
+        "repo": "nightcap",
+        "rev": "212a805fbe870e9a42a42482dc3093ac62cc9cc5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "CoderDayton",
+        "repo": "nightcap",
         "type": "github"
       }
     },
@@ -341,7 +378,38 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
       }
     },
+    "nixpkgs-lib": {
+      "locked": {
+        "lastModified": 1785031560,
+        "narHash": "sha256-OmshNvn2vupOFpYinLUu+1Dnpu4n7Q5N3ggGVNHpkUI=",
+        "owner": "nix-community",
+        "repo": "nixpkgs.lib",
+        "rev": "0e79af5e3d4dcfcd676ab5ba3f95d2e3352e078c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "nixpkgs.lib",
+        "type": "github"
+      }
+    },
     "nixpkgs_2": {
+      "locked": {
+        "lastModified": 1795911899,
+        "narHash": "sha256-OKvZpNQnLc24N/vuklyiHDYmFT4ZQRb5b3Rovh1/Hkg=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "e713fda5ec9fad59317d86214b1ee646a11896ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_3": {
       "locked": {
         "lastModified": 1796087880,
         "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
@@ -357,7 +425,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_3": {
+    "nixpkgs_4": {
       "locked": {
         "lastModified": 1796087880,
         "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
@@ -425,8 +493,9 @@
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "nightcap": "nightcap",
+        "nightcap-android": "nightcap-android",
         "nix-index-database": "nix-index-database",
-        "nixpkgs": "nixpkgs_2",
+        "nixpkgs": "nixpkgs_3",
         "quadra": "quadra",
         "sops-nix": "sops-nix",
         "stylix": "stylix",
@@ -481,7 +550,7 @@
         "base16-helix": "base16-helix",
         "base16-vim": "base16-vim",
         "firefox-gnome-theme": "firefox-gnome-theme",
-        "flake-parts": "flake-parts_2",
+        "flake-parts": "flake-parts_3",
         "gnome-shell": "gnome-shell",
         "nixpkgs": [
           "nixpkgs"
@@ -619,7 +688,7 @@
     },
     "yapfast": {
       "inputs": {
-        "nixpkgs": "nixpkgs_3",
+        "nixpkgs": "nixpkgs_4",
         "rust-overlay": "rust-overlay"
       },
       "locked": {

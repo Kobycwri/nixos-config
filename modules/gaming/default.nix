@@ -19,7 +19,12 @@
     wineWow64Packages.full
     winetricks
     inputs.quadra.packages.${pkgs.stdenv.hostPlatform.system}.quadra
+    # Both Nightcap editions. The Mac client keeps its state under
+    # ~/.config/nightcap and ~/.local/share/nightcap, the Android one (binary
+    # `mocktail`) under ~/.config/mocktail and ~/.local/share/mocktail, so the
+    # two can be installed and run side by side.
     inputs.nightcap.packages.${pkgs.stdenv.hostPlatform.system}.default
+    inputs.nightcap-android.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 
   hardware.graphics.enable32Bit = true;

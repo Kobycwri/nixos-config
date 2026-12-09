@@ -89,25 +89,28 @@ scripts/check-session.sh  reload the live Hyprland session and report errors
 
 ## Inputs
 
-All inputs are pinned in `flake.lock`. Only two keep their own `nixpkgs`, and
-only where the pin pays for itself. `chaotic`'s cache is built against chaotic's
-own nixpkgs, so following the root one would turn the CachyOS kernel and Proton
-into local compiles; `yapfast` has no cache and builds a large Rust tree, so its
-pin keeps a nixpkgs-only bump from rebuilding it. The trade-off is one extra
-nixpkgs source tree each.
+All inputs are pinned in `flake.lock`. Only three keep their own `nixpkgs`,
+and only where the pin pays for itself. `chaotic`'s cache is built against
+chaotic's own nixpkgs, so following the root one would turn the CachyOS kernel
+and Proton into local compiles; `yapfast` has no cache and builds a large Rust
+tree, so its pin keeps a nixpkgs-only bump from rebuilding it; `nightcap-android`
+likewise compiles its C++ tree from source. The trade-off is one extra nixpkgs
+source tree each.
 
 Everything else follows the root `nixpkgs`: `home-manager`, `sops-nix`,
 `stylix`, `llm-agents`, `nix-index-database`, and also `quadra` (which compiles
 locally either way) and `nightcap` (which ships the release AppImage, so nothing
 compiles). `chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
-`nightcap`, `yapfast`, `llm-agents` and `nix-index-database` are packages and
-modules that are absent from or older in nixpkgs. Removing an input means
-removing its consumer as well.
+both `nightcap` editions (`nightcap` is the Mac client, `nightcap-android` the
+Android one, installed as `mocktail` so the two coexist), `yapfast`, `llm-agents`
+and `nix-index-database` are packages and modules that are absent from or older
+in nixpkgs. Removing an input means removing its consumer as well.
 
 Because of that split, update selectively: `nix flake update nixpkgs` bumps the
 root package set and everything that follows it, which now includes `quadra`
-and `nightcap`. `chaotic` and `yapfast` only move when named. A bare
-`nix flake update` updates everything at once, which defeats the pins.
+and `nightcap`. `chaotic`, `yapfast` and `nightcap-android` only move when
+named. A bare `nix flake update` updates everything at once, which defeats the
+pins.
 
 ## Secrets
 

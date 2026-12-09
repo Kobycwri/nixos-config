@@ -8,7 +8,8 @@
     # nixpkgs, so following the root one would turn the CachyOS kernel and
     # Proton into local compiles. yapfast has no cache and builds a large Rust
     # tree (LLVM, x264), so its pin keeps a nixpkgs-only bump from rebuilding
-    # it. Everything else follows: nightcap ships the release AppImage and
+    # it; nightcap-android compiles its C++ tree from source for the same
+    # reason. Everything else follows: nightcap ships the release AppImage and
     # Quadra compiles locally either way, so a separate pin would only add a
     # source tree and let a named update move their nixpkgs along with them.
     chaotic = {
@@ -31,6 +32,10 @@
       url = "github:CoderDayton/nightcap-mac";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # The Android edition, installed next to the Mac one. Different binary
+    # (`mocktail`) and app id (io.github.CoderDayton.nightcap), so nothing
+    # collides. Builds from source, hence its own nixpkgs pin above.
+    nightcap-android.url = "github:CoderDayton/nightcap";
     stylix = {
       url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
