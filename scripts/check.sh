@@ -90,13 +90,18 @@ warnlog="$work_dir/warnings"
 : >"$warnlog"
 nix eval --raw .#nixosConfigurations.nixos.config.system.build.toplevel.drvPath >/dev/null 2>>"$warnlog"
 nix eval --raw '.#homeConfigurations."main@nixos".activationPackage.drvPath' >/dev/null 2>>"$warnlog"
+# Two spellings to catch: the module system reports an option problem as
+# "evaluation warning:", while anything a module passes to lib.warn or
+# lib.trivial.warn arrives as a bare "trace: warning:". Missing the second kind
+# once let a real stylix version warning print on every evaluation while
+# --strict still passed.
 grep -v '^warning: Git tree ' "$warnlog" >"$work_dir/warnings.txt" || true
-warnings=$(grep -c 'evaluation warning:' "$work_dir/warnings.txt" || true)
+warnings=$(grep -cE 'evaluation warning:|^trace: warning:' "$work_dir/warnings.txt" || true)
 
 if [ "$warnings" -eq 0 ]; then
 	echo "none"
 else
-	echo "$warnings evaluation warning(s):"
+	echo "$warnings warning(s):"
 	cat "$work_dir/warnings.txt"
 	if [ "$strict" -eq 1 ]; then
 		echo "--strict given, failing" >&2
@@ -113,7 +118,7 @@ fi
 # exist".
 system=$(nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system)
 echo "== checks ($system) =="
-nix build --no-link .#checks."$system".{lint,shellcheck,shellformat,lua,home}
+nix build --no-link .#checks."$system".{lint,shellcheck,shellformat,lua,workflows,home}
 
 if [ "$fast" -eq 1 ]; then
 	echo "== dry-build skipped (--fast) =="

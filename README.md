@@ -57,6 +57,7 @@ home/
 scripts/check.sh       the repository's checks (see Commands)
 scripts/check-session.sh  reload the live Hyprland session and report errors
 scripts/check-lock-inputs.sh  which inputs pin their own nixpkgs, which follow
+scripts/measure.sh     union closure size of packages, for sizing a removal
 scripts/nix-eval.sh    nix eval that can see untracked files
 scripts/pty-run.sh     run an interactive program with a pty, for checking it
 scripts/post-switch.sh read-only smoke test of the state a switch should produce

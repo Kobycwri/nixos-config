@@ -145,6 +145,15 @@
         touch $out
       '';
 
+      # actionlint is the only check that reads the workflow files, so a bad
+      # action input, a malformed `on:` block or a pin that no longer resolves
+      # fails here instead of on the next push.
+      workflows = pkgs.runCommandLocal "check-workflows" {nativeBuildInputs = [pkgs.actionlint];} ''
+        cd ${./.}
+        actionlint .github/workflows/*.yml
+        touch $out
+      '';
+
       # Hyprland reads hyprland.lua through `builtins.readFile`, which Nix sees
       # as an opaque string, so a syntax error in it would otherwise only
       # surface at login. `luac -p` would catch that but not a misspelled API
@@ -181,6 +190,7 @@
     devShells = forToolSystems (p: {
       default = p.mkShell {
         packages = with p; [
+          actionlint
           alejandra
           deadnix
           desktop-file-utils

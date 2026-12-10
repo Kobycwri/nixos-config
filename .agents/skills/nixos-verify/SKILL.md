@@ -34,9 +34,14 @@ is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
 
 - `alejandra --check .` — format. Fix with `alejandra <file>`.
 - `nix flake check --no-build` — evaluates every check and both profiles.
-- `nix build .#checks.<system>.{lint,shellcheck,shellformat,lua}` — the fast
-  checks. `<system>` comes from
+- `nix build .#checks.<system>.{lint,shellcheck,shellformat,lua,workflows,home}`
+  — the fast checks. `home` is the standalone profile's activation package: it
+  builds for real (not just evaluates), because eval alone cannot catch a
+  derivation that fails after a double-applied overlay. `<system>` comes from
   `nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system`.
+- `./scripts/measure.sh <installable>…` — closure size of one package, or the
+  union of several. Use the union when weighing a removal: shared paths are
+  counted once, and that is the space actually released.
 - `./scripts/check-session.sh` — reloads the running compositor and prints
   `hyprctl configerrors`; fails when `HYPRLAND_INSTANCE_SIGNATURE` is not
   inherited. Deliberately not part of `check.sh`, which must not reload the live
@@ -67,10 +72,30 @@ Bare `nix eval` cannot see untracked files, and `check.sh` removes its own
 intent-to-add marks on exit, so a module written but not yet added is invisible.
 The wrapper marks and restores the index.
 
+An option whose value is an attrset of internal definitions (for example
+`systemd.network.units`) fails when `--json` forces it, because each entry's
+`name` has no value until the generators run. Read the keys instead; the flags
+after the installable are passed straight to `nix eval`:
+
+```bash
+./scripts/nix-eval.sh --json '.#nixosConfigurations.nixos.config.systemd.network.units' \
+  --apply 'builtins.attrNames'
+```
+
 Interactive programs (a nushell REPL, foot, fuzzel) need a pty:
 `./scripts/pty-run.sh [--plain] <cmd…>`. `--plain` strips escape codes so the
 output is readable in a log. Give the program a throwaway config home
 (`XDG_CONFIG_HOME=$(mktemp -d)`) because a first launch writes files there.
+
+## Inside the agent sandbox
+
+`freebuff-box` replaces `/run` with a tmpfs and gives the agent its own `$HOME`,
+so a session started there cannot reach the user manager, the compositor or the
+real home directory. `check-session.sh` and `systemctl --user` fail, `post-switch.sh`
+reports those branches as skipped, and `ls ~/.config` says nothing about what
+the host actually has. Do not call such a check passing: read the generated
+file list out of the home-manager generation if the question is about managed
+paths, and report the rest as unverified.
 
 ## The pre-commit hook
 
