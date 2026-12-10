@@ -31,21 +31,21 @@ fi
 
 # `script -c` does not use /bin/sh: it runs the string through $SHELL, which on
 # this host is nushell, so a POSIX-quoted command line arrives as nushell syntax
-# ("unclosed delimiter"). Force a POSIX shell for that step and re-quote the
-# arguments so they survive it as separate words; `%q` is bash's quoting, which
-# sh understands.
+# ("unclosed delimiter"). Force bash for that step: `%q` is bash's quoting, so
+# the shell that parses the string is the one that produced it. dash accepts
+# `$'...'` today, but that is an extension rather than something to rely on.
 command_string=$(printf '%q ' "$@")
 
 if [ "$plain" -eq 1 ]; then
 	# CSI (colours, cursor moves) and OSC (window/title, hyperlinks) sequences,
 	# then the carriage returns a pty leaves on every line. OSC ends with BEL or
 	# with ST (ESC backslash), and terminals emit both.
-	SHELL=/bin/sh script -qec "$command_string" /dev/null |
+	SHELL=/bin/bash script -qec "$command_string" /dev/null |
 		sed \
 			-e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' \
 			-e 's/\x1b\][^\x07]*\x07//g' \
 			-e 's/\x1b\][^\x1b]*\x1b\\//g' \
 			-e 's/\r$//'
 else
-	SHELL=/bin/sh exec script -qec "$command_string" /dev/null
+	SHELL=/bin/bash exec script -qec "$command_string" /dev/null
 fi

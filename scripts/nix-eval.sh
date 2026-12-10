@@ -26,16 +26,20 @@ drop_intent_to_add() {
 }
 trap drop_intent_to_add EXIT
 
-# .lua, .yaml and .c files are included because home/programs/extra/hyprland.lua,
-# modules/desktop/rose-pine.yaml and modules/agents/seccomp-filter.c are read by
-# path, which fails the same way as a .nix file.
+# .lua, .yaml, .sh and .c files are included because
+# home/programs/extra/hyprland.lua, modules/desktop/rose-pine.yaml,
+# home/scripts/*.sh and modules/agents/seccomp-filter.c are read by path, which
+# fails the same way as a .nix file. A script is the quiet case:
+# home/scripts/default.nix lists that directory with builtins.readDir, which
+# only sees tracked files, so an untracked script would be missing from the
+# profile instead of erroring. scripts/check.sh keeps the same suffix list.
 while IFS= read -r -d '' f; do
 	if git ls-files --cached --error-unmatch -- "$f" >/dev/null 2>&1; then
 		continue
 	fi
 	git add -N -- "$f"
 	intent_added+=("$f")
-done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.lua' '*.yaml' '*.c')
+done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' '*.lua' '*.yaml' '*.c')
 
 # Not exec: the trap has to run so the index is left as it was found.
 nix eval "$@"

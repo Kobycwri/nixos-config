@@ -46,6 +46,21 @@ fi
 
 mapfile -d '' -t sh_files < <(git diff --cached --name-only -z --diff-filter=ACMR -- '*.sh')
 if [ "${#sh_files[@]}" -gt 0 ]; then
+	# The store copy keeps the source mode and home-manager links it verbatim, so
+	# a script committed without +x leaves its keybind or launcher entry failing
+	# silently. Only the two directories check.sh requires it for are tested:
+	# modules/agents/freebuff-box.sh is read by builtins.readFile rather than run
+	# and is deliberately 0644.
+	for f in "${sh_files[@]}"; do
+		case "$f" in
+		scripts/* | home/scripts/*) ;;
+		*) continue ;;
+		esac
+		[ -x "$f" ] || {
+			printf '%s is not executable (chmod +x it)\n' "$f" >&2
+			exit 1
+		}
+	done
 	tool shfmt -d "${sh_files[@]}"
 	tool shellcheck -x "${sh_files[@]}"
 fi

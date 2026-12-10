@@ -44,6 +44,17 @@ if [ "${project_dir}" = "/" ] || [ "${project_dir}" = "${host_home}" ]; then
 	exit 2
 fi
 
+# An ancestor of ${host_home} is the same mistake by another route: the project
+# bind is applied after the tmpfs that hides the home tree, so starting in /home
+# (or $HOME/..) would put the real home directory back.
+case "${host_home}/" in
+"${project_dir}"/*)
+	printf '[freebuff-box] refusing to run in %s: it contains %s\n' "${project_dir}" "${host_home}" >&2
+	printf '[freebuff-box] start it inside the project you want to expose\n' >&2
+	exit 2
+	;;
+esac
+
 # The sandbox home is the only state that survives a run, so it also carries
 # the git identity. Agent state is not copied into it; it is bound through
 # below, which is what keeps history and trust continuous with the host.

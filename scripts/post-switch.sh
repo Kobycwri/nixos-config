@@ -79,8 +79,12 @@ else
 	# Hyprland prints nothing for a clean config and older releases said
 	# "no errors", so both pass; anything else is reported and fails, since
 	# there is no exit status to rely on.
-	config_errors=$(hyprctl configerrors 2>&1 | sed -e 's/[[:space:]]*$//')
-	if [ -z "$config_errors" ] || [ "$config_errors" = "no errors" ]; then
+	# A failing hyprctl (the compositor went away since the signature was read)
+	# is reported as its own failure: under `set -e` the assignment would end the
+	# script with no message, skipping the generation diff and the summary below.
+	if ! config_errors=$(hyprctl configerrors 2>&1 | sed -e 's/[[:space:]]*$//'); then
+		fail "hyprctl configerrors did not run (is the compositor still up?)"
+	elif [ -z "$config_errors" ] || [ "$config_errors" = "no errors" ]; then
 		pass "hyprctl reports no config errors"
 	else
 		fail "hyprctl configerrors:"
@@ -93,22 +97,32 @@ echo "== generation diff =="
 # a removal here instead of surfacing weeks later as a missing command. This is
 # `nix store diff-closures`, which is built in -- nvd only prettifies it, and
 # asking nvd here would drag a devShell into a read-only smoke test.
-prev_generation=$(
+mapfile -t generations < <(
 	find /nix/var/nix/profiles -maxdepth 1 -name 'system-*-link' -printf '%f\n' 2>/dev/null |
-		sed -n 's/^system-\([0-9]\+\)-link$/\1/p' | sort -n | tail -n 2 | head -n 1
+		sed -n 's/^system-\([0-9]\+\)-link$/\1/p' | sort -n
 )
-generations=$(
-	find /nix/var/nix/profiles -maxdepth 1 -name 'system-*-link' -printf '%f\n' 2>/dev/null |
-		sed -n 's/^system-\([0-9]\+\)-link$/\1/p' | wc -l
-)
-if [ "$generations" -lt 2 ]; then
+if [ "${#generations[@]}" -lt 2 ]; then
 	skip "generation diff" "only one system generation exists"
-elif [ ! -e "/nix/var/nix/profiles/system-$prev_generation-link" ]; then
-	skip "generation diff" "previous generation not found"
 else
-	# diff-closures exits 1 when the closures differ, which is the normal case
-	# after a switch; only its output matters here.
-	nix store diff-closures "/nix/var/nix/profiles/system-$prev_generation-link" /run/current-system || true
+	prev_generation=${generations[-2]}
+	newest_generation=${generations[-1]}
+	# `nix store diff-closures` exits 0 whether or not the closures differ, so a
+	# non-zero status means it did not run at all and is reported rather than
+	# swallowed.
+	#
+	# The second argument is resolved first: /run/current-system is a symlink into
+	# the store on a normal host, but a bind-mounted directory inside the agent
+	# sandbox, where diff-closures would look for a flake.nix inside it. The newest
+	# profile generation is the same system whenever activation ran.
+	after=/run/current-system
+	resolved=$(readlink -f /run/current-system 2>/dev/null) || resolved=/run/current-system
+	case "$resolved" in
+	/nix/store/*) after=$resolved ;;
+	*) after="/nix/var/nix/profiles/system-$newest_generation-link" ;;
+	esac
+	if ! nix store diff-closures "/nix/var/nix/profiles/system-$prev_generation-link" "$after"; then
+		fail "nix store diff-closures did not run"
+	fi
 fi
 
 if [ "$failed" -ne 0 ]; then

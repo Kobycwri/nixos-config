@@ -20,7 +20,12 @@ hyprctl reload
 # Hyprland prints nothing when the config loaded cleanly, and older releases
 # said "no errors", so either passes. Anything else is reported verbatim and
 # fails, since there is no exit status to rely on.
-errors=$(hyprctl configerrors 2>&1 | sed -e 's/[[:space:]]*$//')
+# A failing hyprctl is reported rather than ending the script with the pipe's
+# status and no message, which is what `set -e` would do.
+if ! errors=$(hyprctl configerrors 2>&1 | sed -e 's/[[:space:]]*$//'); then
+	echo "hyprctl configerrors did not run (is the compositor still up?)" >&2
+	exit 1
+fi
 if [ -n "$errors" ] && [ "$errors" != "no errors" ]; then
 	echo "== config errors ==" >&2
 	printf '%s\n' "$errors" >&2

@@ -81,6 +81,25 @@ for f in scripts/*.sh home/scripts/*.sh .githooks/pre-commit; do
 	esac
 done
 
+# Hyprland calls the scripts by absolute path and the `lua` check only proves the
+# keybind compiles, so a renamed script would leave a keybind that silently does
+# nothing. Every $HOME/.scripts/*.sh path in the Lua has to name a real file.
+# Failing on an empty list keeps the regex from quietly checking nothing.
+echo "== keybind scripts =="
+# The $HOME in the pattern is a literal part of the Lua path, not an expansion.
+# shellcheck disable=SC2016
+mapfile -t keybind_scripts < <(grep -oE '\$HOME/\.scripts/[A-Za-z0-9._-]+\.sh' home/programs/extra/hyprland.lua | sed 's|.*/||' | sort -u)
+if [ "${#keybind_scripts[@]}" -eq 0 ]; then
+	echo "no \$HOME/.scripts/*.sh references found in hyprland.lua (regex out of date?)" >&2
+	exit 1
+fi
+for name in "${keybind_scripts[@]}"; do
+	if [ ! -f "home/scripts/$name" ]; then
+		echo "hyprland.lua references \$HOME/.scripts/$name, but home/scripts/$name does not exist" >&2
+		exit 1
+	fi
+done
+
 echo "== formatting =="
 alejandra --check .
 

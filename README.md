@@ -144,7 +144,12 @@ and refuses to run if it is missing or malformed.
   there, `chmod +x` it (the store keeps the source mode; `scripts/check.sh`
   fails without it), and reference it by absolute path. `screenshot-common.sh`
   is sourced by the three screenshot scripts and `gsr-common.sh` by the two
-  replay-buffer scripts, rather than run directly.
+  replay-buffer scripts, rather than run directly. `screenshot-region.sh` execs
+  wayfreeze and hands the capture to `screenshot-region-body.sh`, which the
+  after-freeze shell sources: a single-quoted `--after-freeze-cmd` is opaque to
+  `sh -n` and shellcheck, a separate file is not. `scripts/check.sh` also fails
+  when a `$HOME/.scripts/*.sh` path named in `hyprland.lua` has no matching
+  file, since a renamed script would leave a keybind that silently does nothing.
 - `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
   typecheck it; the `lua` check in `flake.nix` runs `Hyprland --verify-config`
   on every `.lua` under `extra/`, which catches a misspelled `hl.*` call, an
@@ -205,7 +210,10 @@ a persistent sandbox home at `~/.local/share/freebuff-sandbox-home` bound over
 helpers or `.git-credentials`); and `~/.config/manicode`, bound through
 **read-write** so a
 sandboxed run keeps its login, settings, directory trust and chat history, and
-the host sees what the sandbox changed. Delete the sandbox home to reset it.
+the host sees what the sandbox changed. Delete the sandbox home to reset it. The
+wrapper refuses to start in `/`, in `$HOME`, or in any directory that contains
+`$HOME`, since the project bind is applied after the tmpfs that hides the home
+tree.
 
 That last bind is a deliberate trade: the agent holds the account token either
 way, so the bound directory is the same state it would need to work, but it is
@@ -243,12 +251,13 @@ nix develop --command shfmt -w .
 ./scripts/check.sh --fast     # stop before the dry-build
 ./scripts/check.sh --strict   # ...and fail on evaluation warnings
 
-# Everything at once: script parsing, formatting, evaluation, the fast flake
-# checks (lint, shellcheck, shellformat, lua, home) and the dry-build (--fast stops
-# before the dry-build). Marks untracked .nix/.sh/.lua/.yaml/.c files intent-to-add first, since Nix
-# ignores them otherwise, and drops those index entries again on exit. Prints a
-# summary of evaluation warnings (--strict makes them fatal). The dry-build uses
-# nom only when stderr is a terminal, so captured output is plain.
+# Everything at once: script parsing, keybind script paths, formatting,
+# evaluation, the fast flake checks (lint, shellcheck, shellformat, lua, home)
+# and the dry-build (--fast stops before the dry-build). Marks untracked
+# .nix/.sh/.lua/.yaml/.c files intent-to-add first, since Nix ignores them
+# otherwise, and drops those index entries again on exit. Prints a summary of
+# evaluation warnings (--strict makes them fatal). The dry-build uses nom only
+# when stderr is a terminal, so captured output is plain.
 ./scripts/check.sh
 nix run .#check
 
@@ -302,8 +311,9 @@ system normally applies it through `home-manager.users.main`.
   change on purpose. `nix flake metadata github:utensils/mcp-nixos` prints the
   current rev to paste into that URL.
 - `./scripts/check.sh` is the slow, complete gate; `.githooks/pre-commit` is the
-  fast one (alejandra, statix and deadnix on staged files, plus shfmt and
-  shellcheck on staged scripts). It is opt-in per clone:
+  fast one (alejandra, statix and deadnix on staged files, plus the
+  executable-bit check, shfmt and shellcheck on staged scripts). It is opt-in
+  per clone:
   `git config core.hooksPath .githooks`, undone with
   `git config --unset core.hooksPath`.
 - Evaluation warnings are summarized by `check.sh` and fatal under `--strict`;

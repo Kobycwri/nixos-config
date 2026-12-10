@@ -31,7 +31,12 @@ It marks untracked `.nix`/`.sh`/`.lua`/`.yaml`/`.c` files intent-to-add first,
 because `nix eval` cannot see untracked files — a new module would otherwise
 "not exist" — and it removes those marks on exit, so the index is left as it was
 found. The non-Nix suffixes are there because Hyprland's Lua config, stylix's
-palette and the seccomp filter's C source are all read by path.
+palette and the seccomp filter's C source are all read by path; `.sh` is there
+because `home/scripts/default.nix` lists that directory by path too, so an
+untracked script would silently vanish from the evaluated profile instead of
+erroring. The script stage also fails when a `$HOME/.scripts/*.sh` path named in
+`hyprland.lua` has no matching file in `home/scripts/`: the `lua` check proves
+the keybind compiles, not that the file it names exists.
 
 Use `--strict` when you are finishing a task: warnings are not cosmetic here.
 Dropping a "redundant" `networking.useNetworkd` once put networkd and dhcpcd on
@@ -114,5 +119,6 @@ paths, and report the rest as unverified.
 ## The pre-commit hook
 
 `.githooks/pre-commit` runs alejandra, statix, deadnix and — on staged scripts —
-shfmt and shellcheck, in about a second. Enable it per clone with
-`git config core.hooksPath .githooks`. It is not enabled automatically.
+the executable-bit check, shfmt and shellcheck, in about a second. Enable it per
+clone with `git config core.hooksPath .githooks`. It is not enabled
+automatically.
