@@ -76,7 +76,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`), dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups |
 | `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
-| `modules/desktop/stylix.nix` | base16 palette, cursors, fonts (shared with the standalone home profile) |
+| `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), cursors, fonts (shared with the standalone home profile) |
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |

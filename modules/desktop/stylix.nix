@@ -12,7 +12,14 @@
     # every evaluation even though the two are compatible.
     enableReleaseChecks = false;
     polarity = "dark";
-    base16Scheme = "${pkgs.base16-schemes}/share/themes/rose-pine.yaml";
+    # The palette is vendored next to this file rather than taken from
+    # pkgs.base16-schemes: `"${pkgs.base16-schemes}/..."` is a store-path string
+    # that base16.nix reads with `builtins.readFile`, so evaluating the palette
+    # has to realise a derivation (import-from-derivation). That works only
+    # where the package is already built; on a cold CI runner
+    # `nix flake check --no-build` refuses it. A path literal is read as plain
+    # source, with no build and no store lookup.
+    base16Scheme = ./rose-pine.yaml;
 
     cursor = {
       package = pkgs.catppuccin-cursors.mochaMauve;
