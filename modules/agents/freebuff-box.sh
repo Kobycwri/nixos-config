@@ -71,20 +71,33 @@ args=(
 	--share-net
 	--cap-drop ALL
 	--ro-bind / /
+	# /run holds the host system bus socket, so it is replaced rather than bound:
+	# a tmpfs there alone would also break DNS and setuid tools, so the handful of
+	# NixOS paths that are safe to read are bound back in below.
+	--tmpfs /run
 	--dev /dev
 	--proc /proc
 )
 
-# Everything below hides host data. Each path is checked first, because a tmpfs
-# on a missing mountpoint aborts bwrap and these do not all exist on every
-# machine. /run is deliberately not masked as a whole: /run/nscd and
-# /etc/resolv.conf are what make DNS lookups work.
+# Each path is checked first, because a bind or tmpfs on a missing mountpoint
+# aborts bwrap and these do not all exist on every machine. /run/user and
+# /run/media need no entry of their own now: the tmpfs on /run has already
+# removed them. Two of these are symlinks into /nix/store; /nix is bound too, so
+# they resolve inside the sandbox whether bwrap binds the link or its target.
+for exposed in /run/current-system /run/booted-system /run/opengl-driver /run/wrappers /run/nscd /run/systemd/resolve; do
+	if [ -e "${exposed}" ]; then
+		args+=(--ro-bind "${exposed}" "${exposed}")
+	fi
+done
+
+# Everything below hides host data. Resolv.conf still works because it points
+# into /run/systemd/resolve, which is bound above.
 home_parent="$(dirname -- "${host_home}")"
 readonly home_parent
 if [ "${home_parent}" != "/" ]; then
 	args+=(--tmpfs "${home_parent}")
 fi
-for masked in /tmp /var/tmp /mnt /media /run/media /root /srv /run/user; do
+for masked in /tmp /var/tmp /mnt /media /root /srv; do
 	if [ -d "${masked}" ]; then
 		args+=(--tmpfs "${masked}")
 	fi

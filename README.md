@@ -158,9 +158,13 @@ that user can and reach `sudo` through `wheel`. `freebuff-box`
 bare `freebuff` to it, so the sandbox is what you get unless the raw binary is
 invoked by full path.
 
-Inside the sandbox `/home` is an empty tmpfs, `/mnt`, `/media`, `/run/media`,
-`/tmp`, `/var/tmp`, `/srv`, `/root` and `/run/user` are empty (no session bus,
-no keyring, no wayland socket), and `/` is read-only. `/nix` stays readable so
+Inside the sandbox `/home` is an empty tmpfs, `/mnt`, `/media`, `/tmp`,
+`/var/tmp`, `/srv` and `/root` are empty, and `/` is read-only. `/run` is a
+fresh tmpfs, so no session bus, keyring or wayland socket is reachable (that
+also covers `/run/user` and `/run/media`); only `/run/current-system`,
+`/run/booted-system`, `/run/opengl-driver`, `/run/wrappers`, `/run/nscd` and
+`/run/systemd/resolve` are bound back read-only, which is what keeps DNS and
+the store-linked tools working. `/nix` stays readable so
 `nix develop` and direnv work, and the nix daemon socket is left reachable for
 the same reason: masking it would break every `nix` command inside. The
 clipboard, `pkexec` and anything else that needs the session bus are therefore
