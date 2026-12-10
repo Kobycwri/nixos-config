@@ -10,10 +10,6 @@ _: {
     nvidia = {
       nvidiaSettings = true;
       modesetting.enable = true;
-      powerManagement = {
-        enable = false;
-        finegrained = false;
-      };
       open = true;
       branch = "latest";
     };

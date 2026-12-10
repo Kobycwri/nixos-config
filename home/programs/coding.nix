@@ -9,6 +9,9 @@
 }: {
   programs.zed-editor = {
     enable = true;
+    # Only written into settings.json as auto_install_extensions: Zed fetches
+    # these from its marketplace on first launch, so they are not part of
+    # flake.lock and need network on a fresh account.
     extensions = ["nix" "luau" "lua"];
 
     # Exposed on Zed's own PATH so its built-in tooling and LSPs find them

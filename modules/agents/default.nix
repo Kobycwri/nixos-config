@@ -29,6 +29,7 @@
       ./filter $out/filter.bpf
       runHook postInstall
     '';
+    meta.description = "Seccomp deny-list for the freebuff sandbox, as classic BPF";
   };
 
   # The sandboxed front end. The binary and the filter are interpolated rather

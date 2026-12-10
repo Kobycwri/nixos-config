@@ -214,6 +214,11 @@
         # keeps a standalone build themed like home-manager.users.main and
         # cannot drift from it the way a copied set of values would.
         ./modules/desktop/stylix.nix
+        # pkgs comes from the system and already carries stylix's NixOS
+        # overlays; letting the home module add them again patches each
+        # package twice (gtksourceview's postFixup copies stylix.xml twice) and
+        # the double-patched derivation fails to build.
+        {stylix.overlays.enable = false;}
       ];
     };
   };

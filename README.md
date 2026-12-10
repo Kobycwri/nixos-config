@@ -238,7 +238,7 @@ nix develop --command shfmt -w .
 ./scripts/check.sh --strict   # ...and fails on evaluation warnings
 
 # Everything at once: script parsing, formatting, evaluation, the fast flake
-# checks (lint, shellcheck, shellformat, lua) and the dry-build (--fast stops
+# checks (lint, shellcheck, shellformat, lua, home) and the dry-build (--fast stops
 # after evaluation). Marks untracked .nix/.sh files intent-to-add first, since Nix
 # ignores them otherwise, and drops those index entries again on exit. Prints a
 # summary of evaluation warnings (--strict makes them fatal). The dry-build uses

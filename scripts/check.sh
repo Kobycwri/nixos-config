@@ -108,16 +108,12 @@ fi
 # The fast checks. `toplevel` is left out because the dry-build builds it
 # anyway, `formatting` already ran above, and `shellformat`'s shfmt is not on
 # the system PATH (it lives in the devShell), so it runs here where Nix provides
-# it. `home` is left out because
-# building the standalone profile pulls GUI packages that the system installs
-# from a different path (gtksourceview, inkscape); it is still evaluated by the
-# `nix flake check --no-build` above, which is where a broken option in the
-# standalone profile shows up. The platform comes from the host, not from this
-# script, and is printed so a renamed `checks.<system>` attribute is obvious
-# rather than just "does not exist".
+# it. The platform comes from the host, not from this script, and is printed so
+# a renamed `checks.<system>` attribute is obvious rather than just "does not
+# exist".
 system=$(nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system)
 echo "== checks ($system) =="
-nix build --no-link .#checks."$system".{lint,shellcheck,shellformat,lua}
+nix build --no-link .#checks."$system".{lint,shellcheck,shellformat,lua,home}
 
 if [ "$fast" -eq 1 ]; then
 	echo "== dry-build skipped (--fast) =="

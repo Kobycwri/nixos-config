@@ -7,7 +7,9 @@
   stylix = {
     enable = true;
     autoEnable = true;
-    # Only affects the "nixpkgs release is newer than stylix" warning.
+    # stylix compares itself against the home-manager it sees; the flake pins
+    # home-manager independently of stylix's own pin, so the check fires on
+    # every evaluation even though the two are compatible.
     enableReleaseChecks = false;
     polarity = "dark";
     base16Scheme = "${pkgs.base16-schemes}/share/themes/rose-pine.yaml";

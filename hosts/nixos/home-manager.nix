@@ -10,10 +10,6 @@
     useUserPackages = true;
     extraSpecialArgs = {inherit inputs;};
 
-    # On activation, move pre-existing (non-HM) files to a .bak copy instead
-    # of aborting the whole activation when a managed path is occupied.
-    backupFileExtension = "bak";
-
     users.main = import ../../home/nixos.nix;
   };
 }

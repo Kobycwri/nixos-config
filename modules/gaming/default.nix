@@ -1,4 +1,4 @@
-# Gaming stack: Steam, gamescope, MangoHud, Wine and the launcher front-ends
+# Gaming stack: Steam, gamescope, MangoHud and the launcher front-ends
 # (Heroic, Prism, faugus-launcher, Quadra, nightcap). Proton builds are linked
 # into Steam's compatibilitytools.d by home/programs/steam.nix; autoclicker.nix
 # adds the device access theclicker needs.
@@ -16,8 +16,9 @@
     heroic
     faugus-launcher
     mangohud
-    wineWow64Packages.full
-    winetricks
+    # No Wine or winetricks: Proton (through Steam, Heroic and faugus-launcher)
+    # is the only way Windows games run here. Re-add both if a plain Wine prefix
+    # is ever needed; winetricks drives Wine and is useless without it.
     inputs.quadra.packages.${pkgs.stdenv.hostPlatform.system}.quadra
     # Both Nightcap editions. The Mac client keeps its state under
     # ~/.config/nightcap and ~/.local/share/nightcap, the Android one (binary
