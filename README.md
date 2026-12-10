@@ -164,7 +164,11 @@ no keyring, no wayland socket), and `/` is read-only. `/nix` stays readable so
 `nix develop` and direnv work, and the nix daemon socket is left reachable for
 the same reason: masking it would break every `nix` command inside. The
 clipboard, `pkexec` and anything else that needs the session bus are therefore
-unavailable by design.
+unavailable by design. Git works, but over ssh it cannot authenticate: `~/.ssh`
+is masked and no agent socket survives, so commit inside the box and push from
+the host. (The generated `/etc/ssh/ssh_config` carries no `Include` any more —
+`programs.ssh.systemd-ssh-proxy` is off — because a root-owned include appears
+as `nobody` inside a user namespace and makes ssh refuse to start.)
 
 Namespaces only make the kernel *refuse* things; `modules/agents/seccomp-filter.c`
 adds a seccomp filter so the kernel never runs them. It is compiled at build time

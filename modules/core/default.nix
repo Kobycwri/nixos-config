@@ -28,6 +28,15 @@
     optimise.automatic = true;
   };
 
+  # The client config NixOS generates includes systemd's ssh proxy snippet from
+  # the store. Inside a user-namespace sandbox (bubblewrap, containers, the
+  # agent box in modules/agents) root is not mapped, so that root-owned include
+  # appears as `nobody` and ssh refuses to run at all with "Bad owner or
+  # permissions". Nothing here uses the proxy (it serves vsock/ssh://
+  # connections to systemd machines), so dropping the include keeps ssh working
+  # in every sandbox at no cost on the host.
+  programs.ssh.systemd-ssh-proxy.enable = false;
+
   nixpkgs.config.allowUnfree = true;
   hardware.enableRedistributableFirmware = true;
 
