@@ -166,16 +166,50 @@ the same reason: masking it would break every `nix` command inside. The
 clipboard, `pkexec` and anything else that needs the session bus are therefore
 unavailable by design.
 
-The only writable host path is the directory the wrapper starts in, plus a
-persistent sandbox home at `~/.local/share/freebuff-sandbox-home` that is bound
-over `~/$HOME`. Login survives a run because `credentials.json` is copied into
-that sandbox home on first use, and so does the git author (`user.name` and
-`user.email` only — never SSH keys, GPG keys, credential helpers or
-`.git-credentials`). Delete the directory to reset the sandbox.
+Namespaces only make the kernel *refuse* things; `modules/agents/seccomp-filter.c`
+adds a seccomp filter so the kernel never runs them. It is compiled at build time
+with libseccomp and handed to `bwrap --seccomp`, which installs it in the
+sandboxed process after its own mounts are done, so the box still builds while the
+agent sees `Seccomp: 2`. It denies `ptrace`, `process_vm_*`, `bpf`,
+`perf_event_open`, `io_uring_*`, `userfaultfd`, `keyctl`/`add_key`/`request_key`,
+`open_by_handle_at`, `mount`/`umount2`/`pivot_root`/`chroot`/`setns`, module
+loading, `reboot`, `swapon`, `acct`, `syslog` and the clock/hostname setters — all
+returning `EPERM`.
 
-Two caveats: the project directory is genuinely writable, so a hook, Makefile or
-script the agent leaves there runs unsandboxed the next time you invoke it from
-the host; and `--share-net` keeps the network, which the agent needs.
+This is a deny-list, not an allow-list: an allow-list would break real toolchains
+(JVM, Go, Rust and Node all use `clone`/`ioctl`/`mmap` combinations no curated
+list keeps up with), so anything not listed above still runs. Two practical
+consequences: a nested sandbox cannot be built inside (`mount` and `setns` are
+gone, so `bwrap`/`flatpak`/`steam-run` fail there), and a build step that
+`chroot`s fails. `nix develop`, `nix eval`, python and git were all verified
+working under the filter.
+
+Three host paths are writable from inside. The directory the wrapper starts in;
+a persistent sandbox home at `~/.local/share/freebuff-sandbox-home` bound over
+`$HOME`, whose only seeded content is the git author (`user.name` and
+`user.email` read outside the sandbox — never SSH keys, GPG keys, credential
+helpers or `.git-credentials`); and `~/.config/manicode`, bound through
+**read-write** so a
+sandboxed run keeps its login, settings, directory trust and chat history, and
+the host sees what the sandbox changed. Delete the sandbox home to reset it.
+
+That last bind is a deliberate trade: the agent holds the account token either
+way, so the bound directory is the same state it would need to work, but it is
+also the same state it can damage. A prompt-injected run could rewrite
+`settings.json`, pre-trust directories in `trusted-agent-dirs.json`, or trash
+`credentials.json`; recovery is `freebuff login`, and the history is the only
+thing that would actually be lost.
+
+A later bind wins at the same path, so narrowing this is one line each: add a
+`--ro-bind` for a file after the directory bind and that file stays readable but
+immune (`device-key.json`, `trusted-agent-dirs.json`). Whether freebuff degrades
+gracefully when it tries to write such a file is untested, which is why the
+whole directory is writable here.
+
+Two further caveats: the project directory is genuinely writable, so a hook,
+Makefile or script the agent leaves there runs unsandboxed the next time you
+invoke it from the host; and `--share-net` keeps the network, which the agent
+needs.
 
 ## Commands
 

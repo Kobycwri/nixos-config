@@ -4,12 +4,24 @@
 # The agent, and every shell command it starts, sees an empty /home, no
 # removable or network mounts, no user session (/run/user) and no root files.
 # /nix stays readable so `nix develop`, direnv and the store keep working, and
-# the directory the wrapper was started in is the only host path writable
-# besides the sandbox home.
+# the only host paths writable are the directory the wrapper was started in,
+# the sandbox home and freebuff's own config directory.
 #
 # The sandbox home lives at ~/.local/share/freebuff-sandbox-home and is bound
 # *over* $HOME. bwrap resolves bind sources against the host root, not the new
 # tree, so that source still works after /home has been replaced by a tmpfs.
+#
+# freebuff's own state (~/.config/manicode: login, settings, project trust and
+# session history) is bound through from the host rather than copied, so a
+# sandboxed run resumes the same chats and remembers MCP trust already granted,
+# and anything granted inside the sandbox is there on the host afterwards.
+#
+# On top of the namespaces, bwrap installs a seccomp deny-list (compiled from
+# seccomp-filter.c) in the sandboxed process just before it execs freebuff. It
+# is a deny-list because an allowlist breaks real toolchains; what it removes
+# is ptrace, BPF, perf, io_uring, userfaultfd, keyctl, module loading and
+# mount/setns/chroot, all of which a coding agent never needs. The filter does
+# not cover bwrap's own setup, which is why the sandbox can still be built.
 #
 # What this does not protect: the project directory itself. Anything the agent
 # leaves behind (a git hook, a Makefile) runs unsandboxed the next time you use
@@ -19,6 +31,7 @@
 readonly host_home="${HOME:?HOME must be set}"
 readonly project_dir="${PWD}"
 readonly freebuff_bin="@freebuff@"
+readonly seccomp_filter="@seccomp_filter@"
 readonly sandbox_home="${XDG_DATA_HOME:-${host_home}/.local/share}/freebuff-sandbox-home"
 
 if [ "${project_dir}" = "/" ] || [ "${project_dir}" = "${host_home}" ]; then
@@ -28,14 +41,13 @@ if [ "${project_dir}" = "/" ] || [ "${project_dir}" = "${host_home}" ]; then
 fi
 
 # The sandbox home is the only state that survives a run, so it also carries
-# the login token and the git identity. Nothing else is copied from the host.
+# the git identity. Agent state is not copied into it; it is bound through
+# below, which is what keeps history and trust continuous with the host.
 mkdir -p "${sandbox_home}/.config/manicode" "${sandbox_home}/.xdg-runtime"
 chmod 700 "${sandbox_home}/.xdg-runtime"
 
-credentials="${host_home}/.config/manicode/credentials.json"
-if [ -f "${credentials}" ] && [ ! -e "${sandbox_home}/.config/manicode/credentials.json" ]; then
-	install -m 600 "${credentials}" "${sandbox_home}/.config/manicode/credentials.json"
-fi
+readonly freebuff_state="${host_home}/.config/manicode"
+mkdir -p "${freebuff_state}"
 
 # Only the two author fields. A host ~/.gitconfig can also hold credential
 # helpers and includeIf paths, which would point the sandbox back at the real
@@ -80,16 +92,25 @@ done
 
 args+=(
 	--bind "${sandbox_home}" "${host_home}"
+	--bind "${freebuff_state}" "${freebuff_state}"
 	--bind "${project_dir}" "${project_dir}"
 	--chdir "${project_dir}"
 	--setenv HOME "${host_home}"
 	--setenv TMPDIR /tmp
-	--setenv XDG_RUNTIME_DIR "${sandbox_home}/.xdg-runtime"
-	--unsetenv SSH_AUTH_SOCK
-	--unsetenv GPG_AGENT_INFO
-	--unsetenv DBUS_SESSION_BUS_ADDRESS
+	--setenv XDG_RUNTIME_DIR "${host_home}/.xdg-runtime"
 )
+
+# The session variables would otherwise be inherited and point at sockets that
+# are masked, so a program that finds them fails late and confusingly instead
+# of falling back to no display. XDG_RUNTIME_DIR above is the sandbox-local
+# directory, not the host's: ${sandbox_home} is mounted *at* ${host_home}.
+for unset_var in SSH_AUTH_SOCK SSH_AGENT_PID GPG_AGENT_INFO DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY DISPLAY XAUTHORITY HYPRLAND_INSTANCE_SIGNATURE; do
+	args+=(--unsetenv "${unset_var}")
+done
 
 printf '[freebuff-box] Sandboxed to: %s\n' "${project_dir}" >&2
 
-exec bwrap "${args[@]}" -- "${freebuff_bin}" "$@"
+# The fd has to survive exec: bwrap reads the BPF program from it and installs
+# the filter in the child, after the mounts are in place.
+exec 9<"${seccomp_filter}"
+exec bwrap "${args[@]}" --seccomp 9 -- "${freebuff_bin}" "$@"

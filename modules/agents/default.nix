@@ -8,16 +8,39 @@
 }: let
   freebuff = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.freebuff;
 
-  # The sandboxed front end. The binary is interpolated rather than looked up
-  # on PATH, so the wrapper works in any shell. What it keeps and what it
-  # hides is documented in freebuff-box.sh itself.
+  # The syscall filter, compiled once at build time: seccomp-filter.c builds a
+  # deny-list with libseccomp and exports it as classic BPF, which is the form
+  # `bwrap --seccomp` wants. Doing it here keeps the wrapper free of a
+  # compile step at runtime and pins the filter to the system generation.
+  freebuff-seccomp-filter = pkgs.stdenv.mkDerivation {
+    pname = "freebuff-seccomp-filter";
+    version = "1";
+    src = ./seccomp-filter.c;
+    dontUnpack = true;
+    buildInputs = [pkgs.libseccomp];
+    buildPhase = ''
+      runHook preBuild
+      $CC -O2 -Wall -o filter "$src" -lseccomp
+      runHook postBuild
+    '';
+    installPhase = ''
+      runHook preInstall
+      mkdir -p $out
+      ./filter $out/filter.bpf
+      runHook postInstall
+    '';
+  };
+
+  # The sandboxed front end. The binary and the filter are interpolated rather
+  # than looked up on PATH, so the wrapper works in any shell. What it keeps
+  # and what it hides is documented in freebuff-box.sh itself.
   freebuff-box = pkgs.writeShellApplication {
     name = "freebuff-box";
     runtimeInputs = [pkgs.bubblewrap pkgs.coreutils pkgs.git];
     text =
       builtins.replaceStrings
-      ["@freebuff@"]
-      ["${freebuff}/bin/freebuff"]
+      ["@freebuff@" "@seccomp_filter@"]
+      ["${freebuff}/bin/freebuff" "${freebuff-seccomp-filter}/filter.bpf"]
       (builtins.readFile ./freebuff-box.sh);
   };
 in {
