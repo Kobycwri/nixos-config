@@ -80,7 +80,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
-| `modules/gaming/default.nix` | Steam, gamescope, MangoHud, Wine, launchers |
+| `modules/gaming/default.nix` | Steam, gamescope, MangoHud, launchers (no Wine: Proton only) |
 | `modules/gaming/autoclicker.nix` | uinput enable + udev `uaccess` rules for theclicker |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM, Seahorse |
@@ -100,14 +100,16 @@ All inputs are pinned in `flake.lock`. Only two keep their own `nixpkgs`, and
 only where the pin pays for itself. `chaotic`'s cache is built against chaotic's
 own nixpkgs, so following the root one would turn the CachyOS kernel and Proton
 into local compiles; `yapfast` has no cache and builds a large Rust tree, so its
-pin keeps a nixpkgs-only bump from rebuilding it. The trade-off is one extra
-nixpkgs source tree each.
+pin keeps a nixpkgs-only bump from rebuilding it. `chaotic`'s pin is a second
+source tree in the store; `yapfast`'s resolves to the root revision today, so it
+costs no store space and only holds yapfast back from a root bump.
 
 Everything else follows the root `nixpkgs`: `home-manager`, `stylix`,
 `llm-agents`, `nix-index-database`, and also `quadra` (which compiles
 locally either way), `nightcap` (which ships the release AppImage, so nothing
 compiles) and `nightcap-android` (a small source build that is cheap to
-rebuild, and whose own pin added no paths the system did not already have). `chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
+rebuild, and whose own pin added no paths the system did not already have).
+`chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
 both `nightcap` editions (`nightcap` is the Mac client, `nightcap-android` the
 Android one, installed as `mocktail` so the two coexist), `yapfast`, `llm-agents`
 and `nix-index-database` are packages and modules that are absent from or older
@@ -141,7 +143,8 @@ and refuses to run if it is missing or malformed.
   `~/.scripts/<name>`; other files and subdirectories are ignored. Add a script
   there, `chmod +x` it (the store keeps the source mode; `scripts/check.sh`
   fails without it), and reference it by absolute path. `screenshot-common.sh`
-  is sourced by the three screenshot scripts rather than run directly.
+  is sourced by the three screenshot scripts and `gsr-common.sh` by the two
+  replay-buffer scripts, rather than run directly.
 - `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
   typecheck it; the `lua` check in `flake.nix` runs `Hyprland --verify-config`
   on every `.lua` under `extra/`, which catches a misspelled `hl.*` call, an
@@ -237,12 +240,12 @@ sudo nixos-rebuild switch --flake .#nixos
 # Format, or fail if a file is not formatted (Nix and shell)
 nix fmt
 nix develop --command shfmt -w .
-./scripts/check.sh --fast     # runs both checks
-./scripts/check.sh --strict   # ...and fails on evaluation warnings
+./scripts/check.sh --fast     # stop before the dry-build
+./scripts/check.sh --strict   # ...and fail on evaluation warnings
 
 # Everything at once: script parsing, formatting, evaluation, the fast flake
 # checks (lint, shellcheck, shellformat, lua, home) and the dry-build (--fast stops
-# after evaluation). Marks untracked .nix/.sh/.lua/.yaml/.c files intent-to-add first, since Nix
+# before the dry-build). Marks untracked .nix/.sh/.lua/.yaml/.c files intent-to-add first, since Nix
 # ignores them otherwise, and drops those index entries again on exit. Prints a
 # summary of evaluation warnings (--strict makes them fatal). The dry-build uses
 # nom only when stderr is a terminal, so captured output is plain.
@@ -266,8 +269,11 @@ nix run .#check
 # Which inputs keep their own nixpkgs (advisory, never fails)
 ./scripts/check-lock-inputs.sh
 
-# Tools used by the checks (alejandra, shfmt, deadnix, statix, nom, jq,
-# nix-index, desktop-file-utils, lua5_4)
+# Union closure size of one package, or several, before removing them
+./scripts/measure.sh '.#nixosConfigurations.nixos.pkgs.prismlauncher'
+
+# Tools used by the checks (actionlint, alejandra, shfmt, shellcheck, deadnix,
+# statix, nom, nvd, jq, nix-index, desktop-file-utils, lua5_4)
 nix develop
 
 # The light shell CI uses (alejandra, bash, git only)

@@ -3,7 +3,7 @@
 #
 # Run from anywhere inside the repo (`./scripts/check.sh`, `nix run .#check`).
 #
-#   --fast    stop after evaluation, skipping the system dry-build
+#   --fast    stop before the dry-build (after the fast checks)
 #   --strict  fail when evaluation emits a warning (see below)
 #   --ci      what GitHub Actions runs: implies --fast and builds only the
 #             cheap checks, leaving the two that need a real machine to the

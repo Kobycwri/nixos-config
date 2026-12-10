@@ -27,9 +27,11 @@ local `./scripts/check.sh`, so a green CI run never means a copy of the config
 that was never built was pushed. `nix run .#check` (flake `apps.check`) runs
 the full check without the devShell wrapper.
 
-It marks untracked `.nix`/`.sh`/`.lua` files intent-to-add first, because `nix
-eval` cannot see untracked files — a new module would otherwise "not exist" —
-and it removes those marks on exit, so the index is left as it was found.
+It marks untracked `.nix`/`.sh`/`.lua`/`.yaml`/`.c` files intent-to-add first,
+because `nix eval` cannot see untracked files — a new module would otherwise
+"not exist" — and it removes those marks on exit, so the index is left as it was
+found. The non-Nix suffixes are there because Hyprland's Lua config, stylix's
+palette and the seccomp filter's C source are all read by path.
 
 Use `--strict` when you are finishing a task: warnings are not cosmetic here.
 Dropping a "redundant" `networking.useNetworkd` once put networkd and dhcpcd on

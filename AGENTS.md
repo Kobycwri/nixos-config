@@ -56,3 +56,6 @@ before improvising.
     is a request for evidence, not permission to change the running system.
 11. **Security & scope.** Only read, search and edit files inside this
     repository; never `~`, `~/.ssh` or `~/.gnupg`.
+12. **Docs follow the code.** When a change alters behaviour, paths or a check,
+    update `README.md` and the skill that describes it in the same change: the
+    module table, the tool lists and the check flags are read as fact.
