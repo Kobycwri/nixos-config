@@ -22,6 +22,12 @@ _: {
       if $nu.is-interactive {
         print $'Startup Time: ($nu.startup-time)'
       }
+
+      # The sandboxed front end, so a bare `freebuff` never sees the host home
+      # directory or the ability to sudo. The raw binary stays reachable by
+      # full path (/run/current-system/sw/bin/freebuff) when the sandbox gets
+      # in the way.
+      alias freebuff = freebuff-box
     '';
   };
 }

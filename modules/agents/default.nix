@@ -5,14 +5,30 @@
   pkgs,
   inputs,
   ...
-}: {
+}: let
+  freebuff = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.freebuff;
+
+  # The sandboxed front end. The binary is interpolated rather than looked up
+  # on PATH, so the wrapper works in any shell. What it keeps and what it
+  # hides is documented in freebuff-box.sh itself.
+  freebuff-box = pkgs.writeShellApplication {
+    name = "freebuff-box";
+    runtimeInputs = [pkgs.bubblewrap pkgs.coreutils pkgs.git];
+    text =
+      builtins.replaceStrings
+      ["@freebuff@"]
+      ["${freebuff}/bin/freebuff"]
+      (builtins.readFile ./freebuff-box.sh);
+  };
+in {
   imports = [
     inputs.nix-index-database.nixosModules.nix-index
   ];
 
   environment.systemPackages = [
     # Pull directly from the flake input
-    inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.freebuff
+    freebuff
+    freebuff-box
     pkgs.alejandra
     pkgs.nix-output-monitor
   ];

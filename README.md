@@ -83,7 +83,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `modules/gaming/autoclicker.nix` | uinput enable + udev `uaccess` rules for theclicker |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM, Seahorse |
-| `modules/agents/default.nix` | freebuff, nix-index-database, nix tooling |
+| `modules/agents/default.nix` | freebuff, the `freebuff-box` sandbox wrapper, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages |
 | `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry |
 | `home/programs/nushell.nix` | shell config: banner off, startup time only |
@@ -149,6 +149,33 @@ and refuses to run if it is missing or malformed.
   and prints `hyprctl configerrors`; it refuses to run without
   `HYPRLAND_INSTANCE_SIGNATURE`, and is kept out of `check.sh` so a check never
   reloads the compositor the user is working in.
+
+## Sandboxed agent
+
+`freebuff` runs as `main` with no boundary of its own: it can read every file
+that user can and reach `sudo` through `wheel`. `freebuff-box`
+(`modules/agents/freebuff-box.sh`) wraps it in bubblewrap, and nushell aliases a
+bare `freebuff` to it, so the sandbox is what you get unless the raw binary is
+invoked by full path.
+
+Inside the sandbox `/home` is an empty tmpfs, `/mnt`, `/media`, `/run/media`,
+`/tmp`, `/var/tmp`, `/srv`, `/root` and `/run/user` are empty (no session bus,
+no keyring, no wayland socket), and `/` is read-only. `/nix` stays readable so
+`nix develop` and direnv work, and the nix daemon socket is left reachable for
+the same reason: masking it would break every `nix` command inside. The
+clipboard, `pkexec` and anything else that needs the session bus are therefore
+unavailable by design.
+
+The only writable host path is the directory the wrapper starts in, plus a
+persistent sandbox home at `~/.local/share/freebuff-sandbox-home` that is bound
+over `~/$HOME`. Login survives a run because `credentials.json` is copied into
+that sandbox home on first use, and so does the git author (`user.name` and
+`user.email` only — never SSH keys, GPG keys, credential helpers or
+`.git-credentials`). Delete the directory to reset the sandbox.
+
+Two caveats: the project directory is genuinely writable, so a hook, Makefile or
+script the agent leaves there runs unsandboxed the next time you invoke it from
+the host; and `--share-net` keeps the network, which the agent needs.
 
 ## Commands
 
