@@ -267,6 +267,9 @@ nix run .#check
 # Tools used by the checks (alejandra, shfmt, deadnix, statix, nom, jq,
 # nix-index, desktop-file-utils, lua5_4)
 nix develop
+
+# The light shell CI uses (alejandra, bash, git only)
+nix develop .#ci
 ```
 
 `nix flake check` also builds the system derivation (`checks.<system>.toplevel`)
@@ -307,8 +310,14 @@ system normally applies it through `home-manager.users.main`.
   `nixos-switch` for applying and verifying the config. `ponytail` is installed
   verbatim from `dietrichgebert/ponytail` and is configured to run at `lite`,
   which is "build what was asked, name the smaller option in one line".
-- `.github/workflows/checks.yml` runs `nix develop --command ./scripts/check.sh
-  --fast --strict`, so a push from a machine that cannot build this system still
-  gets the script, format, eval, lint and Lua checks. The dry-build is local only.
+- `.github/workflows/checks.yml` runs `nix develop .#ci --command
+  ./scripts/check.sh --ci --strict`, so a push still gets the script, format,
+  eval, lint and workflow checks on a machine that cannot build this system.
+  The runner is weak, so the expensive work is local only: the dry-build, the
+  `lua` check (a 1.2 GiB Hyprland closure) and the `home` check (builds every
+  package in the standalone profile, yapfast's Rust tree included). `--ci`
+  leaves those two out but `nix flake check --no-build` still evaluates them,
+  and `.#ci` omits `nix-index`, which is not in cache.nixos.org and so would
+  compile on every cold runner.
 - Check options against this flake, never `nixos-option`:
   `nix eval .#nixosConfigurations.nixos.options.<path>.description`

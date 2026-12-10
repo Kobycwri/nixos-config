@@ -5,6 +5,9 @@
 #
 #   --fast    stop after evaluation, skipping the system dry-build
 #   --strict  fail when evaluation emits a warning (see below)
+#   --ci      what GitHub Actions runs: implies --fast and builds only the
+#             cheap checks, leaving the two that need a real machine to the
+#             local run (see below)
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -12,12 +15,17 @@ cd "$root"
 
 fast=0
 strict=0
+ci=0
 for arg in "$@"; do
 	case $arg in
 	--fast) fast=1 ;;
 	--strict) strict=1 ;;
+	--ci)
+		ci=1
+		fast=1
+		;;
 	*)
-		echo "usage: $0 [--fast] [--strict]" >&2
+		echo "usage: $0 [--fast] [--strict] [--ci]" >&2
 		exit 2
 		;;
 	esac
@@ -116,9 +124,25 @@ fi
 # it. The platform comes from the host, not from this script, and is printed so
 # a renamed `checks.<system>` attribute is obvious rather than just "does not
 # exist".
+#
+# Two checks are too expensive for the CI runner and stay local:
+#
+#   home  builds the whole standalone profile, so on an empty store it compiles
+#         every package in it, yapfast's Rust tree included.
+#   lua   needs Hyprland on PATH, which is a 1.2 GiB closure to download even
+#         though cache.nixos.org serves it.
+#
+# --ci leaves both out. `nix flake check --no-build` above still evaluates them,
+# which is the part that catches an option the standalone path lacks; what CI no
+# longer sees is a derivation that fails to build or a Lua runtime error.
 system=$(nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system)
 echo "== checks ($system) =="
-nix build --no-link .#checks."$system".{lint,shellcheck,shellformat,lua,workflows,home}
+if [ "$ci" -eq 1 ]; then
+	echo "home profile and lua: left to the local run (--ci)"
+	nix build --no-link .#checks."$system".{lint,shellcheck,shellformat,workflows}
+else
+	nix build --no-link .#checks."$system".{lint,shellcheck,shellformat,lua,workflows,home}
+fi
 
 if [ "$fast" -eq 1 ]; then
 	echo "== dry-build skipped (--fast) =="

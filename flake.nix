@@ -187,6 +187,14 @@
     # `nix develop` provides the tools the checks use, plus jq and
     # desktop-file-utils for inspecting what the configuration generates, and
     # nvd for diffing two store closures after a rebuild.
+    #
+    # `nix develop .#ci` is the shell GitHub Actions uses, and it deliberately
+    # holds only the tools `scripts/check.sh` runs itself. The lint, shellcheck,
+    # shfmt and actionlint checks are run by `nix build` from the `checks`
+    # output, so their tools arrive from nixpkgs, which cache.nixos.org serves.
+    # The default shell keeps the heavy extras for the local run: `nix-index` is
+    # not in cache.nixos.org (it is built against the chaotic cache), so
+    # carrying it into CI meant compiling it on every cold runner.
     devShells = forToolSystems (p: {
       default = p.mkShell {
         packages = with p; [
@@ -202,6 +210,14 @@
           shellcheck
           shfmt
           statix
+        ];
+      };
+
+      ci = p.mkShell {
+        packages = with p; [
+          alejandra
+          bash
+          git
         ];
       };
     });

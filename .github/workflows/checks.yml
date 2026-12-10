@@ -1,10 +1,14 @@
-# The fast half of ./scripts/check.sh on a clean machine: script parsing,
-# alejandra, `nix flake check --no-build`, the lint/shellcheck/shellformat/lua
-# checks and the evaluation-warning gate. The dry-build is left out because it
-# compiles the kernel and the whole system; that stays a local gate.
+# The cheap half of ./scripts/check.sh: script parsing, alejandra,
+# `nix flake check --no-build`, the lint/shellcheck/shellformat/workflows checks
+# and the evaluation-warning gate. A runner is a weak machine, so everything
+# expensive stays local: the dry-build (kernel and system), `home` (builds every
+# package in the standalone profile) and `lua` (a 1.2 GiB Hyprland closure).
 #
-# Everything runs through the flake's devShell, so CI uses exactly the tools
-# `flake.nix` names instead of whatever a runner image happens to ship.
+# Everything runs through the flake's `ci` devShell, so CI uses exactly the
+# tools `flake.nix` names instead of whatever a runner image happens to ship.
+# That shell is deliberately the light one: the default devShell carries
+# nix-index, which is not in cache.nixos.org, so it would compile on every cold
+# runner.
 name: checks
 
 on:
@@ -23,8 +27,11 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    # A cold run pulls hyprland (for the lua check) from cache.nixos.org.
-    timeout-minutes: 30
+    # Nothing here compiles a package: the tools are either in the ci devShell
+    # or built by `nix build` from packages cache.nixos.org serves, and every
+    # check it builds is a trivial runCommandLocal. Ten minutes is slack for a
+    # cold nixpkgs download on a slow runner.
+    timeout-minutes: 10
     steps:
       # Pinned to commits rather than tags: a moved tag would let new code into a
       # workflow that can read the repository.
@@ -36,4 +43,4 @@ jobs:
             experimental-features = nix-command flakes
 
       - name: Fast checks
-        run: nix develop --command ./scripts/check.sh --fast --strict
+        run: nix develop .#ci --command ./scripts/check.sh --ci --strict

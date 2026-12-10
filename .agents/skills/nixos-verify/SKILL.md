@@ -15,11 +15,17 @@ description: >
 ./scripts/check.sh            # format, scripts, eval, lint, dry-build
 ./scripts/check.sh --fast     # stop before the dry-build
 ./scripts/check.sh --strict   # also fail on evaluation warnings
+./scripts/check.sh --ci       # --fast, cheap checks only (what CI runs)
 ```
 
-CI runs `nix develop --command ./scripts/check.sh --fast --strict`; that is the
-invocation that reproduces a red build locally. `nix run .#check` (flake
-`apps.check`) runs the full check without the devShell wrapper.
+CI runs `nix develop .#ci --command ./scripts/check.sh --ci --strict`; that is
+the invocation that reproduces a red build locally. The runner is weak, so
+`--ci` drops the two expensive checks (`home`: every package in the standalone
+profile; `lua`: a 1.2 GiB Hyprland closure) and `.#ci` is the light devShell, no
+nix-index, which is absent from cache.nixos.org. Both checks still run in a
+local `./scripts/check.sh`, so a green CI run never means a copy of the config
+that was never built was pushed. `nix run .#check` (flake `apps.check`) runs
+the full check without the devShell wrapper.
 
 It marks untracked `.nix`/`.sh`/`.lua` files intent-to-add first, because `nix
 eval` cannot see untracked files — a new module would otherwise "not exist" —
@@ -41,8 +47,9 @@ is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
 - `nix build .#checks.<system>.{lint,shellcheck,shellformat,lua,workflows,home}`
   — the fast checks. `home` is the standalone profile's activation package: it
   builds for real (not just evaluates), because eval alone cannot catch a
-  derivation that fails after a double-applied overlay. `<system>` comes from
-  `nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system`.
+  derivation that fails after a double-applied overlay. That is why `--ci` drops
+  it and `lua` from this list, and why a local run keeps both. `<system>` comes
+  from `nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system`.
 - `./scripts/measure.sh <installable>…` — closure size of one package, or the
   union of several. Use the union when weighing a removal: shared paths are
   counted once, and that is the space actually released.
