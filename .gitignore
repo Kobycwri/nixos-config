@@ -10,13 +10,7 @@ result-*
 /.agents/reviews/*
 !/.agents/reviews/.gitkeep
 
-# Anything decrypted or rendered by hand must never reach a commit. The
-# encrypted secrets/secrets.yaml and .sops.yaml stay tracked.
-*.dec.*
-*.decrypted
-secrets/plain*
-*.agekey
-age/keys.txt
+# Local environment overrides never reach a commit.
 .env
 .env.*
 !.env.example

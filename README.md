@@ -2,7 +2,7 @@
 
 Single-host NixOS flake (`nixosConfigurations.nixos`) with home-manager managing
 the `main` user. Everything about the machine is described here; the only state
-outside the store is `/home` (including the sops age key), the bootloader, and
+outside the store is `/home`, the bootloader, `/etc/nix/access-tokens.conf` and
 the `main` account's password. `users.users.main.hashedPassword` is deliberately
 left unset and the password is set with `passwd` at runtime, so a rebuild cannot
 reset it or commit a hash to the repo.
@@ -40,7 +40,7 @@ flake.nix                     inputs, nixosConfigurations.nixos, repo tooling
 flake.nix              inputs + outputs (nixosConfigurations, homeConfigurations)
 hosts/nixos/           machine-specific: hardware, filesystems, networking, home-manager glue
 modules/               shared NixOS modules, grouped by concern
-  core/                boot, locale, networking, users, shell, secrets, packages
+  core/                boot, locale, networking, users, shell, packages
   hardware/            GPU drivers
   desktop/             audio, theming (stylix), Hyprland
   gaming/              steam, gamescope, tools, uinput rule
@@ -52,13 +52,11 @@ home/
   programs/            per-program home-manager config
     extra/hyprland.lua the actual Hyprland config (keybinds, rules)
   scripts/             *.sh linked to ~/.scripts by home-manager
-secrets/               sops-encrypted secrets (see .sops.yaml)
 .agents/               MCP server config, on-demand agent skills, local review notes
   skills/              nixos-option-lookup, nixos-verify, nixos-switch, ponytail
 scripts/check.sh       the repository's checks (see Commands)
 scripts/check-session.sh  reload the live Hyprland session and report errors
 scripts/check-lock-inputs.sh  which inputs pin their own nixpkgs, which follow
-scripts/check-secrets.sh  declared sops names vs the keys in the encrypted file
 scripts/nix-eval.sh    nix eval that can see untracked files
 scripts/pty-run.sh     run an interactive program with a pty, for checking it
 scripts/post-switch.sh read-only smoke test of the state a switch should produce
@@ -70,11 +68,10 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 
 | File | Contents |
 | --- | --- |
-| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, base packages |
+| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, base packages, the `access-tokens.conf` include |
 | `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 sysctls |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
-| `modules/core/secrets.nix` | sops-nix: age key, GitHub token, `nix.conf` include, the `sops` CLI |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`), dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups |
 | `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
@@ -105,8 +102,8 @@ into local compiles; `yapfast` has no cache and builds a large Rust tree, so its
 pin keeps a nixpkgs-only bump from rebuilding it. The trade-off is one extra
 nixpkgs source tree each.
 
-Everything else follows the root `nixpkgs`: `home-manager`, `sops-nix`,
-`stylix`, `llm-agents`, `nix-index-database`, and also `quadra` (which compiles
+Everything else follows the root `nixpkgs`: `home-manager`, `stylix`,
+`llm-agents`, `nix-index-database`, and also `quadra` (which compiles
 locally either way), `nightcap` (which ships the release AppImage, so nothing
 compiles) and `nightcap-android` (a small source build that is cheap to
 rebuild, and whose own pin added no paths the system did not already have). `chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
@@ -121,21 +118,21 @@ root package set and everything that follows it, which now includes `quadra`,
 named. A bare `nix flake update` updates everything at once, which defeats the
 pins.
 
-## Secrets
+## GitHub token
 
-`secrets/secrets.yaml` is sops-encrypted to the age key in `.sops.yaml`. The
-private key lives outside the store at `~/.config/sops/age/keys.txt`
-(`modules/core/secrets.nix`); without it a rebuild cannot decrypt, and a fresh
-machine has to restore that file by hand.
+No secret is tracked here. `nix` needs a GitHub token to avoid the anonymous
+rate limit, and it reads one from a file the repository only points at:
 
 ```sh
-sops secrets/secrets.yaml     # edit (needs the age key)
+# /etc/nix/access-tokens.conf, root-owned and mode 0400
+access-tokens = github.com=<token>
 ```
 
-`sops` itself is installed by `modules/core/secrets.nix`, so the command above
-works on the host. At boot the token is written to `/run/secrets/` and the
-rendered template to `/run/secrets-rendered/`, and `nix.conf` includes the
-latter, so the token is never world-readable in the store.
+`modules/core/default.nix` adds `!include /etc/nix/access-tokens.conf` to
+`nix.extraOptions`, so the value never enters the store and can be rotated by
+editing that file and restarting `nix-daemon` — no rebuild. Create the file on
+a fresh machine before the first switch: the daemon reads the include at start
+and refuses to run if it is missing or malformed.
 
 ## User scripts and the Hyprland config
 
@@ -196,10 +193,6 @@ nix run .#check
 
 # Which inputs keep their own nixpkgs (advisory, never fails)
 ./scripts/check-lock-inputs.sh
-
-# Every declared sops secret name exists in secrets/secrets.yaml (names only;
-# the decrypted JSON goes through jq's `keys` and is never printed)
-./scripts/check-secrets.sh
 
 # Tools used by the checks (alejandra, shfmt, deadnix, statix, nom, jq,
 # nix-index, desktop-file-utils, lua5_4)

@@ -1,23 +1,32 @@
-# Core system settings: boot, locale, networking policy, secrets, shell and
-# users, plus the system-wide switches (flakes, unfree packages, firmware,
-# nix-ld) that belong to no smaller group. Values that name this machine live
-# in hosts/<host>/, not here.
+# Core system settings: boot, locale, networking policy, shell and users, plus
+# the system-wide switches (flakes, unfree packages, firmware, nix-ld) that
+# belong to no smaller group. Values that name this machine live in hosts/<host>/,
+# not here.
 {pkgs, ...}: {
   imports = [
     ./boot.nix
     ./locale.nix
     ./networking.nix
-    ./secrets.nix
     ./shell.nix
     ./users.nix
   ];
 
-  nix.settings.experimental-features = ["nix-command" "flakes"];
+  nix = {
+    settings.experimental-features = ["nix-command" "flakes"];
 
-  # Deduplicate the store on a timer (replaces the deprecated
-  # nix.settings.auto-optimise-store); collecting old paths is handled by
-  # modules/services/gc.nix.
-  nix.optimise.automatic = true;
+    # The GitHub token is kept out of the repo and out of the store: this file
+    # is maintained by hand (root-only, 0400) and can be rotated without a
+    # rebuild. The daemon reads it when it starts, so it must exist before the
+    # first switch that introduces this line, or `nix` itself fails to start.
+    extraOptions = ''
+      !include /etc/nix/access-tokens.conf
+    '';
+
+    # Deduplicate the store on a timer (replaces the deprecated
+    # nix.settings.auto-optimise-store); collecting old paths is handled by
+    # modules/services/gc.nix.
+    optimise.automatic = true;
+  };
 
   nixpkgs.config.allowUnfree = true;
   hardware.enableRedistributableFirmware = true;

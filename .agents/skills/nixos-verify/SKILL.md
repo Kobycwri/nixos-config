@@ -43,8 +43,6 @@ is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
   compositor.
 - `./scripts/check-lock-inputs.sh` — advisory report of which inputs keep their
   own `nixpkgs`; never fails.
-- `./scripts/check-secrets.sh` — compares the `sops.secrets` names this config
-  declares with the keys in `secrets/secrets.yaml`. Prints names only.
 
 ## Tools live in the devShell
 

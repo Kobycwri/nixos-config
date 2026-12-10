@@ -34,12 +34,11 @@ before improvising.
 6. **Live Hyprland config.** `./scripts/check-session.sh` reloads the running
    compositor. It is deliberately not part of `check.sh`, which must never
    reload the user's session.
-7. **Secrets.** `sops secrets/secrets.yaml` edits the encrypted file and needs
-   the age key at `~/.config/sops/age/keys.txt`; secrets render at boot into
-   `/run/secrets/` and `/run/secrets-rendered/`.
-   `./scripts/check-secrets.sh` compares the declared names with the file's keys.
-   Never print a secret value, not even to debug: `sops decrypt --output-type
-   json` dumps it, so pipe through `jq 'keys'` instead.
+7. **Secrets.** There is no secret in this repository. The GitHub token `nix`
+   uses lives outside the store in `/etc/nix/access-tokens.conf` (root-only),
+   which `nix.conf` includes; `modules/core/default.nix` is the only pointer to
+   it. Never copy a token into the repo or print one, and do not add it to a
+   note in `.agents/reviews/` either.
 8. **Long analyses.** Write numbered reviews, plans and item lists to
    `.agents/reviews/<date>-<topic>.md` before sending them, and re-read that file
    when the user answers point by point. The directory is gitignored, so notes

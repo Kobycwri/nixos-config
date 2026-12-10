@@ -8,7 +8,7 @@
         enable = true;
         configurationLimit = 10;
         # systemd-boot has no password; leaving the editor on means anyone at
-        # the keyboard can boot with init=/bin/sh and read the age key.
+        # the keyboard can boot with init=/bin/sh and read root's files.
         editor = false;
       };
       efi.canTouchEfiVariables = true;

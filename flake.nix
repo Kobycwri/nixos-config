@@ -20,10 +20,6 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    sops-nix = {
-      url = "github:Mic92/sops-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     quadra = {
       url = "github:QuadraHQ/quadra";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -61,7 +57,6 @@
     self,
     nixpkgs,
     home-manager,
-    sops-nix,
     ...
   } @ inputs: let
     # The platform lives in the host directory, not here. hosts/nixos/default.nix
@@ -73,7 +68,6 @@
       specialArgs = {inherit inputs;}; # enables flake inputs to modules
       modules = [
         ./hosts/nixos
-        sops-nix.nixosModules.sops
         home-manager.nixosModules.home-manager
         inputs.stylix.nixosModules.stylix
         inputs.chaotic.nixosModules.default
