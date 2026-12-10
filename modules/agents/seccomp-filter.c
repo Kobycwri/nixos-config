@@ -9,6 +9,12 @@
  *
  * The filter is installed by bwrap in the sandboxed child just before it execs
  * the command, so bwrap's own mount/unshare work is unaffected.
+ *
+ * On x86_64 libseccomp also wraps the rules in an architecture guard: a call
+ * arriving through the i386 compat entry (int $0x80) or carrying the x32
+ * syscall bit is killed before the deny-list is consulted, so neither ABI can
+ * slip past it. Do not "fix" that by adding SCMP_ARCH_X86 or SCMP_ARCH_X32 -
+ * it would let 32-bit binaries into the sandbox instead of rejecting them.
  */
 #include <errno.h>
 #include <fcntl.h>

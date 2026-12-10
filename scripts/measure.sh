@@ -19,6 +19,9 @@ work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
 for target in "$@"; do
+	# path-info only reads the store, so the closure has to exist first: a package
+	# already installed does, one that is only being weighed usually does not.
+	nix build --no-link "$target" >/dev/null
 	nix path-info -r "$target" >>"$work_dir/paths"
 done
 sort -u -o "$work_dir/paths" "$work_dir/paths"

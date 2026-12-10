@@ -36,7 +36,9 @@ work_dir=$(mktemp -d)
 # Nix ignores untracked files in a dirty tree, so a newly written module does
 # not exist as far as `nix eval` is concerned until it is added. Intent-to-add
 # makes it visible without staging any content, and the entries are removed
-# again on exit so a check run leaves the index exactly as it found it.
+# again on exit so a check run leaves the index exactly as it found it. `.c` is
+# included because modules/agents/seccomp-filter.c is read by path, as a
+# derivation source, which fails the same way as an untracked .nix file.
 intent_added=()
 drop_intent_to_add() {
 	if [ "${#intent_added[@]}" -gt 0 ]; then
@@ -56,7 +58,7 @@ while IFS= read -r -d '' f; do
 	fi
 	git add -N -- "$f"
 	intent_added+=("$f")
-done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' '*.lua' '*.yaml')
+done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' '*.lua' '*.yaml' '*.c')
 
 echo "== scripts =="
 # home-manager links the store copy verbatim, so a missing executable bit makes

@@ -29,7 +29,11 @@
 # `nix develop` works. Both are deliberate; see README.md.
 
 readonly host_home="${HOME:?HOME must be set}"
-readonly project_dir="${PWD}"
+# pwd -P, not $PWD: this path is both a bind source and its mountpoint, and a
+# logical path with a symlinked component would name a directory that does not
+# exist in the sandbox tree.
+project_dir=$(pwd -P)
+readonly project_dir
 readonly freebuff_bin="@freebuff@"
 readonly seccomp_filter="@seccomp_filter@"
 readonly sandbox_home="${XDG_DATA_HOME:-${host_home}/.local/share}/freebuff-sandbox-home"
@@ -113,11 +117,17 @@ args+=(
 	--setenv XDG_RUNTIME_DIR "${host_home}/.xdg-runtime"
 )
 
-# The session variables would otherwise be inherited and point at sockets that
-# are masked, so a program that finds them fails late and confusingly instead
-# of falling back to no display. XDG_RUNTIME_DIR above is the sandbox-local
-# directory, not the host's: ${sandbox_home} is mounted *at* ${host_home}.
-for unset_var in SSH_AUTH_SOCK SSH_AGENT_PID GPG_AGENT_INFO DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY DISPLAY XAUTHORITY HYPRLAND_INSTANCE_SIGNATURE; do
+# The session variables would otherwise be inherited: some point at sockets that
+# are masked, and the marker variables make a program believe a session exists,
+# so it fails late and confusingly instead of falling back to no display.
+# XDG_RUNTIME_DIR above is the sandbox-local directory, not the host's:
+# ${sandbox_home} is mounted *at* ${host_home}.
+for unset_var in \
+	SSH_AUTH_SOCK SSH_AGENT_PID GPG_AGENT_INFO \
+	DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY DISPLAY XAUTHORITY \
+	HYPRLAND_INSTANCE_SIGNATURE HYPRLAND_CMD HL_INITIAL_WORKSPACE_TOKEN \
+	XDG_SESSION_ID XDG_SESSION_TYPE XDG_SESSION_CLASS XDG_SESSION_DESKTOP \
+	XDG_CURRENT_DESKTOP DESKTOP_SESSION XDG_SEAT XDG_VTNR; do
 	args+=(--unsetenv "${unset_var}")
 done
 

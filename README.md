@@ -187,11 +187,13 @@ returning `EPERM`.
 
 This is a deny-list, not an allow-list: an allow-list would break real toolchains
 (JVM, Go, Rust and Node all use `clone`/`ioctl`/`mmap` combinations no curated
-list keeps up with), so anything not listed above still runs. Two practical
+list keeps up with), so anything not listed above still runs. Three practical
 consequences: a nested sandbox cannot be built inside (`mount` and `setns` are
-gone, so `bwrap`/`flatpak`/`steam-run` fail there), and a build step that
-`chroot`s fails. `nix develop`, `nix eval`, python and git were all verified
-working under the filter.
+gone, so `bwrap`/`flatpak`/`steam-run` fail there), a build step that
+`chroot`s fails, and 32-bit programs cannot run at all — libseccomp wraps the
+rules in an architecture check, so an i386 (`int 0x80`) or x32 syscall is killed
+before the deny-list is consulted. `nix develop`, `nix eval`, python and git were
+all verified working under the filter.
 
 Three host paths are writable from inside. The directory the wrapper starts in;
 a persistent sandbox home at `~/.local/share/freebuff-sandbox-home` bound over
@@ -240,7 +242,7 @@ nix develop --command shfmt -w .
 
 # Everything at once: script parsing, formatting, evaluation, the fast flake
 # checks (lint, shellcheck, shellformat, lua, home) and the dry-build (--fast stops
-# after evaluation). Marks untracked .nix/.sh files intent-to-add first, since Nix
+# after evaluation). Marks untracked .nix/.sh/.lua/.yaml/.c files intent-to-add first, since Nix
 # ignores them otherwise, and drops those index entries again on exit. Prints a
 # summary of evaluation warnings (--strict makes them fatal). The dry-build uses
 # nom only when stderr is a terminal, so captured output is plain.

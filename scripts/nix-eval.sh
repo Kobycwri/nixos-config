@@ -26,16 +26,16 @@ drop_intent_to_add() {
 }
 trap drop_intent_to_add EXIT
 
-# .lua and .yaml files are included because home/programs/extra/hyprland.lua and
-# modules/desktop/rose-pine.yaml are read by path, which fails the same way as a
-# .nix file.
+# .lua, .yaml and .c files are included because home/programs/extra/hyprland.lua,
+# modules/desktop/rose-pine.yaml and modules/agents/seccomp-filter.c are read by
+# path, which fails the same way as a .nix file.
 while IFS= read -r -d '' f; do
 	if git ls-files --cached --error-unmatch -- "$f" >/dev/null 2>&1; then
 		continue
 	fi
 	git add -N -- "$f"
 	intent_added+=("$f")
-done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.lua' '*.yaml')
+done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.lua' '*.yaml' '*.c')
 
 # Not exec: the trap has to run so the index is left as it was found.
 nix eval "$@"
