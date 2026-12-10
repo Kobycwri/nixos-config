@@ -10,8 +10,8 @@ description: >
 # Looking things up in this flake
 
 The flake is the source of truth. The `nixos` MCP tools index nixpkgs in general
-and are the fastest first guess, but they can lag this pin and they miss many
-Home Manager options, so confirm anything you intend to write.
+and are the fastest first guess, but they can lag this pin (and their Home
+Manager index is not this input's), so confirm anything you intend to write.
 
 ## NixOS options
 
@@ -24,6 +24,8 @@ nix eval --json .#nixosConfigurations.nixos.options.<option.path>.type.descripti
 - Use `--json` for booleans, lists and attrsets: `--raw` fails on them.
 - List a subtree instead of guessing: `nix eval --json .#nixosConfigurations.nixos.options.<prefix> --apply builtins.attrNames`.
 - Never use `nixos-option`: it inspects `/etc/nixos`, not this flake.
+- In a dirty tree (a module written but not `git add`-ed) use
+  `./scripts/nix-eval.sh` in place of `nix eval`; bare eval cannot see the file.
 
 ## Home Manager options
 

@@ -14,16 +14,22 @@ before improvising.
 - `nixos-switch` — applying the config, and what only a live session shows.
 - `ponytail` — run at **lite**: build what was asked, name the smaller option in
   one line instead of building it. It never licenses skipping validation,
-  error handling, security or a check the change needs.
+  error handling, security or a check the change needs. It is vendored upstream
+  and hash-pinned in `skills-lock.json` — override its level here, do not edit
+  the skill.
 
 ## Guidelines
 1. **Verify options and packages first.** Confirm every option name against this
    flake or you are guessing; `nixos-option` reads `/etc/nixos` and is useless
    here. Recipes: `nixos-option-lookup`.
-2. **Formatting.** `alejandra <file>` after editing any `.nix` file.
+2. **Formatting.** `alejandra <file>` after editing any `.nix` file. New
+   scripts: `chmod +x` them, and use `#!/usr/bin/env bash` (or `#!/bin/sh`) —
+   `check.sh` rejects any other shebang.
 3. **Linting.** The tools live in the devShell (`nix develop --command statix
    check <path>`); `alejandra` and `nom` are also on the system PATH. The same
-   linters run as flake checks, so they cannot drift.
+   linters run as flake checks, so they cannot drift. `git config
+   core.hooksPath .githooks` enables the staged-files pre-commit hook (see
+   `nixos-verify`).
 4. **Verification.** `./scripts/check.sh --strict` before finishing a task.
    Warnings are real here (see `nixos-verify` for why);
    `./scripts/nix-eval.sh` for a one-off value.

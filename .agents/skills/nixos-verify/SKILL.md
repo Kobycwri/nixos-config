@@ -13,9 +13,13 @@ description: >
 
 ```bash
 ./scripts/check.sh            # format, scripts, eval, lint, dry-build
-./scripts/check.sh --fast     # stop after evaluation
+./scripts/check.sh --fast     # stop before the dry-build
 ./scripts/check.sh --strict   # also fail on evaluation warnings
 ```
+
+CI runs `nix develop --command ./scripts/check.sh --fast --strict`; that is the
+invocation that reproduces a red build locally. `nix run .#check` (flake
+`apps.check`) runs the full check without the devShell wrapper.
 
 It marks untracked `.nix`/`.sh`/`.lua` files intent-to-add first, because `nix
 eval` cannot see untracked files — a new module would otherwise "not exist" —
@@ -51,16 +55,17 @@ is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
 
 ## Tools live in the devShell
 
-`alejandra` and `nom` are on the system PATH; `statix`, `deadnix`, `jq`, `shfmt`,
-`shellcheck`, `nix-index` and `nushell` are not. Run them through the shell:
+`statix`, `deadnix`, `jq`, `shfmt` and `shellcheck` live only in the devShell;
+run them through it. `alejandra`, `nom`, `nix-index`/`nix-locate` and `nu` are
+already on PATH (system profile or the user profile), so do not wrap those:
 
 ```bash
 nix develop --command shellcheck -x scripts/check.sh
 nix develop --command statix check <one path>   # statix takes a single TARGET
 ```
 
-`flake.nix`'s devShell is the only list of these tools, so it cannot drift from
-what the checks run.
+The devShell is the single source for the lint tools the checks use, so they
+cannot drift. `nu` is not in it — it comes from `home/programs/nushell.nix`.
 
 ## One-off values and interactive programs
 
