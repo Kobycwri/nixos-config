@@ -73,7 +73,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 sysctls |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
-| `modules/core/shell.nix` | nushell (incl. `/etc/shells`), dash as `/bin/sh` |
+| `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups; `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
 | `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
 | `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), cursors, fonts (shared with the standalone home profile) |

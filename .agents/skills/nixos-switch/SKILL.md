@@ -32,11 +32,14 @@ hundreds of paths. What matters is a *named* package you expected appearing as
 
 ## What only a session shows
 
-- **nushell**: a new terminal prints only `Startup Time: …`, no banner. Older
-  generations moved `~/.config/nushell/*.nu` aside as `*.bak` when the module
-  took those files over; `backupFileExtension` is gone now, so a collision
-  aborts activation instead. An OLD session keeps the old shell until it is
-  restarted.
+- **nushell**: a new terminal prints only `Startup Time: …`, no banner. The
+  same holds for root when `run0` starts `nu`: the banner default is off
+  system-wide (`programs.nushell.interactiveShellInit`), not only in this
+  user's config. Root's very first shell still prints nushell's one-time
+  "config file created" lines. Older generations moved `~/.config/nushell/*.nu`
+  aside as `*.bak` when the module took those files over;
+  `backupFileExtension` is gone now, so a collision aborts activation instead.
+  An OLD session keeps the old shell until it is restarted.
 - **Noctalia**: `systemctl --user status noctalia` is `active (running)` and it
   survives `systemctl --user restart noctalia`; the bar and the lock screen come
   back without a relogin.
