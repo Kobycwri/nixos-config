@@ -69,7 +69,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 
 | File | Contents |
 | --- | --- |
-| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, base packages, the `access-tokens.conf` include |
+| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, base packages, the `access-tokens.conf` include, nix-daemon CPU pinning |
 | `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 sysctls |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
@@ -86,7 +86,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM, Seahorse |
 | `modules/agents/default.nix` | freebuff, the `freebuff-box` sandbox wrapper, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages |
-| `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry |
+| `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry, MPRIS daemon (`playerctld`) |
 | `home/programs/nushell.nix` | shell config: banner off, startup time only |
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (keybinds, rules, autostart) |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit) |

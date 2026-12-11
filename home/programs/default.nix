@@ -49,6 +49,10 @@
     };
   };
 
+  # Keep the MPRIS daemon resident so media keys target the last-active player
+  # instead of re-selecting one on every press.
+  services.playerctld.enable = true;
+
   gtk.iconTheme = {
     name = "Papirus-Dark";
     package = pkgs.papirus-icon-theme;

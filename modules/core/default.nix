@@ -28,6 +28,10 @@
     optimise.automatic = true;
   };
 
+  # nixos-rebuild builds through nix-daemon, so confine it to five of the six
+  # cores and leave CPU 5 free for the session.
+  systemd.services.nix-daemon.serviceConfig.CPUAffinity = "0-4";
+
   # The client config NixOS generates includes systemd's ssh proxy snippet from
   # the store. Inside a user-namespace sandbox (bubblewrap, containers, the
   # agent box in modules/agents) root is not mapped, so that root-owned include
