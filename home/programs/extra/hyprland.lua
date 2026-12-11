@@ -143,6 +143,11 @@ hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
 hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
 
+-- Switch which player the plain media keys control. playerctld keeps the
+-- order; shift/unshift move to the next/previous controllable player.
+hl.bind(mainMod .. " + XF86AudioNext", hl.dsp.exec_cmd("playerctld shift"), { locked = true })
+hl.bind(mainMod .. " + XF86AudioPrev", hl.dsp.exec_cmd("playerctld unshift"), { locked = true })
+
 -- Noctalia UI & Hardware Controls
 hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"))
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"))
