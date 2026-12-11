@@ -14,6 +14,7 @@
     ./programs/coding.nix
     ./programs/browsers.nix
     ./programs/steam.nix
+    ./programs/music.nix
   ];
 
   # Supplied by the NixOS user definition when activated through the system;
