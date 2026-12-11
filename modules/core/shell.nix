@@ -5,8 +5,8 @@
   programs.nushell.enable = true;
 
   # users.nix points `main` at nushell; /etc/shells is built from
-  # environment.shells, so without this polkit, sudo and chsh all report the
-  # login shell as invalid.
+  # environment.shells, so without this polkit and chsh both report the login
+  # shell as invalid (and polkit is what run0 asks).
   environment.shells = [pkgs.nushell];
 
   # Minimal /bin/sh; dash is far smaller than bash.

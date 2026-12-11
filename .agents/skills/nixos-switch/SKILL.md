@@ -17,7 +17,7 @@ the normal finish line; switching is a separate request.
 
 ```bash
 ./scripts/check.sh --strict          # 1. must pass first
-sudo nixos-rebuild switch --flake .#nixos
+nixos-rebuild --elevate=run0 switch --flake .#nixos
 ./scripts/post-switch.sh             # 2. read-only smoke test
 ```
 
@@ -48,7 +48,7 @@ hundreds of paths. What matters is a *named* package you expected appearing as
 ## Rolling back
 
 ```bash
-sudo nixos-rebuild switch --rollback     # previous generation, same boot
+nixos-rebuild --elevate=run0 switch --rollback     # previous generation, same boot
 ```
 
 New implementations also appear in the systemd-boot menu, so a broken session

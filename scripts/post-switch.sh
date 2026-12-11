@@ -45,7 +45,7 @@ if [ -z "$user_shell" ]; then
 elif grep -qxF "$user_shell" /etc/shells; then
 	pass "main's login shell $user_shell is listed in /etc/shells"
 else
-	fail "main's login shell '$user_shell' is not in /etc/shells (chsh and sudo would refuse it)"
+	fail "main's login shell '$user_shell' is not in /etc/shells (chsh and polkit would refuse it)"
 fi
 
 echo "== system units =="

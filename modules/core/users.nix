@@ -12,4 +12,26 @@
     extraGroups = ["wheel"];
     shell = pkgs.nushell;
   };
+
+  # run0 is systemd's elevation tool: no setuid binary, no sudoers parser, PID 1
+  # asks polkit and forks a fresh service. sudo is disabled below and replaced
+  # by the shim, which installs a `sudo` that just execs run0, so a script or a
+  # habit that types sudo still works. The module asserts the two go together:
+  # the shim cannot be enabled while real sudo or sudo-rs is.
+  security.run0 = {
+    enable = true;
+    sudo-shim.enable = true;
+
+    # Without this every run0 prompts again. The generated rule returns
+    # AUTH_ADMIN_KEEP for the local active session on
+    # org.freedesktop.systemd1.manage-units, which caches one approval for
+    # security.polkit.settings.Polkitd.ExpirationSeconds. The password is still
+    # required the first time: wheelNeedsPassword stays at its default of true.
+    persistentAuth.enable = true;
+  };
+
+  # Removed with the shim, not left in as a second path to root: with real sudo
+  # gone, polkit is the only thing that grants elevation, and that is where the
+  # persistent rule above already lives.
+  security.sudo.enable = false;
 }

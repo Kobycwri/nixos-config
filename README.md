@@ -74,7 +74,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`), dash as `/bin/sh` |
-| `modules/core/users.nix` | the `main` account and its groups |
+| `modules/core/users.nix` | the `main` account and its groups; `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
 | `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
 | `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), cursors, fonts (shared with the standalone home profile) |
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font |
@@ -162,10 +162,10 @@ and refuses to run if it is missing or malformed.
 ## Sandboxed agent
 
 `freebuff` runs as `main` with no boundary of its own: it can read every file
-that user can and reach `sudo` through `wheel`. `freebuff-box`
-(`modules/agents/freebuff-box.sh`) wraps it in bubblewrap, and nushell aliases a
-bare `freebuff` to it, so the sandbox is what you get unless the raw binary is
-invoked by full path.
+that user can and, as a member of `wheel`, elevate through run0's polkit
+prompt. `freebuff-box` (`modules/agents/freebuff-box.sh`) wraps it in bubblewrap,
+and nushell aliases a bare `freebuff` to it, so the sandbox is what you get
+unless the raw binary is invoked by full path.
 
 Inside the sandbox `/home` is an empty tmpfs, `/mnt`, `/media`, `/tmp`,
 `/var/tmp`, `/srv` and `/root` are empty, and `/` is read-only. `/run` is a
@@ -242,8 +242,8 @@ nixos-rebuild dry-build --flake .#nixos
 # Same, with nom for readable output
 nixos-rebuild dry-build --flake .#nixos --log-format internal-json -v |& nom --json
 
-# Apply
-sudo nixos-rebuild switch --flake .#nixos
+# Apply. nixos-rebuild never elevates by itself, and sudo is a shim to run0
+nixos-rebuild --elevate=run0 switch --flake .#nixos
 
 # Format, or fail if a file is not formatted (Nix and shell)
 nix fmt
