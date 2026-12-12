@@ -93,7 +93,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
-| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` scrobbling (token read from `~/.config/listenbrainz-mpd/token`, outside the store), `yt-dlp` for downloads and a beets config that imports and tags them into `~/Music` |
+| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` scrobbling (token read from `~/.config/listenbrainz-mpd/token`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that imports and tags into `~/Music`, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue |
 
 ## Inputs
 
@@ -245,6 +245,12 @@ nixos-rebuild dry-build --flake .#nixos --log-format internal-json -v |& nom --j
 
 # Apply. nixos-rebuild never elevates by itself, and sudo is a shim to run0
 nixos-rebuild --elevate=run0 switch --flake .#nixos
+
+# Fetch from YouTube Music (or any yt-dlp-supported site), import into beets,
+# add MusicBrainz IDs, and refresh the blissify analysis
+music-fetch 'https://music.youtube.com/watch?v=...'
+music-fetch 'artist name song title'   # first YouTube search result
+music-fetch --no-import 'https://example.com/audio'
 
 # Format, or fail if a file is not formatted (Nix and shell)
 nix fmt

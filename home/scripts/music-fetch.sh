@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Fetch audio from YouTube Music (or any site yt-dlp supports) into the
+# staging folder, then import it into the beets library MPD serves.
+#
+# `--audio-format best` keeps the source codec instead of re-encoding, and
+# `--embed-metadata --embed-thumbnail` writes the tags and cover yt-dlp reads
+# from the page. Import is non-interactive: `-s` imports one track at a time,
+# `-q` never prompts, and `--quiet-fallback asis` keeps the yt-dlp tags when
+# MusicBrainz has no strong match instead of leaving the file behind. Beets'
+# `import.move` (music.nix) moves the files into ~/Music; `beet mbsync` then
+# adds the MusicBrainz IDs that ListenBrainz and future tooling need.
+set -euo pipefail
+
+staging="${XDG_DOWNLOAD_DIR:-$HOME/Downloads}/ytmusic"
+do_import=1
+
+usage() {
+	cat <<'EOF'
+usage: music-fetch [--no-import] <url|search>...
+
+  url      a YouTube Music song, album or playlist URL, or any other URL
+           yt-dlp supports
+  search   anything that is not a URL; the first YouTube result is downloaded
+
+  -n, --no-import  download only; leave the files in the staging folder
+EOF
+}
+
+targets=()
+for arg in "$@"; do
+	case $arg in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	-n | --no-import) do_import=0 ;;
+	-*)
+		echo "music-fetch: unknown option: $arg" >&2
+		usage >&2
+		exit 2
+		;;
+	*) targets+=("$arg") ;;
+	esac
+done
+
+if [ "${#targets[@]}" -eq 0 ]; then
+	usage >&2
+	exit 2
+fi
+
+mkdir -p "$staging"
+
+download=()
+for target in "${targets[@]}"; do
+	case $target in
+	http://* | https://*) download+=("$target") ;;
+	*) download+=("ytsearch1:$target") ;;
+	esac
+done
+
+# A watch URL that also names an album or playlist downloads only the song;
+# a playlist-only URL still downloads the playlist.
+yt-dlp \
+	--format bestaudio/best \
+	--extract-audio \
+	--audio-format best \
+	--embed-metadata \
+	--embed-thumbnail \
+	--convert-thumbnails jpg \
+	--no-playlist \
+	--output "$staging/%(title)s [%(id)s].%(ext)s" \
+	"${download[@]}"
+
+if [ "$do_import" -eq 0 ]; then
+	echo "music-fetch: downloaded to $staging"
+	exit 0
+fi
+
+beet import -q -s --quiet-fallback asis "$staging"
+beet mbsync
+
+# The import moved the new files into ~/Music. Make them visible to the
+# similarity keybind now; a failure here (for example before the first
+# blissify init) must not turn a successful fetch into an error.
+if command -v blissify >/dev/null 2>&1; then
+	if ! blissify update; then
+		echo "music-fetch: blissify update failed; the blissify timer will retry" >&2
+	fi
+fi
+
+echo "music-fetch: imported into $HOME/Music"

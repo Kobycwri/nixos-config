@@ -15,6 +15,33 @@
   ...
 }: let
   tokenFile = "${config.xdg.configHome}/listenbrainz-mpd/token";
+
+  # blissify is not in nixpkgs (the `bliss` package there is the graph
+  # automorphism tool), and its C dependencies are why it cannot be fetched as
+  # a prebuilt binary. 0.5.6 is deliberate rather than 0.6.x: 0.6.x requires
+  # ffmpeg-next 8.0, which does not compile against the FFmpeg 8.1 headers in
+  # nixpkgs because 8.1 added enum variants the crate does not match yet. 0.5.6
+  # uses ffmpeg-next 7.1, which matches ffmpeg_7 here.
+  blissify = pkgs.rustPlatform.buildRustPackage rec {
+    pname = "blissify";
+    version = "0.5.6";
+    src = pkgs.fetchCrate {
+      inherit pname version;
+      hash = "sha256-HkOs350baqAwS6lnpT71m39Jt0ULwqQ3+Xsz6+9cCYw=";
+    };
+    cargoHash = "sha256-I50suV9b6NBIjUk9US5qYWdOgN34PChcF2xfli8bDMQ=";
+    nativeBuildInputs = [pkgs.pkg-config pkgs.rustPlatform.bindgenHook];
+    buildInputs = [pkgs.ffmpeg_7.dev pkgs.ffmpeg_7 pkgs.sqlite];
+    # Upstream's test suite needs sample files and an MPD instance; the
+    # installed binary is exercised by the analysis timer instead.
+    doCheck = false;
+    meta = {
+      description = "Make smart playlists from an MPD library using bliss";
+      homepage = "https://github.com/Polochon-street/blissify-rs";
+      license = lib.licenses.gpl3Only;
+      mainProgram = "blissify";
+    };
+  };
 in {
   services = {
     mpd = {
@@ -42,12 +69,6 @@ in {
     };
   };
 
-  # Exit code 1 from ExecCondition makes systemd skip the unit without marking
-  # it failed; `test -s` covers both "not created yet" and "created empty".
-  # After writing the token, start it with:
-  #   systemctl --user restart listenbrainz-mpd
-  systemd.user.services.listenbrainz-mpd.Service.ExecCondition = "${pkgs.coreutils}/bin/test -s %E/listenbrainz-mpd/token";
-
   # MPD logs an exception and serves an empty library when music_directory does
   # not exist, so create it before the daemon starts. Home-manager's own
   # ExecStartPre only creates the data and playlist directories.
@@ -56,8 +77,17 @@ in {
   '';
 
   # rmpc plays, yt-dlp fetches audio into a staging directory. beets itself is
-  # installed by programs.beets below.
-  home.packages = [pkgs.rmpc pkgs.yt-dlp];
+  # installed by programs.beets below. music-fetch is the repo script under
+  # ~/.scripts, exposed as a plain command for people who do not keep that
+  # directory on PATH.
+  home.packages = [
+    pkgs.rmpc
+    pkgs.yt-dlp
+    blissify
+    (pkgs.writeShellScriptBin "music-fetch" ''
+      exec "${config.home.homeDirectory}/.scripts/music-fetch.sh" "$@"
+    '')
+  ];
 
   # `beet import` copies downloads into the library MPD already serves and
   # rewrites their tags, which is what lets ListenBrainz map the listens
@@ -73,14 +103,60 @@ in {
     };
   };
 
+  systemd.user = {
+    # Exit code 1 from ExecCondition makes systemd skip the unit without marking
+    # it failed; `test -s` covers both "not created yet" and "created empty".
+    # After writing the token, start it with:
+    #   systemctl --user restart listenbrainz-mpd
+    services.listenbrainz-mpd.Service.ExecCondition = "${pkgs.coreutils}/bin/test -s %E/listenbrainz-mpd/token";
+
+    # The analysis database is blissify's own SQLite file under
+    # ~/.config/bliss-rs. The timer initializes it on the first run and afterwards
+    # only analyzes paths added since the previous run. It starts after MPD so a
+    # login does not race the daemon the analysis reads from.
+    services.blissify-analyze = {
+      Unit = {
+        Description = "Analyze the MPD library for blissify";
+        After = ["mpd.service"];
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${config.home.homeDirectory}/.scripts/blissify-sync.sh";
+        # The script is also runnable by hand, so it falls back to PATH; systemd
+        # units do not inherit the login shell's PATH, hence the absolute path.
+        Environment = ["BLISSIFY=${blissify}/bin/blissify"];
+      };
+    };
+
+    timers.blissify-analyze = {
+      Unit.Description = "Daily blissify analysis";
+      Timer = {
+        OnCalendar = "daily";
+        OnStartupSec = "2min";
+        Persistent = true;
+      };
+      Install.WantedBy = ["timers.target"];
+    };
+  };
+
   # foot implements Sixel but not the Kitty graphics protocol, which is what
   # rmpc tries first with the default method; without this the cover stays blank.
+  # `S` queues songs close to the current one; rmpc keeps the default keybinds
+  # because clear is false, so this only adds the one binding.
   xdg.configFile."rmpc/config.ron".text = ''
     // foot speaks Sixel, not Kitty graphics.
     (
         album_art: (
             method: Sixel,
             max_size_px: (width: 700, height: 700),
+        ),
+        keybinds: (
+            global: {
+                "S": ExternalCommand(
+                    command: ["${blissify}/bin/blissify", "playlist", "30"],
+                    description: "Queue songs similar to the current one",
+                ),
+            },
         ),
     )
   '';
