@@ -137,10 +137,11 @@ hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0"))
 hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1"), { release = true })
 
 -- Media Keys (Playback)
--- The music key opens the terminal player; the playback keys below stay on
+-- The note key opens the terminal player; the playback keys below stay on
 -- playerctl so pressing play never starts a second player. SUPER+M is the
--- keyboard-only equivalent.
-hl.bind("XF86AudioMedia", hl.dsp.exec_cmd("foot -e rmpc"))
+-- keyboard-only equivalent. This keyboard sends XF86Tools for that key, not
+-- the XF86AudioMedia / XF86Music most keyboards use.
+hl.bind("XF86Tools", hl.dsp.exec_cmd("foot -e rmpc"))
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("foot -e rmpc"))
 
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })

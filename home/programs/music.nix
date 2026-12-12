@@ -179,7 +179,9 @@ in {
             global: {
                 "S": ExternalCommand(
                     command: ["${blissify}/bin/blissify", "playlist", "30"],
-                    description: "Queue songs similar to the current one",
+                    // rmpc takes this as Option, and RON does not wrap a bare
+                    // string in Some on its own; 0.11 fails to load without it.
+                    description: Some("Queue songs similar to the current one"),
                 ),
             },
         ),
