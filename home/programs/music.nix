@@ -1,13 +1,13 @@
 # Local music: MPD is the daemon, rmpc its terminal client, mpd-mpris bridges it
-# to the MPRIS/media-key setup in home/programs/default.nix, and
-# listenbrainz-mpd scrobbles what MPD plays.
+# to the MPRIS/media-key setup in home/programs/default.nix, and two scrobblers
+# submit what MPD plays: listenbrainz-mpd and mpdscribble (Last.fm).
 #
-# The ListenBrainz user token is a secret, so it is deliberately not in this
-# file: `services.listenbrainz-mpd.settings` is generated into the world-readable
-# Nix store, so it only names `submission.token_file`, and the token itself
-# lives in ~/.config/listenbrainz-mpd/token outside the store. systemd skips the
-# unit while that file is missing or empty, so a fresh profile does not get a
-# crash-loop before the token is added.
+# Neither credential may be in this file: the generated configuration goes into
+# the world-readable Nix store, so this file only names paths. The ListenBrainz
+# token lives in ~/.config/listenbrainz-mpd/token and the Last.fm password in
+# ~/.config/mpdscribble/lastfm-password. systemd skips each unit while its file
+# is missing or empty, so a fresh profile does not get a crash-loop before the
+# credentials are added. Last.fm usernames are public, so that one stays here.
 {
   pkgs,
   config,
@@ -15,6 +15,7 @@
   ...
 }: let
   tokenFile = "${config.xdg.configHome}/listenbrainz-mpd/token";
+  lastfmPasswordFile = "${config.xdg.configHome}/mpdscribble/lastfm-password";
 
   # blissify is not in nixpkgs (the `bliss` package there is the graph
   # automorphism tool), and its C dependencies are why it cannot be fetched as
@@ -67,13 +68,28 @@ in {
       enable = true;
       settings.submission.token_file = tokenFile;
     };
+
+    # Last.fm's scrobble handshake takes the account password itself; it has no
+    # revocable per-application token, which is the only reason this secret is
+    # weaker than the ListenBrainz one. mpdscribble is the MPD client for it and
+    # runs alongside listenbrainz-mpd rather than replacing it.
+    mpdscribble = {
+      enable = true;
+      endpoints."last.fm" = {
+        username = "Kobycwri";
+        passwordFile = lastfmPasswordFile;
+      };
+    };
   };
 
   # MPD logs an exception and serves an empty library when music_directory does
   # not exist, so create it before the daemon starts. Home-manager's own
-  # ExecStartPre only creates the data and playlist directories.
-  home.activation.create-music-directory = lib.hm.dag.entryAfter ["writeBoundary"] ''
+  # ExecStartPre only creates the data and playlist directories. mpdscribble
+  # journals failed scrobbles under ~/.local/share/mpdscribble, and nothing else
+  # creates that directory either.
+  home.activation.create-music-directories = lib.hm.dag.entryAfter ["writeBoundary"] ''
     ${pkgs.coreutils}/bin/mkdir -p "${config.home.homeDirectory}/Music"
+    ${pkgs.coreutils}/bin/mkdir -p "${config.xdg.dataHome}/mpdscribble"
   '';
 
   # rmpc plays, yt-dlp fetches audio into a staging directory. beets itself is
@@ -104,27 +120,36 @@ in {
   };
 
   systemd.user = {
-    # Exit code 1 from ExecCondition makes systemd skip the unit without marking
-    # it failed; `test -s` covers both "not created yet" and "created empty".
-    # After writing the token, start it with:
-    #   systemctl --user restart listenbrainz-mpd
-    services.listenbrainz-mpd.Service.ExecCondition = "${pkgs.coreutils}/bin/test -s %E/listenbrainz-mpd/token";
+    services = {
+      # Exit code 1 from ExecCondition makes systemd skip the unit without
+      # marking it failed; `test -s` covers both "not created yet" and "created
+      # empty". After writing the token, start it with:
+      #   systemctl --user restart listenbrainz-mpd
+      listenbrainz-mpd.Service.ExecCondition = "${pkgs.coreutils}/bin/test -s %E/listenbrainz-mpd/token";
 
-    # The analysis database is blissify's own SQLite file under
-    # ~/.config/bliss-rs. The timer initializes it on the first run and afterwards
-    # only analyzes paths added since the previous run. It starts after MPD so a
-    # login does not race the daemon the analysis reads from.
-    services.blissify-analyze = {
-      Unit = {
-        Description = "Analyze the MPD library for blissify";
-        After = ["mpd.service"];
-      };
-      Service = {
-        Type = "oneshot";
-        ExecStart = "${config.home.homeDirectory}/.scripts/blissify-sync.sh";
-        # The script is also runnable by hand, so it falls back to PATH; systemd
-        # units do not inherit the login shell's PATH, hence the absolute path.
-        Environment = ["BLISSIFY=${blissify}/bin/blissify"];
+      # mpdscribble's own ExecStartPre substitutes the password with
+      # replace-secret, which fails when the file does not exist, so it needs the
+      # same skip; ExecCondition runs before that ExecStartPre. Last.fm has no
+      # token to revoke, so a wrong password shows up as an authentication error
+      # in the journal rather than as a unit that will not start.
+      mpdscribble.Service.ExecCondition = "${pkgs.coreutils}/bin/test -s %E/mpdscribble/lastfm-password";
+
+      # The analysis database is blissify's own SQLite file under
+      # ~/.config/bliss-rs. The timer initializes it on the first run and
+      # afterwards only analyzes paths added since the previous run. It starts
+      # after MPD so a login does not race the daemon the analysis reads from.
+      blissify-analyze = {
+        Unit = {
+          Description = "Analyze the MPD library for blissify";
+          After = ["mpd.service"];
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${config.home.homeDirectory}/.scripts/blissify-sync.sh";
+          # The script is also runnable by hand, so it falls back to PATH; systemd
+          # units do not inherit the login shell's PATH, hence the absolute path.
+          Environment = ["BLISSIFY=${blissify}/bin/blissify"];
+        };
       };
     };
 
