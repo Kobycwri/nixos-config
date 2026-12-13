@@ -95,31 +95,42 @@ in {
   '';
 
   # rmpc plays, yt-dlp fetches audio into a staging directory. beets itself is
-  # installed by programs.beets below. music-fetch is the repo script under
-  # ~/.scripts, exposed as a plain command for people who do not keep that
-  # directory on PATH.
+  # installed by programs.beets below. music-fetch and music-retag are the repo
+  # scripts under ~/.scripts, exposed as plain commands for people who do not
+  # keep that directory on PATH.
   home.packages = [
     pkgs.rmpc
     pkgs.yt-dlp
+    # beets' chroma plugin fingerprints through fpcalc, and beets' wrapper does
+    # not put it on PATH.
+    pkgs.chromaprint
     blissify
     (pkgs.writeShellScriptBin "music-fetch" ''
       exec "${config.home.homeDirectory}/.scripts/music-fetch.sh" "$@"
     '')
+    (pkgs.writeShellScriptBin "music-retag" ''
+      exec "${config.home.homeDirectory}/.scripts/music-retag.sh" "$@"
+    '')
   ];
 
   # `beet import` copies downloads into the library MPD already serves and
-  # rewrites their tags, which is what lets ListenBrainz map the listens
-  # instead of showing them as unmatched; `beet mbsync` then adds the
-  # MusicBrainz IDs. move is what puts the files under ~/Music at all.
+  # rewrites their tags, which is what lets ListenBrainz and Last.fm map the
+  # listens instead of showing them as unmatched. `plugins` replaces beets'
+  # default list instead of extending it, and that default is `musicbrainz`:
+  # leaving it out disables every lookup, so autotagging only ever falls back to
+  # the tags yt-dlp copied from the page. chroma then identifies the audio by
+  # fingerprint through AcoustID, which is what rescues a music video whose
+  # title is "Song (Official Video)"; `beet mbsync` writes the MusicBrainz IDs.
   # fetchart covers albums that arrive without art (yt-dlp embeds its own);
   # embedart puts the chosen image inside the files, which is what rmpc reads.
+  # move is what puts the files under ~/Music at all.
   programs.beets = {
     enable = true;
     settings = {
       directory = "${config.home.homeDirectory}/Music";
       library = "${config.home.homeDirectory}/.local/share/beets/library.db";
       import.move = true;
-      plugins = ["mbsync" "fetchart" "embedart"];
+      plugins = ["musicbrainz" "chroma" "mbsync" "fetchart" "embedart"];
     };
   };
 

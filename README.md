@@ -93,7 +93,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
-| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that imports, tags and fetches cover art into `~/Music`, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue |
+| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint and fetches cover art into `~/Music`, `music-retag` to re-match what an earlier import left untagged, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue |
 
 ## Inputs
 
@@ -251,6 +251,13 @@ nixos-rebuild --elevate=run0 switch --flake .#nixos
 music-fetch 'https://music.youtube.com/watch?v=...'
 music-fetch 'artist name song title'   # first YouTube search result
 music-fetch --no-import 'https://example.com/audio'
+
+# Re-match what is already in the library by fingerprint, so the title a video
+# page gave a file becomes the artist and title scrobbling recognises
+music-retag                 # items with no MusicBrainz ID
+music-retag -n              # list those items and change nothing
+music-retag 'artist:...'    # or a beets query
+music-retag 'path::.*'      # every item, including ones that already have an ID
 
 # Format, or fail if a file is not formatted (Nix and shell)
 nix fmt

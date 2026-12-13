@@ -4,9 +4,12 @@
 #
 # `--audio-format best` keeps the source codec instead of re-encoding, and
 # `--embed-metadata --embed-thumbnail` writes the tags and cover yt-dlp reads
-# from the page. Import is non-interactive: `-s` imports one track at a time,
-# `-q` never prompts, and `--quiet-fallback asis` keeps the yt-dlp tags when
-# MusicBrainz has no strong match instead of leaving the file behind. Beets'
+# from the page. `--replace-in-metadata` drops the video words a page puts in
+# the title ("Song (Official Music Video)"); beets matches by fingerprint, but
+# the tags are all a scrobble carries when that lookup finds nothing. Import is
+# non-interactive: `-s` imports one track at a time, `-q` never prompts, and
+# `--quiet-fallback asis` keeps the yt-dlp tags when neither AcoustID nor
+# MusicBrainz has a match instead of leaving the file behind. Beets'
 # `import.move` (music.nix) moves the files into ~/Music; `beet mbsync` then
 # adds the MusicBrainz IDs that ListenBrainz and future tooling need.
 set -euo pipefail
@@ -67,6 +70,7 @@ if ! yt-dlp \
 	--embed-metadata \
 	--embed-thumbnail \
 	--convert-thumbnails jpg \
+	--replace-in-metadata title '(?i)\s*[\(\[](?:(?:official|lyrics?|music)\s+)*(?:video|audio|visuali[sz]er|mv|m/v|hd|hq|4k|lyrics?)[^\)\]]*[\)\]]' "" \
 	--no-playlist \
 	--output "$staging/%(title)s [%(id)s].%(ext)s" \
 	"${download[@]}"; then
