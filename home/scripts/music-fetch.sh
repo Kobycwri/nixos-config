@@ -85,7 +85,12 @@ if [ "$do_import" -eq 0 ]; then
 fi
 
 beet import -q -s --quiet-fallback asis "$staging"
-beet mbsync
+
+# The files are already in the library, so a transient MusicBrainz failure must
+# not turn a successful fetch into an error; music-retag can fill the IDs in.
+if ! beet mbsync; then
+	echo "music-fetch: beet mbsync failed; MusicBrainz IDs can be filled by music-retag" >&2
+fi
 
 # The import moved the new files into ~/Music. Make them visible to the
 # similarity keybind now; a failure here (for example before the first

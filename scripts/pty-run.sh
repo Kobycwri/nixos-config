@@ -31,21 +31,23 @@ fi
 
 # `script -c` does not use /bin/sh: it runs the string through $SHELL, which on
 # this host is nushell, so a POSIX-quoted command line arrives as nushell syntax
-# ("unclosed delimiter"). Force bash for that step: `%q` is bash's quoting, so
-# the shell that parses the string is the one that produced it. dash accepts
-# `$'...'` today, but that is an extension rather than something to rely on.
+# ("unclosed delimiter"). Force the bash this script runs under: `%q` is bash's
+# quoting, so the shell that parses the string is the one that produced it. It
+# is resolved through PATH because NixOS has no /bin/bash. dash accepts `$'...'`
+# today, but that is an extension rather than something to rely on.
+bash_bin=$(command -v bash)
 command_string=$(printf '%q ' "$@")
 
 if [ "$plain" -eq 1 ]; then
 	# CSI (colours, cursor moves) and OSC (window/title, hyperlinks) sequences,
 	# then the carriage returns a pty leaves on every line. OSC ends with BEL or
 	# with ST (ESC backslash), and terminals emit both.
-	SHELL=/bin/bash script -qec "$command_string" /dev/null |
+	SHELL=$bash_bin script -qec "$command_string" /dev/null |
 		sed \
 			-e 's/\x1b\[[0-9;?]*[a-zA-Z]//g' \
 			-e 's/\x1b\][^\x07]*\x07//g' \
 			-e 's/\x1b\][^\x1b]*\x1b\\//g' \
 			-e 's/\r$//'
 else
-	SHELL=/bin/bash exec script -qec "$command_string" /dev/null
+	SHELL=$bash_bin exec script -qec "$command_string" /dev/null
 fi

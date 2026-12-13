@@ -44,14 +44,27 @@
       ["${freebuff}/bin/freebuff" "${freebuff-seccomp-filter}/filter.bpf"]
       (builtins.readFile ./freebuff-box.sh);
   };
+
+  # A bare `freebuff` is the sandbox in every shell, script and desktop entry.
+  # An alias only covered nushell, so bash or a launcher started the raw binary
+  # with the real home directory. The raw binary stays reachable by name.
+  freebuff-sandbox = pkgs.writeShellScriptBin "freebuff" ''
+    exec ${freebuff-box}/bin/freebuff-box "$@"
+  '';
+
+  freebuff-raw = pkgs.writeShellScriptBin "freebuff-raw" ''
+    exec ${freebuff}/bin/freebuff "$@"
+  '';
 in {
   imports = [
     inputs.nix-index-database.nixosModules.nix-index
   ];
 
   environment.systemPackages = [
-    # Pull directly from the flake input
-    freebuff
+    # The sandboxed front end and the raw escape hatch, both named explicitly;
+    # freebuff itself comes from the flake input above.
+    freebuff-sandbox
+    freebuff-raw
     freebuff-box
     pkgs.alejandra
     pkgs.nix-output-monitor

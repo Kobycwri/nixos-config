@@ -17,6 +17,7 @@ flake.nix                     inputs, nixosConfigurations.nixos, repo tooling
     ├── hardware.nix          disks, UUIDs, kernel modules
     ├── filesystems.nix       Btrfs options, zram, scrub
     ├── network.nix           hostname, interface, static address, DNS
+    ├── peripherals.nix       C-Media DAC rules, gaming-mouse access
     ├── platform.nix          the architecture (read by flake.nix too)
     ├── home-manager.nix      attaches home/nixos.nix to user `main`
     └── default.nix           imports the groups below
@@ -69,22 +70,24 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 
 | File | Contents |
 | --- | --- |
-| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, base packages, the `access-tokens.conf` include, nix-daemon CPU pinning |
+| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, base packages, the `access-tokens.conf` include |
+| `hosts/nixos/default.nix` | host assembly; nix-daemon CPU affinity for this six-core machine |
+| `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule |
 | `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 sysctls |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups; `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
-| `modules/desktop/audio.nix` | pipewire/wireplumber, incl. the C-Media soft-mixer and hardware-level rules |
+| `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit |
 | `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), cursors, fonts (shared with the standalone home profile) |
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
 | `modules/gaming/default.nix` | Steam, gamescope, MangoHud, launchers (no Wine: Proton only) |
-| `modules/gaming/autoclicker.nix` | uinput enable + udev `uaccess` rules for theclicker |
+| `modules/gaming/autoclicker.nix` | uinput enable and `uaccess` for theclicker's synthetic clicks |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM, Seahorse |
-| `modules/agents/default.nix` | freebuff, the `freebuff-box` sandbox wrapper, nix-index-database, nix tooling |
+| `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages |
 | `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry, MPRIS daemon (`playerctld`) |
 | `home/programs/nushell.nix` | shell config: banner off, startup time only |
@@ -93,7 +96,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
-| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint and fetches cover art into `~/Music`, `music-retag` to re-match what an earlier import left untagged, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue |
+| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint (the AcoustID key is read from `~/.config/beets/acoustid-key`, outside the store) and fetches cover art into `~/Music`, `music-retag` to re-match what an earlier import left untagged, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue |
 
 ## Inputs
 
@@ -142,15 +145,21 @@ and refuses to run if it is missing or malformed.
 
 - `home/scripts/default.nix` links every `*.sh` file in that directory to
   `~/.scripts/<name>`; other files and subdirectories are ignored. Add a script
-  there, `chmod +x` it (the store keeps the source mode; `scripts/check.sh`
-  fails without it), and reference it by absolute path. `screenshot-common.sh`
-  is sourced by the three screenshot scripts and `gsr-common.sh` by the two
+  there, `git add` it (a flake only sees tracked files, so an untracked script
+  silently disappears from the profile even though `check.sh` intent-adds it
+  for its own run) and `chmod +x` it (the store keeps the source mode;
+  `scripts/check.sh` fails without it), then reference it by absolute path.
+  `screenshot-common.sh` is sourced by the three screenshot scripts and
+  `gsr-common.sh` by the two
   replay-buffer scripts, rather than run directly. `screenshot-region.sh` execs
   wayfreeze and hands the capture to `screenshot-region-body.sh`, which the
   after-freeze shell sources: a single-quoted `--after-freeze-cmd` is opaque to
   `sh -n` and shellcheck, a separate file is not. `scripts/check.sh` also fails
   when a `$HOME/.scripts/*.sh` path named in `hyprland.lua` has no matching
   file, since a renamed script would leave a keybind that silently does nothing.
+  It also fails when the monitor in `hyprland.lua` and `gsr_monitor` in
+  `gsr-common.sh` disagree, since the recorder would otherwise only report that
+  when F9 is pressed.
 - `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
   typecheck it; the `lua` check in `flake.nix` runs `Hyprland --verify-config`
   on every `.lua` under `extra/`, which catches a misspelled `hl.*` call, an
@@ -165,8 +174,9 @@ and refuses to run if it is missing or malformed.
 `freebuff` runs as `main` with no boundary of its own: it can read every file
 that user can and, as a member of `wheel`, elevate through run0's polkit
 prompt. `freebuff-box` (`modules/agents/freebuff-box.sh`) wraps it in bubblewrap,
-and nushell aliases a bare `freebuff` to it, so the sandbox is what you get
-unless the raw binary is invoked by full path.
+and the system installs that wrapper as `freebuff`, so a bare name from any
+shell, script or desktop entry is sandboxed — not just nushell. The unsandboxed
+binary is `freebuff-raw`; `freebuff-box` remains callable directly.
 
 Inside the sandbox `/home` is an empty tmpfs, `/mnt`, `/media`, `/tmp`,
 `/var/tmp`, `/srv` and `/root` are empty, and `/` is read-only. `/run` is a
@@ -190,8 +200,9 @@ with libseccomp and handed to `bwrap --seccomp`, which installs it in the
 sandboxed process after its own mounts are done, so the box still builds while the
 agent sees `Seccomp: 2`. It denies `ptrace`, `process_vm_*`, `bpf`,
 `perf_event_open`, `io_uring_*`, `userfaultfd`, `keyctl`/`add_key`/`request_key`,
-`open_by_handle_at`, `mount`/`umount2`/`pivot_root`/`chroot`/`setns`, module
-loading, `reboot`, `swapon`, `acct`, `syslog` and the clock/hostname setters — all
+`open_by_handle_at`/`name_to_handle_at`, `mount`/`umount2`/`pivot_root`/
+`chroot`/`setns`, module loading, `reboot`, `kexec_load`/`kexec_file_load`,
+`swapon`/`swapoff`, `acct`, `syslog` and the clock/hostname setters — all
 returning `EPERM`.
 
 This is a deny-list, not an allow-list: an allow-list would break real toolchains
@@ -204,19 +215,33 @@ rules in an architecture check, so an i386 (`int 0x80`) or x32 syscall is killed
 before the deny-list is consulted. `nix develop`, `nix eval`, python and git were
 all verified working under the filter.
 
-Three host paths are writable from inside. The directory the wrapper starts in;
-a persistent sandbox home at `~/.local/share/freebuff-sandbox-home` bound over
-`$HOME`, whose only seeded content is the git author (`user.name` and
-`user.email` read outside the sandbox — never SSH keys, GPG keys, credential
-helpers or `.git-credentials`); and `~/.config/manicode`, bound through
-**read-write** so a
-sandboxed run keeps its login, settings, directory trust and chat history, and
-the host sees what the sandbox changed. Delete the sandbox home to reset it. The
-wrapper refuses to start in `/`, in `$HOME`, or in any directory that contains
-`$HOME`, since the project bind is applied after the tmpfs that hides the home
-tree.
+Three host paths are writable from inside by default. The directory the wrapper
+starts in; a persistent sandbox home at
+`~/.local/share/freebuff-sandbox-home` bound over `$HOME`, whose only seeded
+content is the git author (`user.name` and `user.email` read outside the
+sandbox — never SSH keys, GPG keys, credential helpers or `.git-credentials`);
+and `~/.config/manicode`, bound through **read-write** so a sandboxed run keeps
+its login, settings, directory trust and chat history, and the host sees what
+the sandbox changed. Delete the sandbox home to reset it.
 
-That last bind is a deliberate trade: the agent holds the account token either
+The wrapper refuses a project directory that is `/`, `$HOME`, one of the masked
+paths (`/run`, `/tmp`, `/var/tmp`, `/mnt`, `/media`, `/root`, `/srv`), or an
+ancestor of any of those. The project bind is applied after the tmpfs entries,
+so starting in one of them would put a tree the sandbox hides back within reach.
+
+A session that needs files outside the project can opt in for one launch:
+`FREEBUFF_BOX_SHARE` holds whitespace-separated absolute paths — newlines
+included; a path containing a space cannot be expressed — each bound read-write
+in addition to the project. Nothing is shared unless it is named, a missing path
+or a non-directory is an error, and an entry that equals or contains `$HOME`,
+the sandbox home or `~/.config/manicode` is refused, since that bind would
+shadow the one that hides it. Retagging the music library is the current example
+(`$HOME/Music`, `$HOME/.local/share/beets` for the database and
+`$HOME/.config/beets` for the config); the `music-fetch`/`music-retag` wrappers
+exec their store copies, so `~/.scripts` does not need sharing. Unset the
+variable and launch again to take the access away.
+
+The manicode bind is a deliberate trade: the agent holds the account token either
 way, so the bound directory is the same state it would need to work, but it is
 also the same state it can damage. A prompt-injected run could rewrite
 `settings.json`, pre-trust directories in `trusted-agent-dirs.json`, or trash
@@ -252,12 +277,21 @@ music-fetch 'https://music.youtube.com/watch?v=...'
 music-fetch 'artist name song title'   # first YouTube search result
 music-fetch --no-import 'https://example.com/audio'
 
-# Re-match what is already in the library by fingerprint, so the title a video
-# page gave a file becomes the artist and title scrobbling recognises
+# Clean the video-page junk out of the tags, then re-match the library by
+# fingerprint, so artist and title are the ones scrobbling recognises
 music-retag                 # items with no MusicBrainz ID
 music-retag -n              # list those items and change nothing
 music-retag 'artist:...'    # or a beets query
 music-retag 'path::.*'      # every item, including ones that already have an ID
+
+# The AcoustID application key chroma fingerprints with. beets' config is a
+# store symlink, so the credential lives in this file instead, mode 0600.
+printf '%s\n' '<application key>' > ~/.config/beets/acoustid-key
+
+# One-time credentials, mode 0600. systemd skips each scrobbler until its file
+# exists and is non-empty.
+install -m600 /dev/null ~/.config/listenbrainz-mpd/token
+install -m600 /dev/null ~/.config/mpdscribble/lastfm-password
 
 # Format, or fail if a file is not formatted (Nix and shell)
 nix fmt
@@ -265,15 +299,16 @@ nix develop --command shfmt -w .
 ./scripts/check.sh --fast     # stop before the dry-build
 ./scripts/check.sh --strict   # ...and fail on evaluation warnings
 
-# Everything at once: script parsing, keybind script paths, formatting,
-# evaluation, the fast flake checks (lint, shellcheck, shellformat, lua, home)
-# and the dry-build (--fast stops before the dry-build). Marks untracked
+# Everything at once: script parsing, keybind script paths, monitor
+# consistency, formatting, evaluation, the fast flake checks (lint,
+# shellcheck, shellformat, lua, home) and the dry-build (--fast stops before
+# the dry-build). Marks untracked
 # .nix/.sh/.lua/.yaml/.c files intent-to-add first, since Nix ignores them
 # otherwise, and drops those index entries again on exit. Prints a summary of
 # evaluation warnings (--strict makes them fatal). The dry-build uses nom only
 # when stderr is a terminal, so captured output is plain.
 ./scripts/check.sh
-nix run .#check
+nix run .#check             # from inside the repository
 
 # Apply the config to the running Hyprland session and report any complaints
 ./scripts/check-session.sh
@@ -284,7 +319,7 @@ nix run .#check
 ./scripts/post-switch.sh
 
 # Evaluate a value even when the module holding it is still untracked
-./scripts/nix-eval.sh --raw .#nixosConfigurations.nixos.config.boot.loader.timeout
+./scripts/nix-eval.sh --json .#nixosConfigurations.nixos.config.boot.loader.timeout
 
 # Run an interactive program with a pty; --plain strips escape codes for logs
 ./scripts/pty-run.sh --plain nu

@@ -23,11 +23,10 @@ _: {
         print $'Startup Time: ($nu.startup-time)'
       }
 
-      # The sandboxed front end, so a bare `freebuff` never sees the host home
-      # directory or the ability to sudo. The raw binary stays reachable by
-      # full path (/run/current-system/sw/bin/freebuff) when the sandbox gets
-      # in the way.
-      alias freebuff = freebuff-box
+      # `freebuff` is the sandboxed front end system-wide (modules/agents), so
+      # a bare `freebuff` never sees the host home directory or the ability to
+      # sudo. `freebuff-raw` is the unsandboxed binary when the box gets in the
+      # way; nushell needs no alias for either.
     '';
   };
 }

@@ -5,6 +5,7 @@
     ./hardware.nix
     ./filesystems.nix
     ./network.nix
+    ./peripherals.nix
 
     # Shared modules (modules/*/default.nix pulls in the rest of each group)
     ../../modules/core
@@ -23,4 +24,8 @@
   nixpkgs.hostPlatform = import ./platform.nix;
 
   system.stateVersion = "26.05";
+
+  # nixos-rebuild builds through nix-daemon, so keep it on five of this
+  # machine's six cores and leave CPU 5 free for the session.
+  systemd.services.nix-daemon.serviceConfig.CPUAffinity = "0-4";
 }

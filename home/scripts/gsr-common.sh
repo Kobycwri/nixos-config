@@ -30,10 +30,10 @@ gsr_clip_seconds=30
 
 # The output to record. Hyprland cannot read a shell variable, so
 # home/programs/extra/hyprland.lua names this same screen in its `hl.monitor`
-# call: changing monitors means editing both files. gsr_check_monitor reports
-# the half-done case (one file changed, the other not) instead of leaving it to
-# the recorder's own error, and `gpu-screen-recorder --list-monitors` prints
-# the names that are accepted here.
+# call: changing monitors means editing both files. scripts/check.sh fails when
+# the two values disagree; gsr_check_monitor reports the half-done case at run
+# time instead of leaving it to the recorder's own error, and
+# `gpu-screen-recorder --list-monitors` prints the names accepted here.
 gsr_monitor="HDMI-A-1"
 
 # Capture settings for this machine: GTX 1660 SUPER (Turing NVENC), a single

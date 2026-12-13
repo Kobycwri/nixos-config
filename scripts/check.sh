@@ -10,7 +10,10 @@
 #             local run (see below)
 set -euo pipefail
 
-root=$(git rev-parse --show-toplevel)
+if ! root=$(git rev-parse --show-toplevel 2>/dev/null); then
+	echo "check.sh: not inside a git repository; run it from the repo (nix run .#check included)" >&2
+	exit 2
+fi
 cd "$root"
 
 fast=0
@@ -34,11 +37,10 @@ done
 work_dir=$(mktemp -d)
 
 # Nix ignores untracked files in a dirty tree, so a newly written module does
-# not exist as far as `nix eval` is concerned until it is added. Intent-to-add
-# makes it visible without staging any content, and the entries are removed
-# again on exit so a check run leaves the index exactly as it found it. `.c` is
-# included because modules/agents/seccomp-filter.c is read by path, as a
-# derivation source, which fails the same way as an untracked .nix file.
+# not exist as far as `nix eval` is concerned until it is added. mark_untracked
+# (scripts/untracked.sh, shared with nix-eval.sh) makes them visible without
+# staging any content, and the entries are removed again on exit so a check run
+# leaves the index exactly as it found it.
 intent_added=()
 drop_intent_to_add() {
 	if [ "${#intent_added[@]}" -gt 0 ]; then
@@ -48,23 +50,17 @@ drop_intent_to_add() {
 }
 trap drop_intent_to_add EXIT
 
-while IFS= read -r -d '' f; do
-	# A file that is already in the index -- including one someone left
-	# intent-to-add by hand -- must not be recorded here: the trap removes what
-	# this loop added, and dropping an entry it did not create would lose index
-	# state the user put there.
-	if git ls-files --cached --error-unmatch -- "$f" >/dev/null 2>&1; then
-		continue
-	fi
-	git add -N -- "$f"
-	intent_added+=("$f")
-done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' '*.lua' '*.yaml' '*.c')
+# shellcheck source=scripts/untracked.sh
+source "$root/scripts/untracked.sh"
+mark_untracked_files
 
 echo "== scripts =="
 # home-manager links the store copy verbatim, so a missing executable bit makes
 # a keybind fail silently, and a syntax error only shows up when it is pressed.
 # Parse each script with the shell its shebang names. The pre-commit hook has no
-# .sh extension (git requires that name) and is covered here instead.
+# .sh extension (git requires that name) and is covered here instead. Only
+# shebangs that exist on NixOS are accepted: /bin/bash is not one, so a script
+# using it would parse here and then fail at runtime.
 for f in scripts/*.sh home/scripts/*.sh .githooks/pre-commit; do
 	if [ ! -x "$f" ]; then
 		echo "$f is not executable (chmod +x it)" >&2
@@ -73,7 +69,7 @@ for f in scripts/*.sh home/scripts/*.sh .githooks/pre-commit; do
 
 	case "$(head -n 1 "$f")" in
 	'#!/bin/sh') sh -n "$f" ;;
-	'#!/usr/bin/env bash' | '#!/bin/bash') bash -n "$f" ;;
+	'#!/usr/bin/env bash') bash -n "$f" ;;
 	*)
 		echo "$f: unrecognised shebang: $(head -n 1 "$f")" >&2
 		exit 1
@@ -99,6 +95,21 @@ for name in "${keybind_scripts[@]}"; do
 		exit 1
 	fi
 done
+
+# Hyprland cannot read a shell variable and gsr-common.sh cannot read a Lua
+# local, so the output name is written in two files. A mismatch only surfaces
+# when the recorder is started, so compare the copies here instead.
+echo "== monitor consistency =="
+lua_monitor=$(sed -n 's/^local monitor = "\([^"]*\)"$/\1/p' home/programs/extra/hyprland.lua)
+gsr_monitor=$(sed -n 's/^gsr_monitor="\([^"]*\)"$/\1/p' home/scripts/gsr-common.sh)
+if [ -z "$lua_monitor" ] || [ -z "$gsr_monitor" ]; then
+	echo "could not read the monitor name from hyprland.lua or gsr-common.sh (format out of date?)" >&2
+	exit 1
+fi
+if [ "$lua_monitor" != "$gsr_monitor" ]; then
+	echo "monitor mismatch: hyprland.lua uses $lua_monitor, gsr-common.sh uses $gsr_monitor" >&2
+	exit 1
+fi
 
 echo "== formatting =="
 alejandra --check .

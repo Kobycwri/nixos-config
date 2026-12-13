@@ -1,8 +1,10 @@
 # Shell scripts for the user. Every *.sh file in this directory is linked to
-# ~/.scripts/<name>, so moving a script here is all that is needed: home-manager
-# puts it on the store and symlinks it, no manual chmod or copying. Non-.sh
-# files and subdirectories are left alone, so notes or helper directories can
-# live next to the scripts.
+# ~/.scripts/<name>. Add the file and `git add` it: a flake only sees tracked
+# files, so an untracked script silently disappears from the profile even though
+# `scripts/check.sh` intent-adds it for its own run. Home-manager then puts it
+# on the store and symlinks it; no manual copying. Non-.sh files and
+# subdirectories are left alone, so notes or helper directories can live next to
+# the scripts.
 #
 # `*-common.sh` files are sourced, not run, but they still have to be linked:
 # each script computes `script_dir` from `dirname "$0"`, which is ~/.scripts

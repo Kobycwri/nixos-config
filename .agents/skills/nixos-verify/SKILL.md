@@ -25,7 +25,8 @@ profile; `lua`: a 1.2 GiB Hyprland closure) and `.#ci` is the light devShell, no
 nix-index, which is absent from cache.nixos.org. Both checks still run in a
 local `./scripts/check.sh`, so a green CI run never means a copy of the config
 that was never built was pushed. `nix run .#check` (flake `apps.check`) runs
-the full check without the devShell wrapper.
+the full check without the devShell wrapper, but only from inside the
+repository: `check.sh` finds the tree with `git rev-parse --show-toplevel`.
 
 It marks untracked `.nix`/`.sh`/`.lua`/`.yaml`/`.c` files intent-to-add first,
 because `nix eval` cannot see untracked files — a new module would otherwise
@@ -110,7 +111,8 @@ output is readable in a log. Give the program a throwaway config home
 
 `freebuff-box` replaces `/run` with a tmpfs and gives the agent its own `$HOME`,
 so a session started there cannot reach the user manager, the compositor or the
-real home directory. `check-session.sh` and `systemctl --user` fail, `post-switch.sh`
+real home directory, except the paths named in `FREEBUFF_BOX_SHARE` (one launch
+only; see README). `check-session.sh` and `systemctl --user` fail, `post-switch.sh`
 reports those branches as skipped, and `ls ~/.config` says nothing about what
 the host actually has. Do not call such a check passing: read the generated
 file list out of the home-manager generation if the question is about managed

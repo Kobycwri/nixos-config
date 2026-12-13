@@ -96,8 +96,8 @@ in {
 
   # rmpc plays, yt-dlp fetches audio into a staging directory. beets itself is
   # installed by programs.beets below. music-fetch and music-retag are the repo
-  # scripts under ~/.scripts, exposed as plain commands for people who do not
-  # keep that directory on PATH.
+  # scripts, executed from their store copies rather than ~/.scripts so they
+  # also work in the agent sandbox, whose home has no .scripts directory.
   home.packages = [
     pkgs.rmpc
     pkgs.yt-dlp
@@ -106,10 +106,10 @@ in {
     pkgs.chromaprint
     blissify
     (pkgs.writeShellScriptBin "music-fetch" ''
-      exec "${config.home.homeDirectory}/.scripts/music-fetch.sh" "$@"
+      exec "${../scripts/music-fetch.sh}" "$@"
     '')
     (pkgs.writeShellScriptBin "music-retag" ''
-      exec "${config.home.homeDirectory}/.scripts/music-retag.sh" "$@"
+      exec "${../scripts/music-retag.sh}" "$@"
     '')
   ];
 

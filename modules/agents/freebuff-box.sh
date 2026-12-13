@@ -4,8 +4,8 @@
 # The agent, and every shell command it starts, sees an empty /home, no
 # removable or network mounts, no user session (/run/user) and no root files.
 # /nix stays readable so `nix develop`, direnv and the store keep working, and
-# the only host paths writable are the directory the wrapper was started in,
-# the sandbox home and freebuff's own config directory.
+# the only host paths writable by default are the directory the wrapper was
+# started in, the sandbox home and freebuff's own config directory.
 #
 # The sandbox home lives at ~/.local/share/freebuff-sandbox-home and is bound
 # *over* $HOME. bwrap resolves bind sources against the host root, not the new
@@ -15,6 +15,13 @@
 # session history) is bound through from the host rather than copied, so a
 # sandboxed run resumes the same chats and remembers MCP trust already granted,
 # and anything granted inside the sandbox is there on the host afterwards.
+#
+# A run that needs data outside the project can opt in for that launch:
+# FREEBUFF_BOX_SHARE holds whitespace-separated absolute paths (newlines are
+# whitespace too; a path containing a space cannot be expressed), each bound
+# read-write in addition to the project directory. Nothing is shared unless it
+# is named, and a path that would put the home tree, the sandbox home or
+# freebuff's own state back within reach is refused.
 #
 # On top of the namespaces, bwrap installs a seccomp deny-list (compiled from
 # seccomp-filter.c) in the sandboxed process just before it execs freebuff. It
@@ -55,6 +62,20 @@ case "${host_home}/" in
 	;;
 esac
 
+# The project bind is applied after the tmpfs entries, so starting in one of
+# those trees (or an ancestor) would put it back within reach. /run includes
+# /run/user, where the session bus and compositor sockets live; the others are
+# masked on purpose.
+for masked_root in /run /tmp /var/tmp /mnt /media /root /srv; do
+	case "${masked_root}/" in
+	"${project_dir}"/*)
+		printf '[freebuff-box] refusing to run in %s: it contains %s\n' "${project_dir}" "${masked_root}" >&2
+		printf '[freebuff-box] start it inside the project you want to expose\n' >&2
+		exit 2
+		;;
+	esac
+done
+
 # The sandbox home is the only state that survives a run, so it also carries
 # the git identity. Agent state is not copied into it; it is bound through
 # below, which is what keeps history and trust continuous with the host.
@@ -77,6 +98,40 @@ if [ ! -e "${sandbox_gitconfig}" ]; then
 	if [ -n "${git_email}" ]; then
 		git config --file "${sandbox_gitconfig}" user.email "${git_email}"
 	fi
+fi
+
+# Opt-in host paths, for one launch. A missing or non-directory entry is an
+# error rather than a silent no-op, and one that is, or contains, a path the
+# sandbox hides is refused: this bind runs after the ones below, so an ancestor
+# here would shadow the bind that hides it.
+readonly share_spec="${FREEBUFF_BOX_SHARE:-}"
+shares=()
+share_args=()
+if [ -n "${share_spec}" ]; then
+	# `read -a` stops at the first newline, so fold them into spaces first;
+	# the value is whitespace-separated and a path with a space cannot be
+	# told apart from two paths.
+	read -r -a requested_shares <<<"${share_spec//$'\n'/ }"
+	for requested in "${requested_shares[@]}"; do
+		share=$(realpath -e -- "${requested}" 2>/dev/null) || {
+			printf '[freebuff-box] FREEBUFF_BOX_SHARE: no such path: %s\n' "${requested}" >&2
+			exit 2
+		}
+		if [ ! -d "${share}" ]; then
+			printf '[freebuff-box] FREEBUFF_BOX_SHARE: not a directory: %s\n' "${share}" >&2
+			exit 2
+		fi
+		for hidden in "${host_home}" "${sandbox_home}" "${freebuff_state}"; do
+			case "${hidden}/" in
+			"${share}"/*)
+				printf '[freebuff-box] refusing to share %s: it contains %s\n' "${share}" "${hidden}" >&2
+				exit 2
+				;;
+			esac
+		done
+		shares+=("${share}")
+		share_args+=(--bind "${share}" "${share}")
+	done
 fi
 
 args=(
@@ -122,6 +177,7 @@ args+=(
 	--bind "${sandbox_home}" "${host_home}"
 	--bind "${freebuff_state}" "${freebuff_state}"
 	--bind "${project_dir}" "${project_dir}"
+	"${share_args[@]}"
 	--chdir "${project_dir}"
 	--setenv HOME "${host_home}"
 	--setenv TMPDIR /tmp
@@ -143,6 +199,9 @@ for unset_var in \
 done
 
 printf '[freebuff-box] Sandboxed to: %s\n' "${project_dir}" >&2
+for share in "${shares[@]}"; do
+	printf '[freebuff-box] also read-write: %s\n' "${share}" >&2
+done
 
 # The fd has to survive exec: bwrap reads the BPF program from it and installs
 # the filter in the child, after the mounts are in place.

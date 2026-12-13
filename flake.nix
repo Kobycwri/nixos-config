@@ -159,11 +159,13 @@
       # surface at login. `luac -p` would catch that but not a misspelled API
       # call (`hl.bindd` is valid Lua), so Hyprland's own parser is used: with
       # --verify-config it loads the real `hl` API and reports errors without
-      # starting a compositor. Every .lua under extra/ is checked, so adding or
-      # renaming one needs no change here.
+      # starting a compositor. The package comes from the configuration, not
+      # pkgs.hyprland, so overriding systems.hyprland.package changes what is
+      # verified instead of leaving the check on the old compositor. Every .lua
+      # under extra/ is checked, so adding or renaming one needs no change here.
       # `find -exec` reports its own status, not the command's, so the files are
       # walked explicitly and any failure is kept.
-      lua = pkgs.runCommandLocal "check-lua" {nativeBuildInputs = [pkgs.hyprland];} ''
+      lua = pkgs.runCommandLocal "check-lua" {nativeBuildInputs = [nixos.config.programs.hyprland.package];} ''
         export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR
         failed=0
         while IFS= read -r -d "" f; do
@@ -175,12 +177,14 @@
     };
 
     # `nix run .#check` runs the repository's own checks against the working
-    # tree (a store copy could not see or dry-build uncommitted changes).
+    # tree (a store copy could not see or dry-build uncommitted changes), so it
+    # has to be invoked from inside the repository: check.sh locates the tree
+    # with `git rev-parse --show-toplevel`.
     apps = forToolSystems (_: {
       check = {
         type = "app";
         program = "${./scripts/check.sh}";
-        meta.description = "Run the repository's checks against the working tree";
+        meta.description = "Run the repository's checks against the working tree (from inside the repository)";
       };
     });
 

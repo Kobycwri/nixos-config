@@ -11,8 +11,8 @@ local ipc = "noctalia msg "
 
 -- The one output every rule below names. home/scripts/gsr-common.sh records
 -- this same screen (a shell script cannot read a Lua local), so changing
--- monitors means editing both, and the recorder reports the mismatch when only
--- one of them was updated.
+-- monitors means editing both; scripts/check.sh fails when the two values
+-- disagree, and the recorder reports it when only one was updated.
 local monitor = "HDMI-A-1"
 
 -- 1. Output
