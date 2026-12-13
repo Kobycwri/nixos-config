@@ -60,7 +60,7 @@ done
 
 # A watch URL that also names an album or playlist downloads only the song;
 # a playlist-only URL still downloads the playlist.
-yt-dlp \
+if ! yt-dlp \
 	--format bestaudio/best \
 	--extract-audio \
 	--audio-format best \
@@ -69,7 +69,11 @@ yt-dlp \
 	--convert-thumbnails jpg \
 	--no-playlist \
 	--output "$staging/%(title)s [%(id)s].%(ext)s" \
-	"${download[@]}"
+	"${download[@]}"; then
+	echo "music-fetch: download failed; removing partial files" >&2
+	find "$staging" -maxdepth 1 -type f \( -name '*.part*' -o -name '*.ytdl' \) -delete
+	exit 1
+fi
 
 if [ "$do_import" -eq 0 ]; then
 	echo "music-fetch: downloaded to $staging"

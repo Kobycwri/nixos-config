@@ -93,7 +93,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
-| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that imports and tags into `~/Music`, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue |
+| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that imports, tags and fetches cover art into `~/Music`, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue |
 
 ## Inputs
 

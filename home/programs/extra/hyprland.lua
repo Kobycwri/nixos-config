@@ -136,6 +136,10 @@ hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0"))
 -- Release to mute:
 hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1"), { release = true })
 
+-- Keyboard equivalent of the push-to-talk toggle. Not `locked` either, so a
+-- passer-by cannot unmute the microphone on the lock screen.
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
+
 -- Media Keys (Playback)
 -- The note key opens the terminal player; the playback keys below stay on
 -- playerctl so pressing play never starts a second player. SUPER+M is the

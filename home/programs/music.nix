@@ -51,7 +51,9 @@ in {
 
       extraConfig = ''
         audio_output {
-          type "pulse"
+          # The native plugin talks to PipeWire directly; the pulse-compat
+          # socket stays enabled for clients that only speak PulseAudio.
+          type "pipewire"
           name "PipeWire"
         }
 
@@ -109,18 +111,24 @@ in {
   # rewrites their tags, which is what lets ListenBrainz map the listens
   # instead of showing them as unmatched; `beet mbsync` then adds the
   # MusicBrainz IDs. move is what puts the files under ~/Music at all.
+  # fetchart covers albums that arrive without art (yt-dlp embeds its own);
+  # embedart puts the chosen image inside the files, which is what rmpc reads.
   programs.beets = {
     enable = true;
     settings = {
       directory = "${config.home.homeDirectory}/Music";
       library = "${config.home.homeDirectory}/.local/share/beets/library.db";
       import.move = true;
-      plugins = ["mbsync"];
+      plugins = ["mbsync" "fetchart" "embedart"];
     };
   };
 
   systemd.user = {
     services = {
+      # A crash otherwise leaves the player down until the next login or
+      # switch; systemd retries a failed start and then gives up.
+      mpd.Service.Restart = "on-failure";
+
       # Exit code 1 from ExecCondition makes systemd skip the unit without
       # marking it failed; `test -s` covers both "not created yet" and "created
       # empty". After writing the token, start it with:
@@ -133,6 +141,7 @@ in {
       # token to revoke, so a wrong password shows up as an authentication error
       # in the journal rather than as a unit that will not start.
       mpdscribble.Service.ExecCondition = "${pkgs.coreutils}/bin/test -s %E/mpdscribble/lastfm-password";
+      mpdscribble.Service.Restart = "on-failure";
 
       # The analysis database is blissify's own SQLite file under
       # ~/.config/bliss-rs. The timer initializes it on the first run and
