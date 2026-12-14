@@ -13,6 +13,11 @@ description: >
 reversible with `git`: never run it because a change "needs" it. `check.sh` is
 the normal finish line; switching is a separate request.
 
+A reload or switch also lands in whatever another agent is working in (AGENTS.md,
+"Several agents, one worktree"). Run `check-session.sh` only when the live
+session is what your change needs proving, never to make an awkward result go
+away — and never to test code you did not write.
+
 ## Ritual
 
 ```bash

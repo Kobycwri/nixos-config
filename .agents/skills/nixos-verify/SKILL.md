@@ -30,8 +30,10 @@ repository: `check.sh` finds the tree with `git rev-parse --show-toplevel`.
 
 It marks untracked `.nix`/`.sh`/`.lua`/`.yaml`/`.c` files intent-to-add first,
 because `nix eval` cannot see untracked files — a new module would otherwise
-"not exist" — and it removes those marks on exit, so the index is left as it was
-found. The non-Nix suffixes are there because Hyprland's Lua config, stylix's
+"not exist" — and it removes the marks it created on exit, so the index is left
+as it was found. Content another agent staged for the same path while the run
+was going survives that cleanup; an older version removed the entry by path and
+threw such a staged change away. The non-Nix suffixes are there because Hyprland's Lua config, stylix's
 palette and the seccomp filter's C source are all read by path; `.sh` is there
 because `home/scripts/default.nix` lists that directory by path too, so an
 untracked script would silently vanish from the evaluated profile instead of
@@ -117,6 +119,23 @@ reports those branches as skipped, and `ls ~/.config` says nothing about what
 the host actually has. Do not call such a check passing: read the generated
 file list out of the home-manager generation if the question is about managed
 paths, and report the rest as unverified.
+
+## Several agents in one tree
+
+`check.sh` and `nix-eval.sh` hold an exclusive lock at `.git/agent-worktree.lock`
+for their whole run. A second run prints `another run holds …; waiting up to
+900s for it` and waits rather than racing the index: that is normal, not a hang,
+and `AGENT_LOCK_WAIT` changes the timeout. If it never clears, `cat` the lock
+file for the holder's pid; do not delete the lock or kill the run.
+
+When the tree changes underneath a run, `check.sh` ends with `warning: files
+changed while this run was going`. The result describes the tree as it was at
+the start: rerun (with `--fast` while an edit is still in flight) before treating
+it as proof of anything.
+
+A failure in a file you did not touch belongs to whoever is editing it. Name the
+path and the first error in the final message and leave the file alone; reverting
+or reformatting it makes their work worse and hides the real state of the tree.
 
 ## The pre-commit hook
 

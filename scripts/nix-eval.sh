@@ -19,21 +19,21 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 intent_added=()
-drop_intent_to_add() {
-	if [ "${#intent_added[@]}" -gt 0 ]; then
-		git update-index --force-remove -- "${intent_added[@]}"
-	fi
+cleanup() {
+	unmark_intent_files
 }
-trap drop_intent_to_add EXIT
+trap cleanup EXIT
 
 # .lua, .yaml, .sh and .c files are included because
 # home/programs/extra/hyprland.lua, modules/desktop/rose-pine.yaml,
 # home/scripts/*.sh and modules/agents/seccomp-filter.c are read by path, which
 # fails the same way as a .nix file. mark_untracked (scripts/untracked.sh,
 # shared with check.sh) carries the suffix list in one place.
-intent_added=()
 # shellcheck source=scripts/untracked.sh
 source "$root/scripts/untracked.sh"
+# Same lock as check.sh: the mark is repo-wide index state, and a second run
+# removing entries mid-evaluation would break this one.
+take_worktree_lock || exit 1
 mark_untracked_files
 
 # Not exec: the trap has to run so the index is left as it was found.

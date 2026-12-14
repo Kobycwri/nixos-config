@@ -3,6 +3,11 @@
 #
 # Run from anywhere inside the repo (`./scripts/check.sh`, `nix run .#check`).
 #
+# Another agent can be editing this tree at the same time (AGENTS.md, "Several
+# agents, one worktree"): the run holds an exclusive lock in .git/ while its
+# intent-to-add marks are in the index, and it warns when the tree changes
+# underneath it, because that result describes the earlier state.
+#
 #   --fast    stop before the dry-build (after the fast checks)
 #   --strict  fail when evaluation emits a warning (see below)
 #   --ci      what GitHub Actions runs: implies --fast and builds only the
@@ -39,20 +44,41 @@ work_dir=$(mktemp -d)
 # Nix ignores untracked files in a dirty tree, so a newly written module does
 # not exist as far as `nix eval` is concerned until it is added. mark_untracked
 # (scripts/untracked.sh, shared with nix-eval.sh) makes them visible without
-# staging any content, and the entries are removed again on exit so a check run
-# leaves the index exactly as it found it.
-intent_added=()
-drop_intent_to_add() {
-	if [ "${#intent_added[@]}" -gt 0 ]; then
-		git update-index --force-remove -- "${intent_added[@]}"
-	fi
+# staging any content, and unmark_intent_files removes only the marks this run
+# created: content another agent staged for the same path while the check was
+# running stays staged instead of being thrown away with the mark.
+cleanup() {
+	unmark_intent_files
 	rm -rf "$work_dir"
 }
-trap drop_intent_to_add EXIT
+trap cleanup EXIT
 
 # shellcheck source=scripts/untracked.sh
 source "$root/scripts/untracked.sh"
+# The mark is repo-wide index state, so a second run has to wait rather than
+# remove entries this one is still evaluating against.
+take_worktree_lock || exit 1
 mark_untracked_files
+
+# A run that started before someone else's edit proves the old tree, so record
+# the dirty state and say so if it moved underneath. `git status` catches a file
+# appearing, vanishing or changing state; `git diff` catches new content inside
+# files that were already dirty, intent-to-add marks included.
+tree_fingerprint() {
+	{
+		git status --porcelain=v1 -z --untracked-files=all
+		git diff
+	} | sha256sum | cut -d' ' -f1
+}
+
+tree_before=$(tree_fingerprint)
+
+report_tree_change() {
+	if [ "$(tree_fingerprint)" != "$tree_before" ]; then
+		echo "warning: files changed while this run was going (another agent or an editor)" >&2
+		echo "warning: this result describes the tree as it was at the start; rerun before relying on it" >&2
+	fi
+}
 
 echo "== scripts =="
 # home-manager links the store copy verbatim, so a missing executable bit makes
@@ -178,6 +204,7 @@ fi
 
 if [ "$fast" -eq 1 ]; then
 	echo "== dry-build skipped (--fast) =="
+	report_tree_change
 	exit 0
 fi
 
@@ -191,4 +218,5 @@ else
 	nixos-rebuild dry-build --flake ".#nixos"
 fi
 
+report_tree_change
 echo "== all checks passed =="

@@ -48,7 +48,8 @@ before improvising.
 8. **Long analyses.** Write numbered reviews, plans and item lists to
    `.agents/reviews/<date>-<topic>.md` before sending them, and re-read that file
    when the user answers point by point. The directory is gitignored, so notes
-   quoting paths or command output stay local.
+   quoting paths or command output stay local. Add a distinguishing word to the
+   name when another agent may be writing a note at the same time (see below).
 9. **Binary lookup.** `nix-locate --minimal bin/<name>` for "which package owns
    this", and build from this flake rather than the registry when the version
    matters; both are in `nixos-option-lookup`.
@@ -59,3 +60,33 @@ before improvising.
 12. **Docs follow the code.** When a change alters behaviour, paths or a check,
     update `README.md` and the skill that describes it in the same change: the
     module table, the tool lists and the check flags are read as fact.
+
+## Several agents, one worktree
+This tree is edited by more than one agent, sometimes at the same time, and there
+are no per-agent branches. A file can change between reading it and editing it,
+and a check can go red over work that is not yours.
+
+- **Assume the file moved.** Re-read a file (or `git diff -- <path>`) right
+  before editing it. An exact-match edit that fails is a concurrent write, not a
+  tool fault: re-read and apply the change to the current text instead of
+  forcing it through.
+- **Touch only your files.** Stage explicit paths, and never `git commit -a`,
+  `git add .`, `git stash`, `git checkout -- <path>` or `git reset --hard`: each
+  of those acts on someone else's half-finished edit. Committing stays a user
+  request (rule 10); before it, read `git status --short` and
+  `git diff --cached` and keep work you did not write out of the commit.
+- **Someone else's red check is not yours to fix.** When `check.sh` fails in a
+  file you did not touch, name it in the final message (path and first error) and
+  stop there. Do not revert, reformat or "repair" it to get a green run.
+- **The checks serialise and notice.** `check.sh` and `nix-eval.sh` hold an
+  exclusive lock at `.git/agent-worktree.lock` for their whole run and print a
+  waiting line when another run has it; do not delete the lock or kill the
+  holder (`cat` the file for its pid). `check.sh` also warns when the tree
+  changed underneath it: that result describes the older state, so rerun before
+  quoting it.
+- **Live state is shared.** `check-session.sh`, `systemctl --user …` and a switch
+  change the session another agent may be testing in. They stay a user request
+  (rule 10) and never count as proof of your own change.
+- **Notes are shared too.** `.agents/reviews/` is gitignored and named by date
+  and topic alone, so add a distinguishing word (`<date>-<topic>-<agent>.md`) to
+  keep two notes from overwriting each other.

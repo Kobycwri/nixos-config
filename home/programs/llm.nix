@@ -3,9 +3,10 @@
 #
 # `llama-cpp-cuda` is nixpkgs' own CUDA override of `llama-cpp`, so this needs
 # no global `nixpkgs.config.cudaSupport`: that flag rebuilds every package that
-# reads it, while this builds only the one. cache.nixos.org does not serve CUDA
-# builds, so a nixpkgs bump recompiles it here — it is the llama.cpp tree, not
-# CUDA itself, that compiles.
+# reads it, while this builds only the one. Nothing CUDA is served by
+# cache.nixos.org (the CUDA EULA is unfree), so this compiles on this machine
+# after every nixpkgs bump — which is why hosts/nixos/default.nix narrows CUDA to
+# the GPU's single compute capability instead of nixpkgs' ten.
 #
 # The weights are deliberately not in the store (5-6 GB each, and they change
 # without this config changing), so the launcher only looks them up.

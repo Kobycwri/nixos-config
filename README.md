@@ -313,7 +313,9 @@ nix develop --command shfmt -w .
 # shellcheck, shellformat, lua, home) and the dry-build (--fast stops before
 # the dry-build). Marks untracked
 # .nix/.sh/.lua/.yaml/.c files intent-to-add first, since Nix ignores them
-# otherwise, and drops those index entries again on exit. Prints a summary of
+# otherwise, and removes the marks it created on exit (content another agent
+# staged for the same path is left alone). Holds an exclusive lock in .git/
+# while it runs and warns if the tree changed underneath it. Prints a summary of
 # evaluation warnings (--strict makes them fatal). The dry-build uses nom only
 # when stderr is a terminal, so captured output is plain.
 ./scripts/check.sh
@@ -380,6 +382,13 @@ system normally applies it through `home-manager.users.main`.
 - Numbered reviews and plans belong in `.agents/reviews/` (gitignored, so notes
   quoting paths or command output stay local); that way an item list survives a
   context reset and can be answered point by point.
+- More than one agent can work in this tree at once: see "Several agents, one
+  worktree" in [AGENTS.md](AGENTS.md). In short, stage explicit paths rather
+  than `git commit -a`, and treat a failure in a file you did not edit as
+  someone else's work to report, not to revert. `check.sh` and `nix-eval.sh`
+  take an exclusive lock at `.git/agent-worktree.lock` while their
+  intent-to-add marks are in the index, so two runs cannot drop each other's
+  entries, and `check.sh` warns when the tree changed while it ran.
 - Agent procedures live in `.agents/skills/<name>/SKILL.md` and load on demand,
   so `AGENTS.md` stays a short list of rules: `nixos-option-lookup` for option
   and package lookups, `nixos-verify` for the check loop and tool paths,
