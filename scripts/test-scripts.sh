@@ -107,6 +107,14 @@ expect_fail "shares: ancestor of \$HOME is refused" parse_shares "$work" "$work/
 expect_fail 'shares: sandbox home is refused' parse_shares "$work/sandbox" "$work/home" "$work/sandbox" "$work/state"
 expect_fail 'shares: freebuff state is refused' parse_shares "$work/state" "$work/home" "$work/sandbox" "$work/state"
 
+# The wrapper declares these three readonly, so a `local` of the same name
+# inside the function fails at runtime. Sourcing alone cannot show that: the
+# variable has to exist as a readonly global, as it does in the built wrapper.
+check 'shares: no clash with the wrapper readonly globals' '' "$(
+	readonly host_home="$work/home" sandbox_home="$work/sandbox" freebuff_state="$work/state"
+	parse_shares "$work/a" "$host_home" "$sandbox_home" "$freebuff_state" 2>&1 >/dev/null
+)"
+
 # The wrapper's static invariants. These are text in the shipped script and
 # filter, so they can be checked here; only their behaviour needs a host
 # (scripts/check-sandbox.sh).

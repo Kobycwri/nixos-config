@@ -103,10 +103,10 @@ fi
 
 # Opt-in host paths, for one launch. The parsing and refusal rules live in
 # freebuff-share.sh so scripts/test-scripts.sh and scripts/check-sandbox.sh
-# exercise the same code this wrapper runs; @share_lib@ is substituted with its
-# store path at build time.
-# shellcheck source=modules/agents/freebuff-share.sh
-. "@share_lib@"
+# exercise the same code this wrapper runs. Its contents are spliced in here at
+# build time rather than sourced, because the wrapper's shellcheck check cannot
+# follow a store path and would fail the build.
+@share_lib@
 shares=()
 share_args=()
 parse_shares "${FREEBUFF_BOX_SHARE:-}" "${host_home}" "${sandbox_home}" "${freebuff_state}" || exit 2

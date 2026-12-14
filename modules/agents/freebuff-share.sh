@@ -8,11 +8,16 @@
 # scripts/check-sandbox.sh try the refusals against the installed wrapper; both
 # exercise the same code the wrapper runs.
 #
-# parse_shares <spec> <host_home> <sandbox_home> <freebuff_state>
+# parse_shares <spec> <home> <box_home> <state>
 #   sets `shares` and `share_args` on success (empty when the spec is empty)
 #   prints the same diagnostics as the wrapper and returns 2 on a bad entry
+#
+# The names are not the wrapper's host_home/sandbox_home/freebuff_state on
+# purpose: it declares those readonly, and `local` on a readonly global is a
+# runtime error. scripts/test-scripts.sh runs this function beside those names
+# to keep the clash from coming back.
 parse_shares() {
-	local spec=$1 host_home=$2 sandbox_home=$3 freebuff_state=$4
+	local spec=$1 home=$2 box_home=$3 state=$4
 	local -a requested
 	local requested share hidden
 
@@ -33,7 +38,7 @@ parse_shares() {
 			printf '[freebuff-box] FREEBUFF_BOX_SHARE: not a directory: %s\n' "$share" >&2
 			return 2
 		fi
-		for hidden in "$host_home" "$sandbox_home" "$freebuff_state"; do
+		for hidden in "$home" "$box_home" "$state"; do
 			case "${hidden}/" in
 			"${share}"/*)
 				printf '[freebuff-box] refusing to share %s: it contains %s\n' "$share" "$hidden" >&2
