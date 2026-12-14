@@ -28,22 +28,32 @@ fail() {
 	failed=$((failed + 1))
 }
 
-if ! command -v bwrap >/dev/null 2>&1; then
-	echo "check-sandbox: bwrap is not on PATH; run this on the host after a switch" >&2
-	exit 2
-fi
-if ! bwrap --ro-bind / / --dev /dev --proc /proc true 2>/dev/null; then
-	echo "check-sandbox: bubblewrap cannot create a namespace here; run this on the host" >&2
-	exit 2
-fi
-if ! command -v freebuff-box >/dev/null 2>&1; then
+wrapper=$(command -v freebuff-box || true)
+if [ -z "$wrapper" ]; then
 	echo "check-sandbox: freebuff-box is not on PATH; switch first and run this on the host" >&2
+	exit 2
+fi
+# bwrap is not in the system profile, so a host shell has no `bwrap` on PATH;
+# the copy that matters is the one the installed wrapper puts on the PATH of
+# the sandbox it builds. Read it out of the wrapper and probe with that, so the
+# check needs no extra package and tests the exact binary the sandbox runs.
+bwrap=$(command -v bwrap || true)
+if [ -z "$bwrap" ]; then
+	bwrap_dir=$(grep -oE '/nix/store/[0-9a-z]+-bubblewrap-[^/:]+/bin' "$wrapper" | head -n 1 || true)
+	[ -n "$bwrap_dir" ] && bwrap="$bwrap_dir/bwrap"
+fi
+if [ -z "$bwrap" ] || [ ! -x "$bwrap" ]; then
+	echo "check-sandbox: no bwrap to probe with (not on PATH and not in the installed wrapper)" >&2
+	exit 2
+fi
+if ! "$bwrap" --ro-bind / / --dev /dev --proc /proc true 2>/dev/null; then
+	echo "check-sandbox: bubblewrap cannot create a namespace here; run this on the host" >&2
 	exit 2
 fi
 
 echo "== write protection =="
 sh_bin=$(command -v sh)
-if bwrap --ro-bind / / --dev /dev --proc /proc "$sh_bin" -c 'touch /sandbox-write-test' 2>/dev/null; then
+if "$bwrap" --ro-bind / / --dev /dev --proc /proc "$sh_bin" -c 'touch /sandbox-write-test' 2>/dev/null; then
 	fail "a read-only / accepted a write"
 	rm -f /sandbox-write-test
 else
@@ -54,7 +64,7 @@ echo "== wrapper refusals =="
 refused() {
 	local label=$1 dir=$2
 	shift 2
-	if (cd "$dir" && env "$@" freebuff-box </dev/null >/dev/null 2>&1); then
+	if (cd "$dir" && env "$@" "$wrapper" </dev/null >/dev/null 2>&1); then
 		fail "freebuff-box accepted $label"
 	else
 		pass "freebuff-box refuses $label"
