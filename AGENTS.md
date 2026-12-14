@@ -90,3 +90,8 @@ and a check can go red over work that is not yours.
 - **Notes are shared too.** `.agents/reviews/` is gitignored and named by date
   and topic alone, so add a distinguishing word (`<date>-<topic>-<agent>.md`) to
   keep two notes from overwriting each other.
+- **When a worktree would earn its keep.** The rules above are enough while
+  concurrent work is short. Two agents at once for more than a few minutes, or a
+  check failing in a file the other one is editing, means an agent's own
+  `git worktree` under `.worktrees/` (ignored) is worth building: do not add one
+  before that happens.
