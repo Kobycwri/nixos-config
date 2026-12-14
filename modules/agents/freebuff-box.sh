@@ -27,7 +27,8 @@
 # seccomp-filter.c) in the sandboxed process just before it execs freebuff. It
 # is a deny-list because an allowlist breaks real toolchains; what it removes
 # is ptrace, BPF, perf, io_uring, userfaultfd, keyctl, module loading and
-# mount/setns/chroot, all of which a coding agent never needs. The filter does
+# mount (including the new mount API), setns and chroot, all of which a coding
+# agent never needs. The filter does
 # not cover bwrap's own setup, which is why the sandbox can still be built.
 #
 # What this does not protect: the project directory itself. Anything the agent
@@ -100,39 +101,15 @@ if [ ! -e "${sandbox_gitconfig}" ]; then
 	fi
 fi
 
-# Opt-in host paths, for one launch. A missing or non-directory entry is an
-# error rather than a silent no-op, and one that is, or contains, a path the
-# sandbox hides is refused: this bind runs after the ones below, so an ancestor
-# here would shadow the bind that hides it.
-readonly share_spec="${FREEBUFF_BOX_SHARE:-}"
+# Opt-in host paths, for one launch. The parsing and refusal rules live in
+# freebuff-share.sh so scripts/test-scripts.sh and scripts/check-sandbox.sh
+# exercise the same code this wrapper runs; @share_lib@ is substituted with its
+# store path at build time.
+# shellcheck source=modules/agents/freebuff-share.sh
+. "@share_lib@"
 shares=()
 share_args=()
-if [ -n "${share_spec}" ]; then
-	# `read -a` stops at the first newline, so fold them into spaces first;
-	# the value is whitespace-separated and a path with a space cannot be
-	# told apart from two paths.
-	read -r -a requested_shares <<<"${share_spec//$'\n'/ }"
-	for requested in "${requested_shares[@]}"; do
-		share=$(realpath -e -- "${requested}" 2>/dev/null) || {
-			printf '[freebuff-box] FREEBUFF_BOX_SHARE: no such path: %s\n' "${requested}" >&2
-			exit 2
-		}
-		if [ ! -d "${share}" ]; then
-			printf '[freebuff-box] FREEBUFF_BOX_SHARE: not a directory: %s\n' "${share}" >&2
-			exit 2
-		fi
-		for hidden in "${host_home}" "${sandbox_home}" "${freebuff_state}"; do
-			case "${hidden}/" in
-			"${share}"/*)
-				printf '[freebuff-box] refusing to share %s: it contains %s\n' "${share}" "${hidden}" >&2
-				exit 2
-				;;
-			esac
-		done
-		shares+=("${share}")
-		share_args+=(--bind "${share}" "${share}")
-	done
-fi
+parse_shares "${FREEBUFF_BOX_SHARE:-}" "${host_home}" "${sandbox_home}" "${freebuff_state}" || exit 2
 
 args=(
 	--die-with-parent

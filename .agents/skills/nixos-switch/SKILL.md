@@ -23,13 +23,18 @@ away — and never to test code you did not write.
 ```bash
 ./scripts/check.sh --strict          # 1. must pass first
 nixos-rebuild --elevate=run0 switch --flake .#nixos
-./scripts/post-switch.sh             # 2. read-only smoke test
+./scripts/post-switch.sh             # 2. host-only smoke test
 ```
 
 `post-switch.sh` reports the login shell against `/etc/shells`, failed system
-units, `noctalia.service`, `hyprctl configerrors`, and the package diff against
-the previous generation. Items it cannot check (no Hyprland session, no systemd
-user manager) are reported as skipped, not failed.
+and user units, `mpd`/the two scrobblers/the blissify timer, the 0600 modes of
+the three credential files, `noctalia.service`, `hyprctl configerrors`, a
+bounded `journalctl -b -p err` digest, and the package diff against the previous
+generation. Items it cannot check (no Hyprland session, no systemd user manager,
+a credential not created yet) are reported as skipped, not failed. It must run
+on the host: without a system bus (inside `freebuff-box`) it exits 2 instead of
+letting empty skips read as a pass. The journal digest is advisory: expected
+boot errors should not fail the switch.
 
 A number in that diff is not automatically a problem — a nixpkgs bump moves
 hundreds of paths. What matters is a *named* package you expected appearing as

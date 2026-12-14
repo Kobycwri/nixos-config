@@ -5,13 +5,17 @@
 #
 # scripts/check.sh proves the config evaluates and builds; scripts/check-session.sh
 # proves Hyprland accepts it. Neither can tell you that /etc/shells was updated,
-# that the Noctalia unit actually started, or that no unit failed on boot -- and
-# those are exactly the things that were checked by hand after every switch.
+# that the Noctalia or media units actually started, that a credential file kept
+# its 0600 mode, or that no unit failed on boot -- and those are exactly the
+# things that were checked by hand after every switch.
 #
 #   ./scripts/post-switch.sh
 #
-# Exits non-zero if any check fails. Checks that cannot run (no Hyprland session,
-# no systemd user manager) are reported as skipped instead of failing.
+# Host only: it reads the host's systemd, journal and real home directory.
+# Exit status: 0 every check passed, 1 a check failed, 2 it could not run here
+# (no system bus, e.g. inside the agent sandbox). Checks that cannot run (no
+# Hyprland session, no systemd user manager) are reported as skipped instead of
+# failing.
 set -euo pipefail
 
 failed=0
@@ -22,6 +26,24 @@ fail() {
 	failed=1
 }
 skip() { printf 'skip  %s (%s)\n' "$1" "$2"; }
+note() { printf 'note  %s\n' "$1"; }
+
+# Inside freebuff-box /run is a tmpfs, so there is no system bus and $HOME is
+# the sandbox home; the unit and credential checks would be meaningless. Exit 2
+# for "cannot run here" rather than letting the empty skips read as a pass.
+if [ ! -S /run/dbus/system_bus_socket ]; then
+	echo "post-switch: no system bus at /run/dbus/system_bus_socket" >&2
+	echo "post-switch: run this on the host, not inside the agent sandbox" >&2
+	exit 2
+fi
+
+# `systemctl --user` needs a user manager bus; it is absent when this runs from a
+# plain SSH login rather than the desktop session. Every user-unit check below
+# reports that as a skip instead of failing.
+user_manager=0
+if systemctl --user show-environment >/dev/null 2>&1; then
+	user_manager=1
+fi
 
 # Noctalia keeps a single-instance lock, so a copy started by Hyprland's old
 # `exec` (before it became a unit) makes the unit exit 1 with "already running".
@@ -59,10 +81,68 @@ else
 	printf '%s\n' "$failed_units"
 fi
 
+echo "== user units =="
+# A failed user unit is the other half of `systemctl --failed`, which only looks
+# at system units; a broken scrobbler or noctalia would otherwise stay silent
+# until someone opened a status page by hand.
+if [ "$user_manager" -eq 0 ]; then
+	skip "systemctl --user --failed" "no systemd user manager for this user"
+elif ! failed_user_units=$(systemctl --user --failed --no-legend --plain 2>/dev/null); then
+	fail "systemctl --user --failed did not run"
+elif [ -z "$failed_user_units" ]; then
+	pass "no failed user units"
+else
+	fail "failed user units:"
+	printf '%s\n' "$failed_user_units"
+fi
+
+echo "== media units =="
+if [ "$user_manager" -eq 0 ]; then
+	skip "media units" "no systemd user manager for this user"
+else
+	# The two scrobblers are deliberately inactive until their credential file
+	# exists (home/programs/music.nix makes systemd skip them), so a missing or
+	# empty file is a skip, not a failure. mpd and the analysis timer have no
+	# such precondition and are expected to be up.
+	for unit in mpd listenbrainz-mpd mpdscribble blissify-analyze.timer; do
+		case $unit in
+		listenbrainz-mpd) cred="${XDG_CONFIG_HOME:-$HOME/.config}/listenbrainz-mpd/token" ;;
+		mpdscribble) cred="${XDG_CONFIG_HOME:-$HOME/.config}/mpdscribble/lastfm-password" ;;
+		*) cred="" ;;
+		esac
+		if [ -n "$cred" ] && [ ! -s "$cred" ]; then
+			skip "$unit" "credential file is missing or empty"
+			continue
+		fi
+		if state=$(systemctl --user is-active "$unit" 2>/dev/null) && [ "$state" = active ]; then
+			pass "$unit is active"
+		else
+			fail "$unit is ${state:-unknown} (systemctl --user status $unit)"
+		fi
+	done
+fi
+
+echo "== credential modes =="
+# The token and password files are read by systemd units and the AcoustID key by
+# beets; all three are created by hand, so nothing but this check notices a mode
+# that a umask or an editor changed to 0644.
+for cred in \
+	"${XDG_CONFIG_HOME:-$HOME/.config}/listenbrainz-mpd/token" \
+	"${XDG_CONFIG_HOME:-$HOME/.config}/mpdscribble/lastfm-password" \
+	"${XDG_CONFIG_HOME:-$HOME/.config}/beets/acoustid-key"; do
+	if [ ! -e "$cred" ]; then
+		skip "${cred#"$HOME"/}" "not created yet"
+	elif ! mode=$(stat -c %a -- "$cred" 2>/dev/null); then
+		fail "could not read the mode of $cred"
+	elif [ "$mode" = 600 ]; then
+		pass "${cred#"$HOME"/} is mode 0600"
+	else
+		fail "${cred#"$HOME"/} is mode $mode, expected 0600 (chmod 600 it)"
+	fi
+done
+
 echo "== noctalia =="
-# `systemctl --user` needs a user manager bus; it is absent when this runs from a
-# plain SSH login rather than the desktop session.
-if ! systemctl --user show-environment >/dev/null 2>&1; then
+if [ "$user_manager" -eq 0 ]; then
 	skip "noctalia.service" "no systemd user manager for this user"
 elif state=$(systemctl --user is-active noctalia 2>/dev/null) && [ "$state" = active ]; then
 	pass "noctalia.service is active"
@@ -90,6 +170,20 @@ else
 		fail "hyprctl configerrors:"
 		printf '%s\n' "$config_errors"
 	fi
+fi
+
+echo "== journal errors =="
+# Advisory: boot-time errors include expected ones (for example a unit that
+# starts before its device), so this reports a bounded digest instead of failing
+# the switch. `-q` removes the "-- Logs begin" header, which would otherwise
+# count as a line. A journal this user cannot read is a skip, not a failure.
+if ! journal_errors=$(journalctl -b -p err --no-pager -q -n 20 2>/dev/null); then
+	skip "journalctl -b -p err" "the journal is not readable for this user"
+elif [ -z "$journal_errors" ]; then
+	pass "no error-level journal entries this boot"
+else
+	note "$(printf '%s\n' "$journal_errors" | grep -c .) error-level journal line(s) (last 20):"
+	printf '%s\n' "$journal_errors"
 fi
 
 echo "== generation diff =="

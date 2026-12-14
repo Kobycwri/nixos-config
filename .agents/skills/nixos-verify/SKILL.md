@@ -16,10 +16,23 @@ description: >
 ./scripts/check.sh --fast     # stop before the dry-build
 ./scripts/check.sh --strict   # also fail on evaluation warnings
 ./scripts/check.sh --ci       # --fast, cheap checks only (what CI runs)
+./scripts/check.sh --no-home  # local run without the standalone home profile
+./scripts/check.sh --only monitor  # one stage, then stop
 ```
 
+Stages are `scripts`, `keybinds`, `monitor`, `format`, `eval`, `warnings`,
+`checks` and `dry-build`; the run ends with a `== timings ==` list so the
+repeated evaluations and the two expensive checks are visible. `--only` is for
+narrowing a failure, not for finishing a task: the default run is complete.
+
 CI runs `nix develop .#ci --command ./scripts/check.sh --ci --strict`; that is
-the invocation that reproduces a red build locally. The runner is weak, so
+the invocation that reproduces a red build locally. While a heavy package in
+the home profile is unbuilt (llama.cpp/CUDA, yapfast), use the same
+`--ci --strict` as the iteration gate: the default local run builds
+`checks.home`, so an unrelated package change can occupy it for a long time.
+`--no-home` is the same trade for a local run that still needs the `lua` check.
+
+The runner is weak, so
 `--ci` drops the two expensive checks (`home`: every package in the standalone
 profile; `lua`: a 1.2 GiB Hyprland closure) and `.#ci` is the light devShell, no
 nix-index, which is absent from cache.nixos.org. Both checks still run in a
@@ -64,11 +77,21 @@ is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
   union of several. Use the union when weighing a removal: shared paths are
   counted once, and that is the space actually released.
 - `./scripts/check-session.sh` — reloads the running compositor and prints
-  `hyprctl configerrors`; fails when `HYPRLAND_INSTANCE_SIGNATURE` is not
-  inherited. Deliberately not part of `check.sh`, which must not reload the live
-  compositor.
+  `hyprctl configerrors`; exits 2 when `HYPRLAND_INSTANCE_SIGNATURE` is not
+  inherited (host only). Deliberately not part of `check.sh`, which must not
+  reload the live compositor.
 - `./scripts/check-lock-inputs.sh` — advisory report of which inputs keep their
   own `nixpkgs`; never fails.
+- `./scripts/test-scripts.sh` — plain-bash tests for the logic and static lists
+  that have no Nix check: the tag cleaners, `png_complete`, the sandbox share
+  parser, the wrapper's unsetenv list and the seccomp denies. Run it after
+  touching those; it is not wired into `check.sh` yet.
+- `./scripts/check-docs.sh` — fails when README.md no longer names a script or
+  skill; the `check.sh` flag comparison is advisory.
+- `./scripts/check-sandbox.sh` — host only: a read-only `/` and the installed
+  wrapper's refusals. Its parser and static-list half is in `test-scripts.sh`.
+  Exits 2 inside `freebuff-box` (bwrap cannot create a namespace there), so
+  that is a skip, not a pass.
 
 ## Tools live in the devShell
 
@@ -114,9 +137,9 @@ output is readable in a log. Give the program a throwaway config home
 `freebuff-box` replaces `/run` with a tmpfs and gives the agent its own `$HOME`,
 so a session started there cannot reach the user manager, the compositor or the
 real home directory, except the paths named in `FREEBUFF_BOX_SHARE` (one launch
-only; see README). `check-session.sh` and `systemctl --user` fail, `post-switch.sh`
-reports those branches as skipped, and `ls ~/.config` says nothing about what
-the host actually has. Do not call such a check passing: read the generated
+only; see README). `check-session.sh` and `post-switch.sh` exit 2 and
+`systemctl --user` fails there for the same reason; `ls ~/.config` says nothing
+about what the host actually has. Do not call such a check passing: read the generated
 file list out of the home-manager generation if the question is about managed
 paths, and report the rest as unverified.
 

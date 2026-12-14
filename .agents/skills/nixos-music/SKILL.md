@@ -1,0 +1,86 @@
+---
+name: nixos-music
+description: >
+  Work on the local music stack: MPD/rmpc, beets imports and retagging,
+  ListenBrainz and Last.fm scrobbling, blissify and the music-* wrappers. Use
+  when fetching, retagging, debugging a scrobble, or running the library tools
+  from the agent sandbox.
+---
+
+# The music stack
+
+## Layout
+
+- `~/Music` is the library: MPD's `musicDirectory`, beets' `directory`, and
+  where `beet import` moves downloads.
+- beets' config is a store symlink from `home/programs/music.nix`; the database
+  is `~/.local/share/beets/library.db`.
+- Credentials live outside the store, mode 0600:
+  `~/.config/beets/acoustid-key`,
+  `~/.config/listenbrainz-mpd/token`,
+  `~/.config/mpdscribble/lastfm-password`. `post-switch.sh` reports missing
+  ones as skips and a wrong mode as a failure.
+- User units: `mpd`, `mpd-mpris`, `listenbrainz-mpd`, `mpdscribble` and
+  `blissify-analyze.timer`. The two scrobblers are skipped by systemd until
+  their credential file exists and is non-empty; that is not a failed unit.
+- `music-fetch` and `music-retag` are wrappers that exec the store copies in
+  `home/scripts/`, so they work inside `freebuff-box` without sharing
+  `~/.scripts`.
+
+## Commands
+
+```bash
+music-fetch 'https://music.youtube.com/watch?v=...'  # or a search phrase
+music-fetch -n URL                # download only, leave it in staging
+music-retag -n                    # list items with no MusicBrainz ID
+music-retag                       # clean the tags and re-match by fingerprint
+music-retag 'path::.*'            # every item, after changing the rules
+beet ls -f '$artist - $title' 'mb_trackid::^$'
+beet mbsync                       # fill in the IDs a scrobble needs
+systemctl --user status mpd listenbrainz-mpd mpdscribble blissify-analyze.timer
+```
+
+`music-retag` raises the strong-match threshold and zeroes the text-candidate
+penalty only in a temporary copy of the config, so plain `beet import` and
+`music-fetch` keep beets' defaults.
+
+## From the agent sandbox
+
+Bare `freebuff` hides `$HOME`, so the library and config must be opted in for
+one launch:
+
+```bash
+FREEBUFF_BOX_SHARE="$HOME/Music $HOME/.local/share/beets $HOME/.config/beets" freebuff
+```
+
+All three paths are needed: the audio, the beets database, and the config plus
+the AcoustID key. The wrappers pick up their store copies on their own, so
+`~/.scripts` is not shared. An entry equal to or containing `$HOME` is refused
+by the wrapper; name the specific directories.
+
+## Operational lessons
+
+- **Do not pipe a modifying beets command.** `beet modify … | head` loses the
+  write: `head` exits, `beet` gets SIGPIPE and the update never lands. Capture
+  to a variable or redirect to a file instead.
+- **MusicBrainz phrase queries miss `・`-split names.** Search the parts
+  separately ("A・B" as "A" and "B") rather than the joined string.
+- **`beet modify mb_artistid` does not write the file tag.** It updates the
+  beets database only. Use mutagen (or a normal import) when the file itself
+  has to carry the ID.
+- **AcoustID fingerprints are not proof below 0.95.** A cover reusing an
+  instrumental can score ~0.74 against the original; `music-retag` writes the
+  artist only from a 0.95+ result.
+- **Rate-limit and checkpoint.** AcoustID/MusicBrainz runs are long and remote
+  errors are normal: sleep between requests, keep a checkpoint, and rerun; the
+  script counts what is still missing instead of failing the whole run.
+- **Retag needs the file tags, not just the DB.** Run `music-retag -n` first to
+  see the scope, and `music-retag 'path::.*'` after changing the cleaners.
+- **`beet import` moves files.** `import.move` is on, so a failed import can
+  leave files in staging; check `~/Downloads/ytmusic` before re-running.
+
+## After a change
+
+`./scripts/test-scripts.sh` covers the tag cleaners without beets. Then
+`./scripts/check.sh --strict`; a live library operation (retag, scrobble) is
+host-only and should be reported as unverified if it did not run.

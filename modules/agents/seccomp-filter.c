@@ -30,6 +30,15 @@ static const char *const denied[] = {
     "umount2",
     "pivot_root",
     "chroot",
+    /* the new mount API: denying mount alone would leave these to create and
+     * move mounts inside a user namespace */
+    "fsopen",
+    "fsconfig",
+    "fsmount",
+    "fspick",
+    "open_tree",
+    "move_mount",
+    "mount_setattr",
     /* cross-process memory and debugging */
     "ptrace",
     "process_vm_readv",

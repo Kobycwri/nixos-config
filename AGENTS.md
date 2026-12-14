@@ -12,6 +12,8 @@ before improvising.
 - `nixos-option-lookup` — before adding or changing any option, package or binary.
 - `nixos-verify` — the check loop, the tool paths, one-off eval and pty recipes.
 - `nixos-switch` — applying the config, and what only a live session shows.
+- `nixos-audit` — reviewing notes, verifying claims and writing an audit.
+- `nixos-music` — MPD/beets/scrobbling, and the sandbox share recipe.
 - `ponytail` — run at **lite**: build what was asked, name the smaller option in
   one line instead of building it. It never licenses skipping validation,
   error handling, security or a check the change needs. It is vendored upstream
@@ -35,8 +37,10 @@ before improvising.
    `./scripts/nix-eval.sh` for a one-off value.
 5. **Definition of done.** `check.sh --strict` passes, and every item
    `./scripts/post-switch.sh` would report is either passing or named in the
-   final message as unverified. Never describe switch-time behaviour as tested
-   when no switch ran, and never call a check passing because it was not run.
+   final message as unverified. That script is host-only and exits 2 where it
+   cannot see the host (inside the sandbox), which is a skip, not a pass. Never
+   describe switch-time behaviour as tested when no switch ran, and never call
+   a check passing because it was not run.
 6. **Live Hyprland config.** `./scripts/check-session.sh` reloads the running
    compositor. It is deliberately not part of `check.sh`, which must never
    reload the user's session.
@@ -55,8 +59,12 @@ before improvising.
    matters; both are in `nixos-option-lookup`.
 10. **Do not commit, push or switch unless asked.** "Apply it" or "does it work"
     is a request for evidence, not permission to change the running system.
-11. **Security & scope.** Only read, search and edit files inside this
-    repository; never `~`, `~/.ssh` or `~/.gnupg`.
+11. **Security & scope.** Read, search and edit files inside this repository.
+    The verification recipes may read the specific host state they name
+    (`/etc/shells`, `journalctl`, `/proc/asound`, and the managed paths under
+    `~/.config` that `post-switch.sh` or a skill inspects); never browse `~` as
+    a tree, and never read `~/.ssh`, `~/.gnupg` or the contents of a token or
+    credential file.
 12. **Docs follow the code.** When a change alters behaviour, paths or a check,
     update `README.md` and the skill that describes it in the same change: the
     module table, the tool lists and the check flags are read as fact.

@@ -7,11 +7,14 @@
 # without starting a compositor. Only a live session proves the config applies.
 # This is kept out of check.sh on purpose: a routine check must not reload the
 # compositor the user is working in.
+#
+# Host only. Exit status: 0 reloaded cleanly, 1 the config has errors, 2 there
+# is no running session to reload (a skip, not a pass).
 set -euo pipefail
 
 if ! hyprctl version >/dev/null 2>&1; then
-	echo "no running Hyprland session for this user (HYPRLAND_INSTANCE_SIGNATURE unset?)" >&2
-	exit 1
+	echo "check-session: no running Hyprland session for this user (HYPRLAND_INSTANCE_SIGNATURE unset?)" >&2
+	exit 2
 fi
 
 echo "== reload =="

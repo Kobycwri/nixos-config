@@ -58,44 +58,13 @@
 # shellcheck disable=SC2016
 set -euo pipefail
 
-# Both patterns are anchored to the end (or to a bracketed suffix) so a real
-# artist or title that merely contains one of these words is left alone.
-artist_junk='s#[[:space:]]*(/| - )?[[:space:]]*(official[[:space:]]+channel|official|vevo|topic)[[:space:]]*$##I'
-title_junk='s#[[:space:]]*[([]((official|lyrics?|music|cover)[[:space:]]+)*(video|audio|visuali[sz]er|mv|m/v|hd|hq|4k|lyrics?|cover)[^])]*[])]##Ig'
-title_junk=$title_junk';s#[[:space:]]*[([]feat\.?[^])]*[])]##Ig'
-title_junk=$title_junk';s#[[:space:]]*[([]ft\.?[^])]*[])]##Ig'
-title_junk=$title_junk';s#^[[:space:]]*[0-9]+[[:space:]]*[.．][[:space:]]*##'
-
-title_junk=$title_junk';s#[[:space:]]+[@＠]?[[:space:]]*歌ってみた.*$##Ig'
-title_junk=$title_junk';s#[[:space:]]+[@＠]?[[:space:]]*歌いました.*$##Ig'
-title_junk=$title_junk';s#[[:space:]]+[Cc]over([[:space:]]*[/／].*)?[[:space:]]*$##'
-# A bare "... Music Video" / "... Official Audio" tail is video wording, not
-# the song name. Anchored to the end so a title that merely contains it stays.
-title_junk=$title_junk';s#[[:space:]]+(music|official)[[:space:]]+(video|audio|mv)[[:space:]]*$##I'
-
-# A video page's artist tag is the channel plus every credited name, repeated
-# ("BAND-MAID, BAND-MAID, 小鳩ミク"), and that duplicate string inflates the
-# distance against MusicBrainz's single artist name. Exact repeats are dropped;
-# the other names in a collaboration are kept.
-dedupe_artists() {
-	local IFS=,
-	local -A seen=()
-	local -a parts
-	local part key out=""
-	# read splits on the comma IFS without pathname-expanding the pieces, so a
-	# tag containing `*` or `?` is kept literally.
-	read -r -a parts <<<"$1"
-	for part in "${parts[@]}"; do
-		part=${part#"${part%%[![:space:]]*}"}
-		part=${part%"${part##*[![:space:]]}"}
-		[ -n "$part" ] || continue
-		key=${part,,}
-		[ -n "${seen[$key]:-}" ] && continue
-		seen[$key]=1
-		out+=${out:+, }$part
-	done
-	printf '%s' "$out"
-}
+# The junk patterns and the two cleaners live in music-common.sh so they can be
+# tested without beets, a library or a network. `script_dir` is ~/.scripts when
+# the script is run from the profile link, and the flake's store copy when the
+# music-retag wrapper execs it.
+script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
+# shellcheck source=home/scripts/music-common.sh
+. "$script_dir/music-common.sh"
 
 case ${1:-} in
 -n | --dry-run | --list)
@@ -118,42 +87,10 @@ fi
 cleaned=0
 while IFS=$'\t' read -r id artist title; do
 	[ -n "$id" ] || continue
-	new_artist=$(printf '%s\n' "$artist" | sed -E "$artist_junk")
-	if [[ $new_artist == *,* ]]; then
-		new_artist=$(dedupe_artists "$new_artist")
-	fi
-	new_title=$(printf '%s\n' "$title" | sed -E "$title_junk")
-	# A whole-title decoration in corner brackets is removed by parameter
-	# expansion, not a regular expression: sed has no non-greedy match, so
-	# "【歌ってみた】 パラノイド 【kradness】" would lose the title to the last 】.
-	if [[ $new_title == 【*】* ]]; then
-		new_title=${new_title#*】}
-	fi
-	if [[ $new_title == *【*】 ]]; then
-		new_title=${new_title%【*}
-	fi
-	# "Artist - Title" where the prefix is the item's own artist is the video
-	# title convention, not part of the song name ("Jhariah - SASUKE").
-	if [ -n "$new_artist" ] &&
-		{ [[ $new_title =~ ^[[:space:]]*"$new_artist"[[:space:]]*(-|–|—)[[:space:]]*(.+)$ ]] ||
-			[[ ${new_title,,} =~ ^[[:space:]]*"${new_artist,,}"[[:space:]]*(-|–|—)[[:space:]]*(.+)$ ]]; }; then
-		new_title=${BASH_REMATCH[2]}
-	fi
-	# "Title - Artist feat. X" / "Title / Artist feat. X" / "Title/Artist":
-	# drop the tail when it is a credit -- it starts with the artist name, or
-	# with a name followed by a feat marker. A tail that is part of the title
-	# ("Nirvana - Drain You ...", "Touhou - EastNewSound - ...") matches
-	# neither, and a title with a second separator is safe for the same reason.
-	if [[ $new_title =~ ^(.+)([[:space:]]*(-|/|／)[[:space:]]+)(.+)$ ]]; then
-		head=${BASH_REMATCH[1]}
-		tail=${BASH_REMATCH[4]}
-		if [[ ${tail,,} == "${new_artist,,}"* ]] ||
-			[[ $tail =~ ^[^[:space:]]+[[:space:]]+(feat|ft)(\.|[[:space:]]) ]]; then
-			new_title=$head
-		fi
-	fi
-	new_title=${new_title#"${new_title%%[![:space:]]*}"}
-	new_title=${new_title%"${new_title##*[![:space:]]}"}
+	# The cleaners live in music-common.sh; the comments explaining each pattern
+	# and the corner-bracket/credit special cases are there too.
+	new_artist=$(clean_artist "$artist")
+	new_title=$(clean_title "$title" "$new_artist")
 	# A pattern that ends up emptying a field keeps the original instead.
 	[ -n "$new_artist" ] || new_artist=$artist
 	[ -n "$new_title" ] || new_title=$title

@@ -40,8 +40,8 @@
     runtimeInputs = [pkgs.bubblewrap pkgs.coreutils pkgs.git];
     text =
       builtins.replaceStrings
-      ["@freebuff@" "@seccomp_filter@"]
-      ["${freebuff}/bin/freebuff" "${freebuff-seccomp-filter}/filter.bpf"]
+      ["@freebuff@" "@seccomp_filter@" "@share_lib@"]
+      ["${freebuff}/bin/freebuff" "${freebuff-seccomp-filter}/filter.bpf" "${./freebuff-share.sh}"]
       (builtins.readFile ./freebuff-box.sh);
   };
 

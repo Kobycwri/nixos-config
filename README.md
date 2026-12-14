@@ -54,14 +54,19 @@ home/
     extra/hyprland.lua the actual Hyprland config (keybinds, rules)
   scripts/             *.sh linked to ~/.scripts by home-manager
 .agents/               MCP server config, on-demand agent skills, local review notes
-  skills/              nixos-option-lookup, nixos-verify, nixos-switch, ponytail
+  skills/              nixos-option-lookup, nixos-verify, nixos-switch,
+                       nixos-audit, nixos-music, ponytail
 scripts/check.sh       the repository's checks (see Commands)
-scripts/check-session.sh  reload the live Hyprland session and report errors
+scripts/check-session.sh  reload the live Hyprland session and report errors (host only)
 scripts/check-lock-inputs.sh  which inputs pin their own nixpkgs, which follow
+scripts/check-docs.sh  report README/skill drift (advisory)
+scripts/check-sandbox.sh  assertions against the installed freebuff sandbox (host only)
 scripts/measure.sh     union closure size of packages, for sizing a removal
 scripts/nix-eval.sh    nix eval that can see untracked files
 scripts/pty-run.sh     run an interactive program with a pty, for checking it
-scripts/post-switch.sh read-only smoke test of the state a switch should produce
+scripts/post-switch.sh read-only smoke test of the state a switch should produce (host only)
+scripts/test-scripts.sh  pure-logic and static-list tests (tag cleaners, PNG, shares)
+scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 .githooks/pre-commit   fast lint of staged files (opt in per clone)
 .github/workflows/     CI: the fast half of check.sh on every push and PR
 ```
@@ -152,15 +157,21 @@ and refuses to run if it is missing or malformed.
   `scripts/check.sh` fails without it), then reference it by absolute path.
   `screenshot-common.sh` is sourced by the three screenshot scripts and
   `gsr-common.sh` by the two
-  replay-buffer scripts, rather than run directly. `screenshot-region.sh` execs
-  wayfreeze and hands the capture to `screenshot-region-body.sh`, which the
-  after-freeze shell sources: a single-quoted `--after-freeze-cmd` is opaque to
-  `sh -n` and shellcheck, a separate file is not. `scripts/check.sh` also fails
+  replay-buffer scripts, rather than run directly.   `screenshot-region.sh` execs wayfreeze and hands the capture to
+  `screenshot-region-body.sh`, which the after-freeze shell sources: a
+  single-quoted `--after-freeze-cmd` is opaque to `sh -n` and shellcheck, a
+  separate file is not. `music-common.sh` holds the tag cleaners for
+  `music-retag.sh` (and the tests). `scripts/check.sh` also fails
   when a `$HOME/.scripts/*.sh` path named in `hyprland.lua` has no matching
-  file, since a renamed script would leave a keybind that silently does nothing.
-  It also fails when the monitor in `hyprland.lua` and `gsr_monitor` in
+  file, since a renamed script would leave a keybind that silently does
+  nothing. It also fails when the monitor in `hyprland.lua` and `gsr_monitor` in
   `gsr-common.sh` disagree, since the recorder would otherwise only report that
-  when F9 is pressed.
+  when F9 is pressed. The directory currently holds `blissify-sync.sh`,
+  `gsr-clip.sh`, `gsr-common.sh`, `gsr-toggle.sh`, `llm.sh`,
+  `music-common.sh`, `music-fetch.sh`, `music-retag.sh`,
+  `screenshot-common.sh`, `screenshot-full.sh`, `screenshot-region-body.sh`,
+  `screenshot-region.sh`, `screenshot-window.sh` and
+  `theclicker-toggle.sh`.
 - `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
   typecheck it; the `lua` check in `flake.nix` runs `Hyprland --verify-config`
   on every `.lua` under `extra/`, which catches a misspelled `hl.*` call, an
@@ -202,7 +213,9 @@ sandboxed process after its own mounts are done, so the box still builds while t
 agent sees `Seccomp: 2`. It denies `ptrace`, `process_vm_*`, `bpf`,
 `perf_event_open`, `io_uring_*`, `userfaultfd`, `keyctl`/`add_key`/`request_key`,
 `open_by_handle_at`/`name_to_handle_at`, `mount`/`umount2`/`pivot_root`/
-`chroot`/`setns`, module loading, `reboot`, `kexec_load`/`kexec_file_load`,
+`chroot`/`setns`, the new mount API (`fsopen`, `fsconfig`, `fsmount`, `fspick`,
+`open_tree`, `move_mount`, `mount_setattr`), module loading, `reboot`,
+`kexec_load`/`kexec_file_load`,
 `swapon`/`swapoff`, `acct`, `syslog` and the clock/hostname setters — all
 returning `EPERM`.
 
@@ -307,6 +320,9 @@ nix fmt
 nix develop --command shfmt -w .
 ./scripts/check.sh --fast     # stop before the dry-build
 ./scripts/check.sh --strict   # ...and fail on evaluation warnings
+./scripts/check.sh --no-home  # local run without the standalone profile
+./scripts/check.sh --only monitor  # one stage: scripts, keybinds, monitor,
+                              # format, eval, warnings, checks, dry-build
 
 # Everything at once: script parsing, keybind script paths, monitor
 # consistency, formatting, evaluation, the fast flake checks (lint,
@@ -322,12 +338,23 @@ nix develop --command shfmt -w .
 nix run .#check             # from inside the repository
 
 # Apply the config to the running Hyprland session and report any complaints
+# (host only; exits 2 when there is no session)
 ./scripts/check-session.sh
 
 # Read-only check of what a switch should have produced: login shell vs
-# /etc/shells, failed units, noctalia.service, hyprctl configerrors, and the
-# package diff against the previous generation
+# /etc/shells, failed system and user units, the media units, credential file
+# modes, noctalia.service, hyprctl configerrors, a bounded journal digest, and
+# the package diff against the previous generation (host only; exits 2 when
+# there is no system bus)
 ./scripts/post-switch.sh
+
+# Pure logic of the scripts and the sandbox wrapper's static lists: tag
+# cleaners, PNG completeness, share parsing, unsetenv/seccomp
+./scripts/test-scripts.sh
+
+# README/skill drift (advisory) and installed-sandbox assertions (host only)
+./scripts/check-docs.sh
+./scripts/check-sandbox.sh
 
 # Evaluate a value even when the module holding it is still untracked
 ./scripts/nix-eval.sh --json .#nixosConfigurations.nixos.config.boot.loader.timeout
@@ -348,6 +375,12 @@ nix develop
 # The light shell CI uses (alejandra, bash, git only)
 nix develop .#ci
 ```
+
+Host-only checks exit 2 when this machine cannot run them: `post-switch.sh`
+without a system bus (inside the agent sandbox) and `check-session.sh` without a
+compositor. An exit 2 is a skip, never a pass. Everything else above runs inside
+the sandbox; `test-scripts.sh` covers the sandbox's parsing and static lists
+there, and `check-sandbox.sh` proves the installed boundary on the host.
 
 `nix flake check` also builds the system derivation (`checks.<system>.toplevel`)
 and the standalone home profile (`checks.<system>.home`).
@@ -392,9 +425,11 @@ system normally applies it through `home-manager.users.main`.
 - Agent procedures live in `.agents/skills/<name>/SKILL.md` and load on demand,
   so `AGENTS.md` stays a short list of rules: `nixos-option-lookup` for option
   and package lookups, `nixos-verify` for the check loop and tool paths,
-  `nixos-switch` for applying and verifying the config. `ponytail` is installed
-  verbatim from `dietrichgebert/ponytail` and is configured to run at `lite`,
-  which is "build what was asked, name the smaller option in one line".
+  `nixos-switch` for applying and verifying the config, `nixos-audit` for
+  reviewing notes and writing a verified audit, `nixos-music` for the
+  MPD/beets/scrobbling stack. `ponytail` is installed verbatim from
+  `dietrichgebert/ponytail` and is configured to run at `lite`, which is
+  "build what was asked, name the smaller option in one line".
 - `.github/workflows/checks.yml` runs `nix develop .#ci --command
   ./scripts/check.sh --ci --strict`, so a push still gets the script, format,
   eval, lint and workflow checks on a machine that cannot build this system.

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Sourced by freebuff-box.sh. Turns FREEBUFF_BOX_SHARE into the paths to bind
+# and the bwrap arguments for them.
+#
+# The wrapper used to inline this loop, which meant the only way to test the
+# newline folding or the refusal rules was to launch a real sandbox. Keeping it
+# here lets scripts/test-scripts.sh call it with fixtures and
+# scripts/check-sandbox.sh try the refusals against the installed wrapper; both
+# exercise the same code the wrapper runs.
+#
+# parse_shares <spec> <host_home> <sandbox_home> <freebuff_state>
+#   sets `shares` and `share_args` on success (empty when the spec is empty)
+#   prints the same diagnostics as the wrapper and returns 2 on a bad entry
+parse_shares() {
+	local spec=$1 host_home=$2 sandbox_home=$3 freebuff_state=$4
+	local -a requested
+	local requested share hidden
+
+	shares=()
+	share_args=()
+	[ -n "$spec" ] || return 0
+
+	# `read -a` stops at the first newline, so fold them into spaces first;
+	# the value is whitespace-separated and a path with a space cannot be told
+	# apart from two paths.
+	read -r -a requested <<<"${spec//$'\n'/ }"
+	for requested in "${requested[@]}"; do
+		share=$(realpath -e -- "$requested" 2>/dev/null) || {
+			printf '[freebuff-box] FREEBUFF_BOX_SHARE: no such path: %s\n' "$requested" >&2
+			return 2
+		}
+		if [ ! -d "$share" ]; then
+			printf '[freebuff-box] FREEBUFF_BOX_SHARE: not a directory: %s\n' "$share" >&2
+			return 2
+		fi
+		for hidden in "$host_home" "$sandbox_home" "$freebuff_state"; do
+			case "${hidden}/" in
+			"${share}"/*)
+				printf '[freebuff-box] refusing to share %s: it contains %s\n' "$share" "$hidden" >&2
+				return 2
+				;;
+			esac
+		done
+		shares+=("$share")
+		share_args+=(--bind "$share" "$share")
+	done
+}
