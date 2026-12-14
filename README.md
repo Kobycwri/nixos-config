@@ -71,7 +71,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | File | Contents |
 | --- | --- |
 | `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, base packages, the `access-tokens.conf` include |
-| `hosts/nixos/default.nix` | host assembly; nix-daemon CPU affinity for this six-core machine |
+| `hosts/nixos/default.nix` | host assembly; nix-daemon CPU affinity for this six-core machine; CUDA built for the GPU's single compute capability (7.5), not nixpkgs' ten-architecture default |
 | `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule |
 | `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 sysctls |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
@@ -94,6 +94,7 @@ scripts/post-switch.sh read-only smoke test of the state a switch should produce
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (keybinds, rules, autostart) |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit) |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
+| `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
 | `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint (the AcoustID key is read from `~/.config/beets/acoustid-key`, outside the store) and fetches cover art into `~/Music`, `music-retag` to re-match what an earlier import left untagged, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue |
@@ -292,6 +293,14 @@ printf '%s\n' '<application key>' > ~/.config/beets/acoustid-key
 # exists and is non-empty.
 install -m600 /dev/null ~/.config/listenbrainz-mpd/token
 install -m600 /dev/null ~/.config/mpdscribble/lastfm-password
+
+# Run a local model. Weights are plain GGUF files in $LLM_MODELS (~/Models),
+# not store paths: the launcher looks them up by preset and reports the Hugging
+# Face repository when one is missing. --fit trades GPU layers and context for
+# the 6 GB card instead of failing to allocate.
+llm sec                     # Foundation-Sec-8B-Reasoning, interactive chat
+llm qwen                    # Qwen3.5-9B, interactive chat
+llm serve qwen              # llama-server, OpenAI-compatible on 127.0.0.1:8080
 
 # Format, or fail if a file is not formatted (Nix and shell)
 nix fmt

@@ -12,6 +12,7 @@
     ./programs/hyprland.nix
     ./programs/noctalia.nix
     ./programs/coding.nix
+    ./programs/llm.nix
     ./programs/browsers.nix
     ./programs/steam.nix
     ./programs/music.nix
