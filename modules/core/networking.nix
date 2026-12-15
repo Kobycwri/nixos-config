@@ -17,4 +17,16 @@ _: {
   services.resolved.enable = true;
 
   systemd.network.enable = true;
+
+  # Cloudflare WARP: an on-demand, system-wide tunnel. The daemon starts at
+  # boot but stays disconnected, so nothing changes until `warp-cli connect`;
+  # `warp-cli disconnect` restores the direct path. tunnel_only routes every
+  # port and protocol while leaving DNS to resolved: that keeps the host
+  # resolvers working and avoids WARP's systemd version detection bug on NixOS
+  # (it rewrites /etc/resolv.conf, which resolved owns). The client only makes
+  # outbound connections, so no inbound UDP port is opened.
+  services.cloudflare-warp = {
+    enable = true;
+    openFirewall = false;
+  };
 }
