@@ -78,6 +78,10 @@ by the wrapper; name the specific directories.
   see the scope, and `music-retag 'path::.*'` after changing the cleaners.
 - **`beet import` moves files.** `import.move` is on, so a failed import can
   leave files in staging; check `~/Downloads/ytmusic` before re-running.
+- **A pause then a seek to the start is a new listen.** `listenbrainz-mpd`
+  2.6.0 treats it as a resume and drops the second play; the flake patches it
+  with mpdscribble's repeated-song heuristic. If the patch is removed, Last.fm
+  will count the restart and ListenBrainz will not.
 
 ## After a change
 

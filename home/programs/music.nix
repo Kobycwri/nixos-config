@@ -68,6 +68,13 @@ in {
 
     listenbrainz-mpd = {
       enable = true;
+      # 2.6.0 treats a seek back to the start after a pause as a resume, so the
+      # second play is never submitted while mpdscribble scrobbles it. The
+      # patch adds mpdscribble's repeated-song heuristic; drop it once upstream
+      # handles restarts.
+      package = pkgs.listenbrainz-mpd.overrideAttrs (old: {
+        patches = (old.patches or []) ++ [./listenbrainz-mpd-restart.patch];
+      });
       settings.submission.token_file = tokenFile;
     };
 
