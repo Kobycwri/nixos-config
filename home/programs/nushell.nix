@@ -23,6 +23,16 @@ _: {
         print $'Startup Time: ($nu.startup-time)'
       }
 
+      # The right prompt keeps the clock and the last exit code and adds how
+      # long the last command took. CMD_DURATION_MS is the sentinel "0823"
+      # before the first command runs, so the first prompt shows no duration.
+      $env.PROMPT_COMMAND_RIGHT = {||
+        let duration = if $env.CMD_DURATION_MS == "0823" { "" } else { $"($env.CMD_DURATION_MS)ms" }
+        let exit_code = if $env.LAST_EXIT_CODE != 0 { $"(ansi red_bold)($env.LAST_EXIT_CODE)(ansi reset)" } else { "" }
+        let clock = (date now | format date "%H:%M")
+        [$exit_code $duration $clock] | where {|part| $part != "" } | str join " "
+      }
+
       # `freebuff` is the sandboxed front end system-wide (modules/agents), so
       # a bare `freebuff` never sees the host home directory or the ability to
       # sudo. `freebuff-raw` is the unsandboxed binary when the box gets in the

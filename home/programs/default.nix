@@ -17,6 +17,8 @@
     fastfetch
     nvtop
     dust
+    # adb/fastboot, for the main user only; used to be system-wide.
+    android-tools
     # polkit authentication agent for the Wayland session. The package only
     # ships libexec/hyprpolkitagent and no profile links libexec, so this
     # wrapper gives the autostart line in extra/hyprland.lua a plain command.

@@ -15,11 +15,21 @@
     };
 
     kernelPackages = pkgs.linuxPackages_cachyos;
+
+    # zram is the only swap device and already compresses pages. The CachyOS
+    # kernel defaults zswap on, which would compress pages once before zram
+    # compresses them again and keep zram from being used effectively.
+    kernelParams = ["zswap.enabled=0"];
+
     kernel.sysctl = {
       "kernel.sysrq" = 0;
       "net.core.default_qdisc" = "fq";
       "net.ipv4.tcp_congestion_control" = "bbr3";
       "net.ipv4.tcp_mtu_probing" = 1;
+      # zram is RAM-backed swap: no swap readahead, and prefer compressed
+      # anonymous pages to dropping page cache.
+      "vm.page-cluster" = 0;
+      "vm.swappiness" = 100;
     };
   };
 }

@@ -75,10 +75,10 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 
 | File | Contents |
 | --- | --- |
-| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, base packages, the `access-tokens.conf` include |
+| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, Nix GC headroom (`min-free`/`max-free`), journald 1 GiB cap, base packages, the `access-tokens.conf` include |
 | `hosts/nixos/default.nix` | host assembly; nix-daemon CPU affinity for this six-core machine; CUDA built for the GPU's single compute capability (7.5), not nixpkgs' ten-architecture default |
 | `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule |
-| `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 sysctls |
+| `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0` |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy; on-demand Cloudflare WARP tunnel (`tunnel_only`, manual connect); addresses live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
@@ -91,12 +91,12 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/gaming/default.nix` | Steam, gamescope, MangoHud, launchers (no Wine: Proton only) |
 | `modules/gaming/autoclicker.nix` | uinput enable and `uaccess` for theclicker's synthetic clicks |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
-| `modules/services/keyrings.nix` | GNOME Keyring via PAM, Seahorse |
+| `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages |
-| `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry, MPRIS daemon (`playerctld`) |
-| `home/programs/nushell.nix` | shell config: banner off, startup time only |
-| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (keybinds, rules, autostart) |
+| `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools` |
+| `home/programs/nushell.nix` | shell config: banner off, startup time, last-command duration in the right prompt |
+| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (keybinds, animations, rules, autostart) |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit) |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |

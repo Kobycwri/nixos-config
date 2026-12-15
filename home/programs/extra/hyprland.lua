@@ -50,7 +50,7 @@ hl.config({
 			enabled = true,
 			xray = true,
 			size = 3,
-			passes = 2,
+			passes = 1,
 			vibrancy = 0.1696,
 		},
 	},
@@ -59,14 +59,71 @@ hl.config({
 	},
 
 	render = {
-		direct_scanout = true,
+		-- 0 is Hyprland's default; 2 is "auto", which enables direct scanout
+		-- only for a fullscreen window with the `game` content type (what
+		-- gamescope sets). Always-on (1) also engages for video and for a
+		-- fullscreen browser, and every entry into and exit from scanout is a
+		-- mode switch the compositor has to absorb.
+		direct_scanout = 2,
 	},
 
 	misc = {
 		disable_hyprland_logo = true,
 		disable_splash_rendering = true,
 	},
+
+	-- XWayland cannot do fractional scaling, so at this output's scale = 1.5
+	-- X clients are drawn at 1x and upscaled by the compositor, which is what
+	-- makes them look soft. Zero scaling draws them 1:1 on real pixels
+	-- instead: sharp, but no longer sized by the monitor scale, so each
+	-- toolkit has to scale itself (section 2a).
+	xwayland = {
+		force_zero_scaling = true,
+	},
 })
+
+-- 2a. XWayland toolkit scaling
+-- GDK_SCALE is the only session-wide lever that is safe: GTK ignores it on
+-- Wayland, and it is integer-only, so 2 is 33% over the compositor's 1.5
+-- (1 would be 33% under). QT_SCALE_FACTOR is deliberately not set: Qt
+-- multiplies it by the compositor scale, so a global 1.5 would render
+-- Wayland-native Qt apps (Krita) at 2.25. An X11-only Qt app needs it in its
+-- own desktop entry instead.
+hl.env("GDK_SCALE", "2")
+-- X clients draw their own cursor at 1:1, so the compositor's 24 px cursor
+-- would look small beside them; 24 * 1.5.
+hl.env("XCURSOR_SIZE", "36")
+
+-- 2b. Animations
+-- Hyprland ships these as its default config (share/hypr/hyprland.lua in the
+-- package); this file replaces that config wholesale, so the curves and rules
+-- have to be declared here too or the animation tree has nothing to inherit.
+-- Values are upstream's, including the ~194 ms fade for a workspace change,
+-- which is also the cheapest style to render at 4K.
+hl.curve("easeOutQuint", {type = "bezier", points = {{0.23, 1}, {0.32, 1}}})
+hl.curve("easeInOutCubic", {type = "bezier", points = {{0.65, 0.05}, {0.36, 1}}})
+hl.curve("linear", {type = "bezier", points = {{0, 0}, {1, 1}}})
+hl.curve("almostLinear", {type = "bezier", points = {{0.5, 0.5}, {0.75, 1}}})
+hl.curve("quick", {type = "bezier", points = {{0.15, 0}, {0.1, 1}}})
+hl.curve("easy", {type = "spring", mass = 1, stiffness = 238.1191, damping = 24.21279333})
+
+hl.animation({leaf = "global", enabled = true, speed = 10, bezier = "default"})
+hl.animation({leaf = "border", enabled = true, speed = 5.39, bezier = "easeOutQuint"})
+hl.animation({leaf = "windows", enabled = true, speed = 4.79, spring = "easy"})
+hl.animation({leaf = "windowsIn", enabled = true, speed = 4.1, spring = "easy", style = "popin 87%"})
+hl.animation({leaf = "windowsOut", enabled = true, speed = 1.49, bezier = "linear", style = "popin 87%"})
+hl.animation({leaf = "fadeIn", enabled = true, speed = 1.73, bezier = "almostLinear"})
+hl.animation({leaf = "fadeOut", enabled = true, speed = 1.46, bezier = "almostLinear"})
+hl.animation({leaf = "fade", enabled = true, speed = 3.03, bezier = "quick"})
+hl.animation({leaf = "layers", enabled = true, speed = 3.81, bezier = "easeOutQuint"})
+hl.animation({leaf = "layersIn", enabled = true, speed = 4, bezier = "easeOutQuint", style = "fade"})
+hl.animation({leaf = "layersOut", enabled = true, speed = 1.5, bezier = "linear", style = "fade"})
+hl.animation({leaf = "fadeLayersIn", enabled = true, speed = 1.79, bezier = "almostLinear"})
+hl.animation({leaf = "fadeLayersOut", enabled = true, speed = 1.39, bezier = "almostLinear"})
+hl.animation({leaf = "workspaces", enabled = true, speed = 1.94, bezier = "almostLinear", style = "fade"})
+hl.animation({leaf = "workspacesIn", enabled = true, speed = 1.21, bezier = "almostLinear", style = "fade"})
+hl.animation({leaf = "workspacesOut", enabled = true, speed = 1.94, bezier = "almostLinear", style = "fade"})
+hl.animation({leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick"})
 
 -- 3. Workspaces (persistent, with names shown by Noctalia)
 hl.workspace_rule({ workspace = "1", monitor = monitor, persistent = true, default_name = "web" })

@@ -12,7 +12,13 @@
   ];
 
   nix = {
-    settings.experimental-features = ["nix-command" "flakes"];
+    settings = {
+      experimental-features = ["nix-command" "flakes"];
+      # Collect old store paths automatically when disk space gets tight:
+      # start at 5 GiB free and stop once 20 GiB are free again.
+      min-free = 5 * 1024 * 1024 * 1024;
+      max-free = 20 * 1024 * 1024 * 1024;
+    };
 
     # The GitHub token is kept out of the repo and out of the store: this file
     # is maintained by hand (root-only, 0400) and can be rotated without a
@@ -40,6 +46,10 @@
   nixpkgs.config.allowUnfree = true;
   hardware.enableRedistributableFirmware = true;
 
+  # Cap the system journal at 1 GiB; systemd's default can grow to 10% of the
+  # filesystem, up to 4 GiB.
+  services.journald.settings.Journal.SystemMaxUse = "1G";
+
   # Run prebuilt (FHS) binaries that nixpkgs does not wrap, e.g. downloaded
   # release tarballs. Nix-packaged tools such as Zed's language servers are
   # reached through their own PATH instead (see home/programs/coding.nix).
@@ -51,7 +61,6 @@
     # root's interactive tools stay system-wide; the user-facing ones
     # (fastfetch, nvtop, dust) live in home/programs/default.nix.
     btop-cuda
-    android-tools
     unzip
     _7zz
     libarchive
