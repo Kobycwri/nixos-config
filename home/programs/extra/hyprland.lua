@@ -43,7 +43,6 @@ hl.config({
 			enabled = true,
 			range = 4,
 			render_power = 3,
-			color = 0xee1a1a1a,
 		},
 
 		blur = {
@@ -90,9 +89,6 @@ hl.config({
 -- Wayland-native Qt apps (Krita) at 2.25. An X11-only Qt app needs it in its
 -- own desktop entry instead.
 hl.env("GDK_SCALE", "2")
--- X clients draw their own cursor at 1:1, so the compositor's 24 px cursor
--- would look small beside them; 24 * 1.5.
-hl.env("XCURSOR_SIZE", "36")
 
 -- 2b. Animations
 -- Hyprland ships these as its default config (share/hypr/hyprland.lua in the

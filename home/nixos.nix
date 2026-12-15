@@ -18,6 +18,12 @@
     ./programs/music.nix
   ];
 
+  # Stylix's river target still defines the pre-rename
+  # `wayland.windowManager.river.settings` option, which current home-manager
+  # only provides as a renamed alias; river is not used here, so disable the
+  # target to keep `--strict` free of the rename warning.
+  stylix.targets.river.enable = false;
+
   # Supplied by the NixOS user definition when activated through the system;
   # only the standalone output needs these to be spelled out.
   home.username = lib.mkDefault "main";

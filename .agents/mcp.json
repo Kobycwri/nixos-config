@@ -4,7 +4,7 @@
       "command": "nix",
       "args": [
         "run",
-        "github:utensils/mcp-nixos/2b0b86ceda72ec5c5d0d78ac3130ccf024f6a7ff",
+        "github:utensils/mcp-nixos/f69640d452cde97a41cc2377962412a71004f2c5",
         "--"
       ]
     }

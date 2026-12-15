@@ -42,6 +42,9 @@
   programs = {
     foot.enable = true;
     fuzzel.enable = true;
+    # mangohud itself comes from the system (modules/gaming/default.nix);
+    # enabling the home module writes the Stylix-coloured MangoHud.conf.
+    mangohud.enable = true;
     btop = {
       enable = true;
       # btop itself comes from the system as btop-cuda
@@ -54,11 +57,6 @@
   # Keep the MPRIS daemon resident so media keys target the last-active player
   # instead of re-selecting one on every press.
   services.playerctld.enable = true;
-
-  gtk.iconTheme = {
-    name = "Papirus-Dark";
-    package = pkgs.papirus-icon-theme;
-  };
 
   # Launcher for theclicker-toggle.sh from home/scripts, so the autoclicker is
   # started from the app launcher rather than a Hyprland keybind.

@@ -74,6 +74,21 @@ case ${1:-} in
 	;;
 esac
 
+# The cleaners live in music-common.sh; the comments explaining each pattern
+# and the corner-bracket/credit special cases are there too.
+clean_row() {
+	local id=$1 artist=$2 title=$3 new_artist new_title
+	new_artist=$(clean_artist "$artist")
+	new_title=$(clean_title "$title" "$new_artist")
+	# A pattern that ends up emptying a field keeps the original instead.
+	[ -n "$new_artist" ] || new_artist=$artist
+	[ -n "$new_title" ] || new_title=$title
+	if [ "$new_artist" = "$artist" ] && [ "$new_title" = "$title" ]; then
+		return 1
+	fi
+	beet modify -y -M "id:$id" "artist=$new_artist" "title=$new_title" >/dev/null
+}
+
 query=${1:-'mb_trackid::^$'}
 missing_before=$(beet ls -f '$id' 'mb_trackid::^$' | wc -l)
 
@@ -82,23 +97,16 @@ if [ "$query" = 'mb_trackid::^$' ] && [ "$missing_before" -eq 0 ]; then
 	exit 0
 fi
 
-# Clean before matching, not after: the import reads these tags, and a title
-# without the video suffix is one the matcher can recognise.
+mapfile -t target_ids < <(beet ls -f '$id' "$query")
+
+# Clean before matching: the import reads these tags, and a title without the
+# video suffix is one the matcher can recognise.
 cleaned=0
 while IFS=$'\t' read -r id artist title; do
 	[ -n "$id" ] || continue
-	# The cleaners live in music-common.sh; the comments explaining each pattern
-	# and the corner-bracket/credit special cases are there too.
-	new_artist=$(clean_artist "$artist")
-	new_title=$(clean_title "$title" "$new_artist")
-	# A pattern that ends up emptying a field keeps the original instead.
-	[ -n "$new_artist" ] || new_artist=$artist
-	[ -n "$new_title" ] || new_title=$title
-	if [ "$new_artist" = "$artist" ] && [ "$new_title" = "$title" ]; then
-		continue
+	if clean_row "$id" "$artist" "$title"; then
+		cleaned=$((cleaned + 1))
 	fi
-	beet modify -y -M "id:$id" "artist=$new_artist" "title=$new_title" >/dev/null
-	cleaned=$((cleaned + 1))
 done < <(beet ls -f $'$id\t$artist\t$title' "$query")
 echo "music-retag: cleaned video/channel junk from $cleaned item(s)"
 
@@ -260,6 +268,24 @@ beet -c "$loose_config" import -L -s -C -M -q --quiet-fallback asis "$query"
 # the summary below still counts what is missing.
 if ! beet mbsync "$query"; then
 	echo "music-retag: beet mbsync failed; a later run will fill in the IDs" >&2
+fi
+
+# Matching can bring back the release's own version wording (MusicBrainz has
+# "Deal with the devil (TV size)"), so clean the same items once more.
+if [ "${#target_ids[@]}" -gt 0 ]; then
+	declare -A target=()
+	for id in "${target_ids[@]}"; do target[$id]=1; done
+	post_cleaned=0
+	while IFS=$'\t' read -r id artist title; do
+		[ -n "$id" ] || continue
+		[ -n "${target[$id]:-}" ] || continue
+		if clean_row "$id" "$artist" "$title"; then
+			post_cleaned=$((post_cleaned + 1))
+		fi
+	done < <(beet ls -f $'$id\t$artist\t$title')
+	if [ "$post_cleaned" -gt 0 ]; then
+		echo "music-retag: re-cleaned version/video wording on $post_cleaned item(s) after import"
+	fi
 fi
 
 missing_after=$(beet ls -f '$id' 'mb_trackid::^$' | wc -l)

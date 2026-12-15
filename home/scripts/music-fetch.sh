@@ -70,7 +70,7 @@ if ! yt-dlp \
 	--embed-metadata \
 	--embed-thumbnail \
 	--convert-thumbnails jpg \
-	--replace-in-metadata title '(?i)\s*[\(\[](?:(?:official|lyrics?|music)\s+)*(?:video|audio|visuali[sz]er|mv|m/v|hd|hq|4k|lyrics?)[^\)\]]*[\)\]]' "" \
+	--replace-in-metadata title '(?i)(?:\s*[\(\[](?:(?:(?:official|lyrics?|music)\s+)*(?:video|audio|visuali[sz]er|mv|m/v|hd|hq|4k|lyrics?)|(?:(?:tv|anime)\s*(?:size|ver\.?|version)))[^\)\]]*[\)\]]|\s*[-–—]\s*(?:tv|anime)\s*(?:ver\.?|version|size)\s*[-–—]?\s*$)' "" \
 	--no-playlist \
 	--output "$staging/%(title)s [%(id)s].%(ext)s" \
 	"${download[@]}"; then

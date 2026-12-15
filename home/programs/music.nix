@@ -19,20 +19,20 @@
 
   # blissify is not in nixpkgs (the `bliss` package there is the graph
   # automorphism tool), and its C dependencies are why it cannot be fetched as
-  # a prebuilt binary. 0.5.6 is deliberate rather than 0.6.x: 0.6.x requires
-  # ffmpeg-next 8.0, which does not compile against the FFmpeg 8.1 headers in
-  # nixpkgs because 8.1 added enum variants the crate does not match yet. 0.5.6
-  # uses ffmpeg-next 7.1, which matches ffmpeg_7 here.
+  # a prebuilt binary. 0.6.2 moved to bliss-audio 0.14 / ffmpeg-next 9.1,
+  # which matches nixpkgs' ffmpeg_9; 0.6.0 and 0.6.1 required ffmpeg-next 8.0,
+  # which did not compile against the FFmpeg 8.1 headers, so 0.5.6 was held
+  # until 0.6.2 fixed that dependency.
   blissify = pkgs.rustPlatform.buildRustPackage rec {
     pname = "blissify";
-    version = "0.5.6";
+    version = "0.6.2";
     src = pkgs.fetchCrate {
       inherit pname version;
-      hash = "sha256-HkOs350baqAwS6lnpT71m39Jt0ULwqQ3+Xsz6+9cCYw=";
+      hash = "sha256-UM2ydgKPWkEpAeU9rkW2flVUE+RQ0eJJW+FzFj4vnpU=";
     };
-    cargoHash = "sha256-I50suV9b6NBIjUk9US5qYWdOgN34PChcF2xfli8bDMQ=";
+    cargoHash = "sha256-YM/oTpdeuJO1Dj7XrURdqfu+OZ7EA8ABoZkcYgBjFRQ=";
     nativeBuildInputs = [pkgs.pkg-config pkgs.rustPlatform.bindgenHook];
-    buildInputs = [pkgs.ffmpeg_7.dev pkgs.ffmpeg_7 pkgs.sqlite];
+    buildInputs = [pkgs.ffmpeg_9.dev pkgs.ffmpeg_9 pkgs.sqlite];
     # Upstream's test suite needs sample files and an MPD instance; the
     # installed binary is exercised by the analysis timer instead.
     doCheck = false;
@@ -130,6 +130,8 @@ in {
   # title is "Song (Official Video)"; `beet mbsync` writes the MusicBrainz IDs.
   # fetchart covers albums that arrive without art (yt-dlp embeds its own);
   # embedart puts the chosen image inside the files, which is what rmpc reads.
+  # Only fill a missing cover: re-importing a file must keep the cover already
+  # embedded in it (yt-dlp's page thumbnail or a corrected one).
   # move is what puts the files under ~/Music at all.
   programs.beets = {
     enable = true;
@@ -138,6 +140,7 @@ in {
       library = "${config.home.homeDirectory}/.local/share/beets/library.db";
       import.move = true;
       plugins = ["musicbrainz" "chroma" "mbsync" "fetchart" "embedart"];
+      embedart.ifempty = true;
     };
   };
 

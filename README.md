@@ -84,7 +84,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups; `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
 | `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit |
-| `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), cursors, fonts (shared with the standalone home profile) |
+| `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), Rose Pine icon and cursor themes, fonts (shared with the standalone home profile) |
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
@@ -94,9 +94,9 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages |
-| `home/programs/default.nix` | desktop apps, terminal, launcher, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools` |
+| `home/programs/default.nix` | desktop apps, terminal, launcher, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools` |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, last-command duration in the right prompt |
-| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (keybinds, animations, rules, autostart) |
+| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (keybinds, animations, rules, autostart) and enables hyprcursor |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit) |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
@@ -110,9 +110,9 @@ All inputs are pinned in `flake.lock`. Only two keep their own `nixpkgs`, and
 only where the pin pays for itself. `chaotic`'s cache is built against chaotic's
 own nixpkgs, so following the root one would turn the CachyOS kernel and Proton
 into local compiles; `yapfast` has no cache and builds a large Rust tree, so its
-pin keeps a nixpkgs-only bump from rebuilding it. `chaotic`'s pin is a second
-source tree in the store; `yapfast`'s resolves to the root revision today, so it
-costs no store space and only holds yapfast back from a root bump.
+pin keeps a nixpkgs-only bump from rebuilding it. Each pin is its own source
+tree in the store and follows whatever its upstream flake locks, so a root
+bump leaves both where they are.
 
 Everything else follows the root `nixpkgs`: `home-manager`, `stylix`,
 `llm-agents`, `nix-index-database`, and also `quadra` (which compiles

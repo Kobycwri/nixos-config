@@ -33,7 +33,7 @@
 
   system.stateVersion = "26.05";
 
-  # nixos-rebuild builds through nix-daemon, so keep it on five of this
-  # machine's six cores and leave CPU 5 free for the session.
-  systemd.services.nix-daemon.serviceConfig.CPUAffinity = "0-4";
+  # nixos-rebuild builds through nix-daemon: let it use all six cores when the
+  # machine is idle, but run it at nice 10 so interactive work preempts it.
+  systemd.services.nix-daemon.serviceConfig.Nice = 10;
 }

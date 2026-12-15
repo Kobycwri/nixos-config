@@ -17,6 +17,10 @@ title_junk=$title_junk';s#[[:space:]]+[Cc]over([[:space:]]*[/／].*)?[[:space:]]
 # A bare "... Music Video" / "... Official Audio" tail is video wording, not
 # the song name. Anchored to the end so a title that merely contains it stays.
 title_junk=$title_junk';s#[[:space:]]+(music|official)[[:space:]]+(video|audio|mv)[[:space:]]*$##I'
+# A TV-size / anime-version marker is release wording, not the song name; it
+# appears either in brackets ("(TV size)") or as an "-Anime ver.-" tail.
+title_junk=$title_junk';s#[[:space:]]*[([](tv[[:space:]]*(size|ver\.?|version)|anime[[:space:]]*(ver\.?|version|size))[^])]*[])]##Ig'
+title_junk=$title_junk';s#[[:space:]]*[-–—][[:space:]]*(anime|tv)[[:space:]]*(ver\.?|version|size)[[:space:]]*[-–—]?[[:space:]]*$##Ig'
 
 # A video page's artist tag is the channel plus every credited name, repeated
 # ("BAND-MAID, BAND-MAID, 小鳩ミク"), and that duplicate string inflates the

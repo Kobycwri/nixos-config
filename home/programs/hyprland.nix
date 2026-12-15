@@ -21,4 +21,11 @@ _: {
 
     extraConfig = builtins.readFile ./extra/hyprland.lua;
   };
+
+  # Make Hyprland draw its own cursor (resize borders, cursor-shape-v1 clients)
+  # from the hyprcursor theme at the logical size stylix.cursor.size (24),
+  # scaled by the output. Without this it falls back to Xcursor and reads
+  # XCURSOR_SIZE instead; keeping both on 24 avoids cursors that are 1.5x too
+  # big on this output's scale.
+  home.pointerCursor.hyprcursor.enable = true;
 }

@@ -1,5 +1,5 @@
-# Theming: the palette, cursors and fonts are in ./stylix.nix, which the
-# standalone home profile imports as well. What is left here is NixOS-only:
+# Theming: the palette, icons, cursors and fonts are in ./stylix.nix, which
+# the standalone home profile imports as well. What is left here is NixOS-only:
 # extra font packages and the console font (the TTY font, unrelated to the
 # Wayland session).
 {pkgs, ...}: {
