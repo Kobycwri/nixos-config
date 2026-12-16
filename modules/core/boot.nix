@@ -38,11 +38,12 @@
     };
   };
 
-  # scx_lavd: a latency-aware sched-ext scheduler for games, audio and desktop
-  # work. scx_loader starts it on boot; the kernel falls back to its default
-  # scheduler if scx_lavd stops.
+  # scx_bpfland: a responsiveness-focused sched-ext scheduler that favours
+  # interactive desktop and audio work over background load. scx_loader starts
+  # it on boot; the kernel falls back to its default scheduler if scx_bpfland
+  # stops.
   services.scx-loader = {
     enable = true;
-    config.default_sched = "scx_lavd";
+    config.default_sched = "scx_bpfland";
   };
 }

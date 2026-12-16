@@ -79,7 +79,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `hosts/nixos/default.nix` | host assembly; nix-daemon runs at nice 10 so rebuilds yield to interactive work; CUDA built for the GPU's single compute capability (7.5), not nixpkgs' ten-architecture default |
 | `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule |
 | `hosts/nixos/hardware.nix` | disks and UUIDs, kernel modules, microcode, NVMe `none` I/O scheduler |
-| `modules/core/boot.nix` | systemd-boot (2 s menu timeout), CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0`, `nowatchdog`, sched-ext CPU scheduler (`scx_lavd`) |
+| `modules/core/boot.nix` | systemd-boot (2 s menu timeout), CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0`, `nowatchdog`, sched-ext CPU scheduler (`scx_bpfland`) |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy; addresses and wait-online live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
