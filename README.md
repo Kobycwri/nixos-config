@@ -93,12 +93,12 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
-| `home/common.nix` | `stateVersion`, shared packages |
-| `home/programs/default.nix` | desktop apps, terminal, launcher, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
-| `home/programs/nushell.nix` | shell config: banner off, startup time, last-command duration in the right prompt |
+| `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories |
+| `home/programs/default.nix` | desktop apps, foot settings, bat/yazi/lazygit, mpv, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
+| `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `freebuff-music` to launch `freebuff` with the music directories shared |
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size |
-| `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit) |
-| `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
+| `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit); readline text shortcuts, apps launched as systemd user services, tinted notification icons, clipboard image action opens swappy |
+| `home/programs/coding.nix` | Zed plus its language servers and terminal tools; `zeditor --wait` as the default CLI editor |
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
@@ -255,7 +255,9 @@ within reach. Retagging the music library is the current example
 (`$HOME/Music`, `$HOME/.local/share/beets` for the database and
 `$HOME/.config/beets` for the config); the `music-fetch`/`music-retag` wrappers
 exec their store copies, so `~/.scripts` does not need sharing. Unset the
-variable and launch again to take the access away.
+variable and launch again to take the access away. In nushell,
+`freebuff-music` (`home/programs/nushell.nix`) sets that same list for one
+launch.
 
 The manicode bind is a deliberate trade: the agent holds the account token either
 way, so the bound directory is the same state it would need to work, but it is

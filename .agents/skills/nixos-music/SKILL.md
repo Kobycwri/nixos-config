@@ -58,6 +58,9 @@ the AcoustID key. The wrappers pick up their store copies on their own, so
 `~/.scripts` is not shared. An entry equal to or containing `$HOME` is refused
 by the wrapper; name the specific directories.
 
+In nushell, `freebuff-music` (defined in `home/programs/nushell.nix`) sets the
+same list for one launch.
+
 ## Operational lessons
 
 - **Do not pipe a modifying beets command.** `beet modify … | head` loses the

@@ -9,7 +9,7 @@
   home.packages = with pkgs; [
     gimp
     krita
-    satty
+    swappy
     theclicker
     librewolf
     # Interactive tools for this user only; they used to be in
@@ -58,8 +58,24 @@
   ];
 
   programs = {
-    foot.enable = true;
-    fuzzel.enable = true;
+    foot = {
+      enable = true;
+      # Roomier padding, a longer scrollback, and hide the pointer while
+      # typing. Stylix still supplies the colours and font.
+      settings = {
+        main.pad = "10x10 center-when-maximized-and-fullscreen";
+        scrollback.lines = 10000;
+        mouse.hide-when-typing = "yes";
+      };
+    };
+    # Themed command-line extras; Stylix writes their colour themes.
+    bat.enable = true;
+    yazi = {
+      enable = true;
+      enableNushellIntegration = true;
+    };
+    lazygit.enable = true;
+    mpv.enable = true;
     # mangohud itself comes from the system (modules/gaming/default.nix);
     # enabling the home module writes the Stylix-coloured MangoHud.conf.
     mangohud.enable = true;

@@ -4,6 +4,15 @@
   inputs,
   ...
 }: {
+  # Write ~/.config/user-dirs.dirs with the standard XDG folders and create
+  # any that are missing. Existing directories stay as they are. Every folder
+  # uses the home-manager default path: Desktop, Documents, Downloads, Music,
+  # Pictures, Projects, Public, Templates and Videos.
+  xdg.userDirs = {
+    enable = true;
+    createDirectories = true;
+  };
+
   home = {
     # Enable programs and services defined in home-manager modules.
     stateVersion = "26.05";

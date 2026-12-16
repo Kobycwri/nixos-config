@@ -204,7 +204,7 @@ for i = 1, 9 do
 end
 
 -- Tools & Screenshots
-hl.bind(mainMod .. " + Insert", hl.dsp.exec_cmd("wl-paste -t image/png | satty -f -"))
+hl.bind(mainMod .. " + Insert", hl.dsp.exec_cmd("wl-paste -t image/png | swappy -f -"))
 hl.bind("Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-region.sh"))
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-window.sh"))
 hl.bind("ALT + Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-full.sh"))

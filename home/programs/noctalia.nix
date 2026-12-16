@@ -53,6 +53,24 @@
         # hyprlock's `grace = 3`: three passwordless seconds after locking.
         grace_period_seconds = 3;
       };
+
+      shell = {
+        # Readline-style shortcuts (Ctrl+A moves to the start, Ctrl+U deletes
+        # to the start) in every Noctalia text field.
+        readline_shortcuts = true;
+
+        # Launcher, dock and taskbar apps run as transient systemd user
+        # services, so they survive a shell restart and get their own cgroup.
+        # Noctalia is already a systemd user unit, so this works without UWSM.
+        launch_apps_as_systemd_services = true;
+
+        # Image clipboard previews get an action button that pipes the image
+        # into swappy for annotation.
+        clipboard_image_action_command = "swappy -f -";
+      };
+
+      # Tint application icons in notification toasts and history.
+      notification.colorize_icons = true;
     };
   };
 }

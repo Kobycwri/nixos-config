@@ -9,6 +9,9 @@
 }: {
   programs.zed-editor = {
     enable = true;
+    # Put `zeditor --wait` in EDITOR and VISUAL, so CLI tools such as git open
+    # files in Zed and wait until the editor closes them.
+    defaultEditor = true;
     # Only written into settings.json as auto_install_extensions: Zed fetches
     # these from its marketplace on first launch, so they are not part of
     # flake.lock and need network on a fresh account.
