@@ -95,11 +95,11 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
-| `home/programs/default.nix` | desktop apps, foot settings, bat/yazi/lazygit, mpv, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
+| `home/programs/default.nix` | desktop apps (GIMP and Krita wrapped to preload jemalloc), foot settings, bat/yazi/lazygit, mpv, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `freebuff-music` to launch `freebuff` with the music directories shared |
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit); readline text shortcuts, apps launched as systemd user services, tinted notification icons, clipboard image action opens swappy |
-| `home/programs/coding.nix` | Zed plus its language servers and terminal tools; `zeditor --wait` as the default CLI editor |
+| `home/programs/coding.nix` | Zed (wrapped to preload jemalloc) plus its language servers and terminal tools; `zeditor --wait` as the default CLI editor |
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |

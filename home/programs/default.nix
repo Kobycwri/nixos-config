@@ -3,12 +3,33 @@
 # than a package entry get their own file in this directory.
 {
   pkgs,
+  lib,
   config,
   ...
-}: {
+}: let
+  # GIMP and Krita are large multi-threaded image editors that allocate and free
+  # tiles from different threads. glibc keeps the freed memory in per-thread
+  # arenas; jemalloc returns it. Link the original package and replace only its
+  # entry points, so desktop entries and plugins still work and nothing is
+  # rebuilt.
+  withJemalloc = pkg: bins:
+    pkgs.symlinkJoin {
+      name = "${pkg.name}-jemalloc";
+      meta = pkg.meta // {outputsToInstall = ["out"];};
+      paths = [pkg];
+      nativeBuildInputs = [pkgs.makeWrapper];
+      postBuild =
+        lib.concatMapStrings (bin: ''
+          rm $out/bin/${bin}
+          makeWrapper ${pkg}/bin/${bin} $out/bin/${bin} \
+            --set-default LD_PRELOAD "${pkgs.jemalloc}/lib/libjemalloc.so"
+        '')
+        bins;
+    };
+in {
   home.packages = with pkgs; [
-    gimp
-    krita
+    (withJemalloc gimp ["gimp" "gimp-3" "gimp-3.2"])
+    (withJemalloc krita ["krita"])
     swappy
     theclicker
     librewolf
