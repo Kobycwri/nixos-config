@@ -93,7 +93,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
-| `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories |
+| `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories (managed `user-dirs.dirs` replaces an existing file) |
 | `home/programs/default.nix` | desktop apps, foot settings, bat/yazi/lazygit, mpv, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `freebuff-music` to launch `freebuff` with the music directories shared |
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size |

@@ -12,6 +12,9 @@
     enable = true;
     createDirectories = true;
   };
+  # The file may already exist from before these folders were managed.
+  # Replace it instead of stopping activation with "would be clobbered".
+  xdg.configFile."user-dirs.dirs".force = true;
 
   home = {
     # Enable programs and services defined in home-manager modules.
