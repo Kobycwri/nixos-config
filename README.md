@@ -65,7 +65,7 @@ scripts/measure.sh     union closure size of packages, for sizing a removal
 scripts/nix-eval.sh    nix eval that can see untracked files
 scripts/pty-run.sh     run an interactive program with a pty, for checking it
 scripts/post-switch.sh read-only smoke test of the state a switch should produce (host only)
-scripts/test-scripts.sh  pure-logic and static-list tests (tag cleaners, PNG, shares)
+scripts/test-scripts.sh  pure-logic and static-list tests (tag cleaners, PNG, shares; run by check.sh)
 scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 .githooks/pre-commit   fast lint of staged files (opt in per clone)
 .github/workflows/     CI: the fast half of check.sh on every push and PR
@@ -76,27 +76,27 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | File | Contents |
 | --- | --- |
 | `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, Nix GC headroom (`min-free`/`max-free`), journald 1 GiB cap, base packages, the `access-tokens.conf` include |
-| `hosts/nixos/default.nix` | host assembly; nix-daemon CPU affinity for this six-core machine; CUDA built for the GPU's single compute capability (7.5), not nixpkgs' ten-architecture default |
+| `hosts/nixos/default.nix` | host assembly; nix-daemon runs at nice 10 so rebuilds yield to interactive work; CUDA built for the GPU's single compute capability (7.5), not nixpkgs' ten-architecture default |
 | `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule |
-| `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0` |
+| `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0`, sched-ext CPU scheduler (`scx_lavd`) |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
-| `modules/core/networking.nix` | networkd/resolved policy; on-demand Cloudflare WARP tunnel (`tunnel_only`, manual connect); addresses live in the host |
+| `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups; `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
 | `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit |
 | `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), Rose Pine icons, Catppuccin Mocha Mauve cursors, fonts (shared with the standalone home profile) |
-| `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font |
+| `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font, default Xcursor fallback theme |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
-| `modules/gaming/default.nix` | Steam, gamescope, MangoHud, launchers (no Wine: Proton only) |
+| `modules/gaming/default.nix` | Steam (with the Catppuccin cursor theme in its FHS), gamescope, MangoHud, launchers (no Wine: Proton only) |
 | `modules/gaming/autoclicker.nix` | uinput enable and `uaccess` for theclicker's synthetic clicks |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages |
-| `home/programs/default.nix` | desktop apps, terminal, launcher, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools` |
+| `home/programs/default.nix` | desktop apps, terminal, launcher, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, last-command duration in the right prompt |
-| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (keybinds, animations, rules, autostart) and enables hyprcursor |
+| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit) |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools |
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
@@ -247,9 +247,11 @@ A session that needs files outside the project can opt in for one launch:
 `FREEBUFF_BOX_SHARE` holds whitespace-separated absolute paths — newlines
 included; a path containing a space cannot be expressed — each bound read-write
 in addition to the project. Nothing is shared unless it is named, a missing path
-or a non-directory is an error, and an entry that equals or contains `$HOME`,
-the sandbox home or `~/.config/manicode` is refused, since that bind would
-shadow the one that hides it. Retagging the music library is the current example
+or a non-directory is an error, and a share is refused when it is `/`, equals or
+contains `$HOME`, the sandbox home or `~/.config/manicode`, or equals or contains
+a masked root (`/run`, `/tmp`, `/var/tmp`, `/mnt`, `/media`, `/root`, `/srv`).
+Those binds would shadow the ones that hide them and put the host tree back
+within reach. Retagging the music library is the current example
 (`$HOME/Music`, `$HOME/.local/share/beets` for the database and
 `$HOME/.config/beets` for the config); the `music-fetch`/`music-retag` wrappers
 exec their store copies, so `~/.scripts` does not need sharing. Unset the
@@ -324,7 +326,7 @@ nix develop --command shfmt -w .
 ./scripts/check.sh --only monitor  # one stage: scripts, keybinds, monitor,
                               # format, eval, warnings, checks, dry-build
 
-# Everything at once: script parsing, keybind script paths, monitor
+# Everything at once: script parsing and tests, keybind script paths, monitor
 # consistency, formatting, evaluation, the fast flake checks (lint,
 # shellcheck, shellformat, lua, home) and the dry-build (--fast stops before
 # the dry-build). Marks untracked
@@ -349,7 +351,8 @@ nix run .#check             # from inside the repository
 ./scripts/post-switch.sh
 
 # Pure logic of the scripts and the sandbox wrapper's static lists: tag
-# cleaners, PNG completeness, share parsing, unsetenv/seccomp
+# cleaners, PNG completeness, share parsing, unsetenv/seccomp (also run by
+# check.sh)
 ./scripts/test-scripts.sh
 
 # README/skill drift (advisory) and installed-sandbox assertions (host only)

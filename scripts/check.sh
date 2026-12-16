@@ -151,6 +151,9 @@ if run_stage scripts; then
 			;;
 		esac
 	done
+	# The pure-logic tests for those scripts and the sandbox parser. They need
+	# no host state and finish in under a second.
+	./scripts/test-scripts.sh
 	finish_stage
 fi
 

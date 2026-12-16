@@ -27,8 +27,8 @@ nixos-rebuild --elevate=run0 switch --flake .#nixos
 ```
 
 `post-switch.sh` reports the login shell against `/etc/shells`, failed system
-and user units, `mpd`/the two scrobblers/the blissify timer, the 0600 modes of
-the three credential files, `noctalia.service`, `hyprctl configerrors`, a
+and user units, `mpd`/`mpd-mpris`/`playerctld`/the two scrobblers/the blissify
+timer, the 0600 modes of the three credential files, `noctalia.service`, `hyprctl configerrors`, a
 bounded `journalctl -b -p err` digest, and the package diff against the previous
 generation. Items it cannot check (no Hyprland session, no systemd user manager,
 a credential not created yet) are reported as skipped, not failed. It must run

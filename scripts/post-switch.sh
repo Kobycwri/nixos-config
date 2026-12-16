@@ -102,9 +102,9 @@ if [ "$user_manager" -eq 0 ]; then
 else
 	# The two scrobblers are deliberately inactive until their credential file
 	# exists (home/programs/music.nix makes systemd skip them), so a missing or
-	# empty file is a skip, not a failure. mpd and the analysis timer have no
-	# such precondition and are expected to be up.
-	for unit in mpd listenbrainz-mpd mpdscribble blissify-analyze.timer; do
+	# empty file is a skip, not a failure. mpd, mpd-mpris, playerctld and the
+	# analysis timer have no such precondition and are expected to be up.
+	for unit in mpd mpd-mpris playerctld listenbrainz-mpd mpdscribble blissify-analyze.timer; do
 		case $unit in
 		listenbrainz-mpd) cred="${XDG_CONFIG_HOME:-$HOME/.config}/listenbrainz-mpd/token" ;;
 		mpdscribble) cred="${XDG_CONFIG_HOME:-$HOME/.config}/mpdscribble/lastfm-password" ;;

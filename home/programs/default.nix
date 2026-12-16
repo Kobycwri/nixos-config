@@ -25,6 +25,20 @@
     (writeShellScriptBin "hyprpolkitagent" ''
       exec ${hyprpolkitagent}/libexec/hyprpolkitagent
     '')
+    # systemd's run0 (and so the sudo shim) starts `pkttyagent --fallback` when
+    # it runs in a terminal. --fallback tells polkit to ignore the terminal
+    # agent while the session's GUI agent (hyprpolkitagent) is registered, so
+    # the prompt opens as a window. Dropping that one argument lets the
+    # terminal agent answer the request instead; systemd only starts it when
+    # there is a controlling terminal, so GUI-launched prompts still go to
+    # hyprpolkitagent.
+    (writeShellScriptBin "pkttyagent" ''
+      args=()
+      for arg in "$@"; do
+        [ "$arg" = "--fallback" ] || args+=("$arg")
+      done
+      exec ${polkit.bin}/bin/pkttyagent "''${args[@]}"
+    '')
     # notify-send, for theclicker-toggle.sh's started/stopped feedback and the
     # screenshot scripts' saved/failed notices.
     libnotify
@@ -34,6 +48,10 @@
     grimblast
     slurp
     wayfreeze
+    # Hyprland's Lua config merges ~/.Xresources into Xwayland and sets the X11
+    # root cursor (cursor theme and size for Steam) on start and config reload.
+    xrdb
+    xsetroot
     wiremix
     wl-gammarelay-rs
     rayburst

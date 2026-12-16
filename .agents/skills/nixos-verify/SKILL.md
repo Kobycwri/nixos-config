@@ -20,9 +20,10 @@ description: >
 ./scripts/check.sh --only monitor  # one stage, then stop
 ```
 
-Stages are `scripts`, `keybinds`, `monitor`, `format`, `eval`, `warnings`,
-`checks` and `dry-build`; the run ends with a `== timings ==` list so the
-repeated evaluations and the two expensive checks are visible. `--only` is for
+Stages are `scripts` (syntax checks plus `test-scripts.sh`), `keybinds`,
+`monitor`, `format`, `eval`, `warnings`, `checks` and `dry-build`; the run ends
+with a `== timings ==` list so the repeated evaluations and the two expensive
+checks are visible. `--only` is for
 narrowing a failure, not for finishing a task: the default run is complete.
 
 CI runs `nix develop .#ci --command ./scripts/check.sh --ci --strict`; that is
@@ -84,8 +85,8 @@ is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
   own `nixpkgs`; never fails.
 - `./scripts/test-scripts.sh` — plain-bash tests for the logic and static lists
   that have no Nix check: the tag cleaners, `png_complete`, the sandbox share
-  parser, the wrapper's unsetenv list and the seccomp denies. Run it after
-  touching those; it is not wired into `check.sh` yet.
+  parser, the wrapper's unsetenv list and the seccomp denies. The `scripts`
+  stage of `check.sh` runs it; it can also be run alone after touching those.
 - `./scripts/check-docs.sh` — fails when README.md no longer names a script or
   skill; the `check.sh` flag comparison is advisory.
 - `./scripts/check-sandbox.sh` — host only: a read-only `/` and the installed

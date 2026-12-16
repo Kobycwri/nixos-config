@@ -74,6 +74,9 @@ refused "/" /
 refused "\$HOME" "$HOME"
 refused "/run" /run
 refused "FREEBUFF_BOX_SHARE=\$HOME" "$root" "FREEBUFF_BOX_SHARE=$HOME"
+refused "FREEBUFF_BOX_SHARE=/" "$root" "FREEBUFF_BOX_SHARE=/"
+refused "FREEBUFF_BOX_SHARE=/run" "$root" "FREEBUFF_BOX_SHARE=/run"
+refused "FREEBUFF_BOX_SHARE=/tmp" "$root" "FREEBUFF_BOX_SHARE=/tmp"
 
 echo "== $passed passed, $failed failed =="
 [ "$failed" -eq 0 ]

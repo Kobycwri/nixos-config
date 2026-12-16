@@ -16,9 +16,24 @@
 # purpose: it declares those readonly, and `local` on a readonly global is a
 # runtime error. scripts/test-scripts.sh runs this function beside those names
 # to keep the clash from coming back.
+# True when `share` is `/`, or equals or is an ancestor of `path`. The
+# trailing-slash case pattern alone misses `/` (it becomes `//*`), so `/` is
+# handled first.
+share_covers() {
+	local share=$1 path=$2
+	if [ "$share" = "/" ]; then
+		return 0
+	fi
+	case "$path" in
+	"$share" | "$share"/*) return 0 ;;
+	esac
+	return 1
+}
+
 parse_shares() {
 	local spec=$1 home=$2 box_home=$3 state=$4
 	local -a requested
+	local -a masked=(/run /tmp /var/tmp /mnt /media /root /srv)
 	local requested share hidden
 
 	shares=()
@@ -38,13 +53,24 @@ parse_shares() {
 			printf '[freebuff-box] FREEBUFF_BOX_SHARE: not a directory: %s\n' "$share" >&2
 			return 2
 		fi
+		if [ "$share" = "/" ]; then
+			printf '[freebuff-box] refusing to share /: it contains every masked path\n' >&2
+			return 2
+		fi
 		for hidden in "$home" "$box_home" "$state"; do
-			case "${hidden}/" in
-			"${share}"/*)
+			if share_covers "$share" "$hidden"; then
 				printf '[freebuff-box] refusing to share %s: it contains %s\n' "$share" "$hidden" >&2
 				return 2
-				;;
-			esac
+			fi
+		done
+		# The wrapper masks these trees before the share binds run, so sharing
+		# one (or an ancestor) would put the host tree back over its tmpfs.
+		# Keep this list in sync with the masked paths in freebuff-box.sh.
+		for hidden in "${masked[@]}"; do
+			if share_covers "$share" "$hidden"; then
+				printf '[freebuff-box] refusing to share %s: it contains the masked path %s\n' "$share" "$hidden" >&2
+				return 2
+			fi
 		done
 		shares+=("$share")
 		share_args+=(--bind "$share" "$share")

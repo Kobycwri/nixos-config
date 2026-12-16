@@ -18,6 +18,11 @@
   # by the shim, which installs a `sudo` that just execs run0, so a script or a
   # habit that types sudo still works. The module asserts the two go together:
   # the shim cannot be enabled while real sudo or sudo-rs is.
+  #
+  # From a terminal, run0 starts pkttyagent --fallback, which loses to the
+  # session's GUI agent and opens a window. The pkttyagent wrapper in
+  # home/programs/default.nix drops --fallback, so the prompt stays on the
+  # terminal instead.
   security.run0 = {
     enable = true;
     sudo-shim.enable = true;

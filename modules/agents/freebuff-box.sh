@@ -20,8 +20,8 @@
 # FREEBUFF_BOX_SHARE holds whitespace-separated absolute paths (newlines are
 # whitespace too; a path containing a space cannot be expressed), each bound
 # read-write in addition to the project directory. Nothing is shared unless it
-# is named, and a path that would put the home tree, the sandbox home or
-# freebuff's own state back within reach is refused.
+# is named, and a path that is /, or that would put the home tree, the sandbox
+# home, freebuff's own state or a masked root back within reach, is refused.
 #
 # On top of the namespaces, bwrap installs a seccomp deny-list (compiled from
 # seccomp-filter.c) in the sandboxed process just before it execs freebuff. It

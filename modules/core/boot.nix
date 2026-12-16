@@ -1,5 +1,5 @@
-# Boot: systemd-boot, the CachyOS kernel and this machine's sysctl tuning.
-# The kernel comes from the `chaotic` input (nixpkgs has no
+# Boot: systemd-boot, the CachyOS kernel, sysctl tuning and the sched-ext CPU
+# scheduler. The kernel comes from the `chaotic` input (nixpkgs has no
 # `linuxPackages_cachyos`), and BBR3 congestion control is one of its features.
 {pkgs, ...}: {
   boot = {
@@ -31,5 +31,13 @@
       "vm.page-cluster" = 0;
       "vm.swappiness" = 100;
     };
+  };
+
+  # scx_lavd: a latency-aware sched-ext scheduler for games, audio and desktop
+  # work. scx_loader starts it on boot; the kernel falls back to its default
+  # scheduler if scx_lavd stops.
+  services.scx-loader = {
+    enable = true;
+    config.default_sched = "scx_lavd";
   };
 }

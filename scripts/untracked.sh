@@ -53,6 +53,9 @@ unmark_intent_files() {
 		# Stage 0 only: a conflicted path has three entries and is not ours to
 		# touch. An entry that has gone means someone else removed it already.
 		blob=$(git ls-files --stage -- "$f" | awk '$3 == 0 { print $2; exit }')
+		# Gone from the index already (removed by another agent): nothing to
+		# unmark and nothing to report.
+		[ -n "$blob" ] || continue
 		if [ "$blob" != "$empty" ]; then
 			echo "leaving $f staged: its index entry is not the intent-to-add mark this run made" >&2
 			continue

@@ -10,8 +10,8 @@
 #
 #   ./scripts/test-scripts.sh
 #
-# Plain bash, no test framework. Run standalone for now; wire it into
-# `check.sh --fast` once it has stayed green for a while.
+# Plain bash, no test framework. `check.sh` runs it in its scripts stage; it
+# can also be run alone.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -108,6 +108,10 @@ expect_fail "shares: \$HOME is refused" parse_shares "$work/home" "$work/home" "
 expect_fail "shares: ancestor of \$HOME is refused" parse_shares "$work" "$work/home" "$work/sandbox" "$work/state"
 expect_fail 'shares: sandbox home is refused' parse_shares "$work/sandbox" "$work/home" "$work/sandbox" "$work/state"
 expect_fail 'shares: freebuff state is refused' parse_shares "$work/state" "$work/home" "$work/sandbox" "$work/state"
+expect_fail 'shares: / is refused' parse_shares / "$work/home" "$work/sandbox" "$work/state"
+expect_fail 'shares: /run is refused' parse_shares /run "$work/home" "$work/sandbox" "$work/state"
+expect_fail 'shares: /tmp is refused' parse_shares /tmp "$work/home" "$work/sandbox" "$work/state"
+expect_fail 'shares: ancestor of a masked root is refused' parse_shares /var "$work/home" "$work/sandbox" "$work/state"
 
 # The wrapper declares these three readonly, so a `local` of the same name
 # inside the function fails at runtime. Sourcing alone cannot show that: the

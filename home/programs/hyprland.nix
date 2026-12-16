@@ -7,7 +7,7 @@
 # Locking and idling are Noctalia's (home/programs/noctalia.nix): it owns the
 # idle timer and the lock surface and locks on logind's PrepareForSleep, so
 # there is no separate hypridle/hyprlock pair to keep in step with it.
-_: {
+{config, ...}: {
   # Home-manager defaults to graphical-session.target. Hyprland creates
   # hyprland-session.target, and the user units below (Noctalia) need to start
   # after the compositor is actually up, not just after login.
@@ -19,13 +19,16 @@ _: {
     portalPackage = null;
     configType = "lua";
 
-    extraConfig = builtins.readFile ./extra/hyprland.lua;
+    # The XWayland root-cursor fix in the Lua needs the cursor file and the
+    # nominal size; both come from stylix so a theme change cannot make the
+    # xsetroot path stale.
+    extraConfig =
+      builtins.replaceStrings
+      ["@cursor_path@" "@cursor_size@"]
+      [
+        "${config.home.homeDirectory}/.icons/${config.stylix.cursor.name}/cursors/left_ptr"
+        (toString config.stylix.cursor.size)
+      ]
+      (builtins.readFile ./extra/hyprland.lua);
   };
-
-  # Make Hyprland draw its own cursor (resize borders, cursor-shape-v1 clients)
-  # from the hyprcursor theme at the logical size stylix.cursor.size (24),
-  # scaled by the output. Without this it falls back to Xcursor and reads
-  # XCURSOR_SIZE instead; keeping both on 24 avoids cursors that are 1.5x too
-  # big on this output's scale.
-  home.pointerCursor.hyprcursor.enable = true;
 }

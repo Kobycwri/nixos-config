@@ -51,7 +51,7 @@ it cannot prove a unit started or a keybind fired.
 - `./scripts/check-lock-inputs.sh` — which inputs pin their own nixpkgs.
 - `./scripts/pty-run.sh --plain` — programs that need a terminal.
 - `./scripts/test-scripts.sh` — pure logic and static lists (tag cleaners, PNG
-  check, share parser, wrapper unsetenv/seccomp); run it when touching those.
+  check, share parser, wrapper unsetenv/seccomp); `check.sh` runs it too.
 - `./scripts/check-docs.sh` — README/skill drift; advisory.
 - `./scripts/post-switch.sh` / `./scripts/check-sandbox.sh` — host only.
 
