@@ -5,6 +5,10 @@
 _: {
   networking.hostName = "nixos";
 
+  # The address is static and IPv6 comes from router advertisements, so boot
+  # does not need systemd-networkd-wait-online.
+  systemd.network.wait-online.enable = false;
+
   systemd.network.networks."10-enp34s0" = {
     matchConfig.Name = "enp34s0";
     address = ["192.168.0.136/22"];

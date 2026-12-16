@@ -42,4 +42,8 @@
   # describes the hardware itself. CPU microcode updates are on by default in
   # nixpkgs; stated explicitly because they matter for this CPU's errata.
   hardware.cpu.amd.updateMicrocode = true;
+
+  # NVMe disks need no I/O reordering: the `none` scheduler removes the
+  # software scheduler overhead. Other disks keep the kernel default.
+  hardware.block.scheduler."nvme[0-9]*" = "none";
 }

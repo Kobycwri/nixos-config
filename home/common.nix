@@ -20,6 +20,11 @@
     # Enable programs and services defined in home-manager modules.
     stateVersion = "26.05";
 
+    # Move an existing real file to <name>.backup before linking a managed file
+    # in its place, instead of aborting activation. Apps such as Noctalia rewrite
+    # their config, so a switch can hit a collision.
+    backupFileExtension = "backup";
+
     # Flake packages with no NixOS module to install them go here, so only
     # this user gets them and they follow the flake input's pin.
     packages = [

@@ -12,6 +12,8 @@
         editor = false;
       };
       efi.canTouchEfiVariables = true;
+      # Seconds the systemd-boot menu waits before booting the default entry.
+      timeout = 2;
     };
 
     kernelPackages = pkgs.linuxPackages_cachyos;
@@ -19,7 +21,10 @@
     # zram is the only swap device and already compresses pages. The CachyOS
     # kernel defaults zswap on, which would compress pages once before zram
     # compresses them again and keep zram from being used effectively.
-    kernelParams = ["zswap.enabled=0"];
+    # nowatchdog turns off the NMI watchdog (it permanently holds a hardware
+    # performance counter) and the timer lockup detector. A hung system then
+    # gives no lockup warning or stack trace; remove it to debug a lockup.
+    kernelParams = ["zswap.enabled=0" "nowatchdog"];
 
     kernel.sysctl = {
       "kernel.sysrq" = 0;

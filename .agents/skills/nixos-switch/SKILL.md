@@ -29,12 +29,13 @@ nixos-rebuild --elevate=run0 switch --flake .#nixos
 `post-switch.sh` reports the login shell against `/etc/shells`, failed system
 and user units, `mpd`/`mpd-mpris`/`playerctld`/the two scrobblers/the blissify
 timer, the 0600 modes of the three credential files, `noctalia.service`, `hyprctl configerrors`, a
-bounded `journalctl -b -p err` digest, and the package diff against the previous
-generation. Items it cannot check (no Hyprland session, no systemd user manager,
-a credential not created yet) are reported as skipped, not failed. It must run
-on the host: without a system bus (inside `freebuff-box`) it exits 2 instead of
-letting empty skips read as a pass. The journal digest is advisory: expected
-boot errors should not fail the switch.
+warning when the loaded NVIDIA kernel module differs from the current system's
+(reboot needed), a bounded `journalctl -b -p err` digest, and the package diff
+against the previous generation. Items it cannot check (no Hyprland session, no
+systemd user manager, a credential not created yet) are reported as skipped,
+not failed. It must run on the host: without a system bus (inside `freebuff-box`)
+it exits 2 instead of letting empty skips read as a pass. The NVIDIA warning and
+journal digest are advisory: expected boot errors should not fail the switch.
 
 A number in that diff is not automatically a problem — a nixpkgs bump moves
 hundreds of paths. What matters is a *named* package you expected appearing as
@@ -46,10 +47,10 @@ hundreds of paths. What matters is a *named* package you expected appearing as
   same holds for root when `run0` starts `nu`: the banner default is off
   system-wide (`programs.nushell.interactiveShellInit`), not only in this
   user's config. Root's very first shell still prints nushell's one-time
-  "config file created" lines. Older generations moved `~/.config/nushell/*.nu`
-  aside as `*.bak` when the module took those files over;
-  `backupFileExtension` is gone now, so a collision aborts activation instead.
-  An OLD session keeps the old shell until it is restarted.
+  "config file created" lines.   Older generations moved `~/.config/nushell/*.nu`
+  aside as `*.bak` when the module took those files over; `home.backupFileExtension`
+  is `"backup"` now, so a colliding real file is moved to `*.backup` instead of
+  aborting activation. An OLD session keeps the old shell until it is restarted.
 - **Noctalia**: `systemctl --user status noctalia` is `active (running)` and it
   survives `systemctl --user restart noctalia`; the bar and the lock screen come
   back without a relogin.

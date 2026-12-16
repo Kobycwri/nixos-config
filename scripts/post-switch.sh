@@ -12,18 +12,23 @@
 #   ./scripts/post-switch.sh
 #
 # Host only: it reads the host's systemd, journal and real home directory.
-# Exit status: 0 every check passed, 1 a check failed, 2 it could not run here
-# (no system bus, e.g. inside the agent sandbox). Checks that cannot run (no
-# Hyprland session, no systemd user manager) are reported as skipped instead of
-# failing.
+# Exit status: 0 every check passed (warnings are advisory), 1 a check failed,
+# 2 it could not run here (no system bus, e.g. inside the agent sandbox).
+# Checks that cannot run (no Hyprland session, no systemd user manager) are
+# reported as skipped instead of failing.
 set -euo pipefail
 
 failed=0
+warned=0
 
 pass() { printf 'ok    %s\n' "$1"; }
 fail() {
 	printf 'FAIL  %s\n' "$1"
 	failed=1
+}
+warn() {
+	printf 'warn  %s\n' "$1"
+	warned=1
 }
 skip() { printf 'skip  %s (%s)\n' "$1" "$2"; }
 note() { printf 'note  %s\n' "$1"; }
@@ -172,6 +177,33 @@ else
 	fi
 fi
 
+echo "== nvidia driver =="
+# A switch that bumps the NVIDIA driver updates the userspace libraries at
+# once, but the old kernel module stays loaded until the next reboot; new GPU
+# clients then fail with "NVRM: API mismatch". Compare the loaded module with
+# the module file of the current system generation. Advisory: the switch is
+# fine, the fix is a reboot.
+if [ ! -r /sys/module/nvidia/version ]; then
+	skip "nvidia driver" "nvidia kernel module is not loaded"
+elif ! command -v modinfo >/dev/null 2>&1; then
+	skip "nvidia driver" "modinfo is not on PATH"
+else
+	loaded=$(cat /sys/module/nvidia/version)
+	modules_dir="/run/current-system/kernel-modules/lib/modules/$(uname -r)"
+	module=$(find "$modules_dir" \
+		\( -name 'nvidia.ko' -o -name 'nvidia.ko.zst' -o -name 'nvidia.ko.xz' -o -name 'nvidia.ko.gz' \) \
+		-print -quit 2>/dev/null || true)
+	if [ -z "$module" ]; then
+		warn "no NVIDIA module for kernel $(uname -r) in the current system; reboot to load the new kernel and driver"
+	elif ! built=$(modinfo -F version "$module" 2>/dev/null) || [ -z "$built" ]; then
+		skip "nvidia driver" "could not read the module version from $module"
+	elif [ "$built" = "$loaded" ]; then
+		pass "nvidia kernel module $loaded matches the current system"
+	else
+		warn "loaded NVIDIA kernel module $loaded differs from $built in the current system; reboot before starting GPU apps"
+	fi
+fi
+
 echo "== journal errors =="
 # Advisory: boot-time errors include expected ones (for example a unit that
 # starts before its device), so this reports a bounded digest instead of failing
@@ -224,4 +256,8 @@ if [ "$failed" -ne 0 ]; then
 	exit 1
 fi
 
-echo "== switched state looks correct =="
+if [ "$warned" -ne 0 ]; then
+	echo "== checks passed with warnings above =="
+else
+	echo "== switched state looks correct =="
+fi

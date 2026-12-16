@@ -16,7 +16,7 @@ flake.nix                     inputs, nixosConfigurations.nixos, repo tooling
 └── hosts/nixos/              everything tied to this machine
     ├── hardware.nix          disks, UUIDs, kernel modules
     ├── filesystems.nix       Btrfs options, zram, scrub
-    ├── network.nix           hostname, interface, static address, DNS
+    ├── network.nix           hostname, interface, static address, DNS, no wait-online
     ├── peripherals.nix       C-Media DAC rules, gaming-mouse access
     ├── platform.nix          the architecture (read by flake.nix too)
     ├── home-manager.nix      attaches home/nixos.nix to user `main`
@@ -78,9 +78,10 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, Nix GC headroom (`min-free`/`max-free`), journald 1 GiB cap, base packages, the `access-tokens.conf` include |
 | `hosts/nixos/default.nix` | host assembly; nix-daemon runs at nice 10 so rebuilds yield to interactive work; CUDA built for the GPU's single compute capability (7.5), not nixpkgs' ten-architecture default |
 | `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule |
-| `modules/core/boot.nix` | systemd-boot, CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0`, sched-ext CPU scheduler (`scx_lavd`) |
+| `hosts/nixos/hardware.nix` | disks and UUIDs, kernel modules, microcode, NVMe `none` I/O scheduler |
+| `modules/core/boot.nix` | systemd-boot (2 s menu timeout), CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0`, `nowatchdog`, sched-ext CPU scheduler (`scx_lavd`) |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
-| `modules/core/networking.nix` | networkd/resolved policy; addresses live in the host |
+| `modules/core/networking.nix` | networkd/resolved policy; addresses and wait-online live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups; `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
 | `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit |
@@ -93,7 +94,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
-| `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories (managed `user-dirs.dirs` replaces an existing file) |
+| `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
 | `home/programs/default.nix` | desktop apps, foot settings, bat/yazi/lazygit, mpv, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `freebuff-music` to launch `freebuff` with the music directories shared |
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size |
@@ -347,9 +348,9 @@ nix run .#check             # from inside the repository
 
 # Read-only check of what a switch should have produced: login shell vs
 # /etc/shells, failed system and user units, the media units, credential file
-# modes, noctalia.service, hyprctl configerrors, a bounded journal digest, and
-# the package diff against the previous generation (host only; exits 2 when
-# there is no system bus)
+# modes, noctalia.service, hyprctl configerrors, an NVIDIA kernel-module
+# version warning, a bounded journal digest, and the package diff against the
+# previous generation (host only; exits 2 when there is no system bus)
 ./scripts/post-switch.sh
 
 # Pure logic of the scripts and the sandbox wrapper's static lists: tag
