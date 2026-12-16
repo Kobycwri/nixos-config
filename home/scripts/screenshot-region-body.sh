@@ -26,7 +26,9 @@
 # shellcheck source=home/scripts/screenshot-common.sh
 . "$WAYFREEZE_SCRIPT_DIR/screenshot-common.sh"
 
-GEOM=$(slurp) || GEOM=
+# slurp reads XCURSOR_SIZE itself; 36 restores the larger selector cursor
+# without exporting it to XWayland clients as the old session-wide override did.
+GEOM=$(XCURSOR_SIZE=36 slurp) || GEOM=
 [ -n "$GEOM" ] || exit 0
 
 mkdir -p "$screenshot_dir" || exit 1

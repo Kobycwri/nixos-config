@@ -84,7 +84,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups; `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
 | `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit |
-| `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), Rose Pine icon and cursor themes, fonts (shared with the standalone home profile) |
+| `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), Rose Pine icons, Catppuccin Mocha Mauve cursors, fonts (shared with the standalone home profile) |
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |

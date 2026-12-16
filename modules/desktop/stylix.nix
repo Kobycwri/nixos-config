@@ -1,20 +1,10 @@
-# The stylix settings themselves: one base16 palette (Rose Pine), matching
-# icons and cursors, and fonts. This is a plain module without any NixOS-only
-# options, so both the system (through themes.nix) and the standalone home
-# profile in flake.nix import it: stylix defines the same options in its NixOS
-# and home modules, so importing one file keeps the two from drifting apart.
-{pkgs, ...}: let
-  # rose-pine-cursor ships the XCursor theme as BreezeX-RosePine-Linux, while
-  # rose-pine-hyprcursor ships only the Hyprland format under its own name.
-  # Merge them into one theme directory so stylix.cursor can name a single
-  # theme for XCURSOR_THEME, GTK/XWayland and HYPRCURSOR_THEME.
-  rosePineCursors = pkgs.runCommandLocal "rose-pine-cursors" {} ''
-    mkdir -p $out/share/icons/rose-pine-cursors
-    cp -r ${pkgs.rose-pine-cursor}/share/icons/BreezeX-RosePine-Linux/. $out/share/icons/rose-pine-cursors/
-    cp -r ${pkgs.rose-pine-hyprcursor}/share/icons/rose-pine-hyprcursor/hyprcursors $out/share/icons/rose-pine-cursors/
-    sed 's/^name = .*/name = rose-pine-cursors/' ${pkgs.rose-pine-hyprcursor}/share/icons/rose-pine-hyprcursor/manifest.hl > $out/share/icons/rose-pine-cursors/manifest.hl
-  '';
-in {
+# The stylix settings themselves: one base16 palette (Rose Pine), Rose Pine
+# icons, Catppuccin Mocha Mauve cursors and fonts. This is a plain module
+# without any NixOS-only options, so both the system (through themes.nix) and
+# the standalone home profile in flake.nix import it: stylix defines the same
+# options in its NixOS and home modules, so importing one file keeps the two
+# from drifting apart.
+{pkgs, ...}: {
   stylix = {
     enable = true;
     autoEnable = true;
@@ -33,8 +23,8 @@ in {
     base16Scheme = ./rose-pine.yaml;
 
     cursor = {
-      package = rosePineCursors;
-      name = "rose-pine-cursors";
+      package = pkgs.catppuccin-cursors.mochaMauve;
+      name = "catppuccin-mocha-mauve-cursors";
       size = 24;
     };
 
