@@ -10,9 +10,17 @@
 #
 # The weights are deliberately not in the store (5-6 GB each, and they change
 # without this config changing), so the launcher only looks them up.
-{pkgs, ...}: {
+{pkgs, ...}: let
+  # The Nix daemon does not inherit session variables; opt this local source
+  # build in to mold. It does not preload mimalloc: that crashes nvcc's cicc.
+  moldBuild = drv:
+    drv.overrideAttrs (old: {
+      env = (old.env or {}) // {NIX_CFLAGS_LINK = "-fuse-ld=mold";};
+      nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
+    });
+in {
   home.packages = [
-    pkgs.llama-cpp-cuda
+    (moldBuild pkgs.llama-cpp-cuda)
     # On PATH as `llm`, because a model is started from a terminal rather than
     # a keybind; home/scripts/default.nix also links the same script into
     # ~/.scripts.

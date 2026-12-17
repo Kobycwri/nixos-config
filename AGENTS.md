@@ -68,6 +68,22 @@ before improvising.
 12. **Docs follow the code.** When a change alters behaviour, paths or a check,
     update `README.md` and the skill that describes it in the same change: the
     module table, the tool lists and the check flags are read as fact.
+13. **Allocators and linkers.** The session uses tuned glibc malloc
+    (`GLIBC_TUNABLES`, with `hugetlb=1` for THP in madvise mode), and the Nix
+    binary already links mimalloc. Do not add global allocator preloads,
+    permanent `LD_PRELOAD` wrappers for desktop apps, or a global stdenv/linker
+    override: changing stdenv changes every derivation hash and forces cached
+    packages to rebuild from source. For a package this repo compiles locally,
+    opt it in with `overrideAttrs` (`NIX_CFLAGS_LINK = "-fuse-ld=mold"` and
+    `pkgs.mold` in `nativeBuildInputs`), as the local packages do. Do not
+    preload mimalloc into build derivations: Nix already links it, and it
+    crashes CUDA's `cicc`. For one long allocation-heavy compile, test or data
+    command run outside Nix builds, a one-off preload is fine when it helps:
+    build the library with
+    `nix build --no-link --print-out-paths .#nixosConfigurations.nixos.pkgs.jemalloc`
+    and run `LD_PRELOAD=<out>/lib/libjemalloc.so <command>`. Mimalloc is the
+    lighter option (`pkgs.mimalloc`, `libmimalloc.so`). Never preload into
+    privileged or setuid commands.
 
 ## Several agents, one worktree
 This tree is edited by more than one agent, sometimes at the same time, and there

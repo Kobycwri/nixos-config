@@ -3,7 +3,15 @@
   pkgs,
   inputs,
   ...
-}: {
+}: let
+  # yapfast has no binary cache and compiles here; opt it in to mold without
+  # changing nixpkgs' stdenv.
+  moldBuild = drv:
+    drv.overrideAttrs (old: {
+      env = (old.env or {}) // {NIX_CFLAGS_LINK = "-fuse-ld=mold";};
+      nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
+    });
+in {
   # Write ~/.config/user-dirs.dirs with the standard XDG folders and create
   # any that are missing. Existing directories stay as they are. Every folder
   # uses the home-manager default path: Desktop, Documents, Downloads, Music,
@@ -29,7 +37,7 @@
     # this user gets them and they follow the flake input's pin.
     packages = [
       # Upstream already builds against its bundled AWS-LC with cmake.
-      inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default
+      (moldBuild inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default)
     ];
   };
 }

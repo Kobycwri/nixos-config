@@ -36,6 +36,16 @@
       "vm.page-cluster" = 0;
       "vm.swappiness" = 100;
     };
+
+    # Transparent Huge Pages in madvise mode only: "always" inflates resident
+    # memory and compaction work. glibc.malloc.hugetlb=1 in the session then
+    # marks malloc heap memory with MADV_HUGEPAGE, so only opt-in memory gets
+    # huge pages. The sysfs writer applies both values once the kernel exposes
+    # them.
+    kernel.sysfs.kernel.mm.transparent_hugepage = {
+      enabled = "madvise";
+      defrag = "defer+madvise";
+    };
   };
 
   # scx_bpfland: a responsiveness-focused sched-ext scheduler that favours

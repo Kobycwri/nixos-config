@@ -6,27 +6,9 @@
   pkgs,
   lib,
   ...
-}: let
-  # The nixpkgs Zed build links glibc malloc, which keeps freed memory in
-  # per-thread arenas after Rust worker threads pass buffers to the main thread
-  # (zed#59107). Preload jemalloc to avoid that; it returns the pages to the OS.
-  zedPackage = pkgs.symlinkJoin {
-    name = "zed-editor-jemalloc-${pkgs.zed-editor.version}";
-    pname = "zed-editor";
-    version = pkgs.zed-editor.version;
-    meta = pkgs.zed-editor.meta // {outputsToInstall = ["out"];};
-    paths = [pkgs.zed-editor];
-    nativeBuildInputs = [pkgs.makeWrapper];
-    postBuild = ''
-      rm $out/bin/zeditor
-      makeWrapper ${pkgs.zed-editor}/bin/zeditor $out/bin/zeditor \
-        --set-default LD_PRELOAD "${pkgs.jemalloc}/lib/libjemalloc.so"
-    '';
-  };
-in {
+}: {
   programs.zed-editor = {
     enable = true;
-    package = zedPackage;
     # Put `zeditor --wait` in EDITOR and VISUAL, so CLI tools such as git open
     # files in Zed and wait until the editor closes them.
     defaultEditor = true;

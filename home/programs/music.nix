@@ -17,13 +17,22 @@
   tokenFile = "${config.xdg.configHome}/listenbrainz-mpd/token";
   lastfmPasswordFile = "${config.xdg.configHome}/mpdscribble/lastfm-password";
 
+  # These packages compile locally, and the Nix daemon does not inherit the
+  # session's NIX_CFLAGS_LINK, so opt their derivations in to mold. This does
+  # not change nixpkgs' stdenv, so cached packages keep their substitutes.
+  moldBuild = drv:
+    drv.overrideAttrs (old: {
+      env = (old.env or {}) // {NIX_CFLAGS_LINK = "-fuse-ld=mold";};
+      nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
+    });
+
   # blissify is not in nixpkgs (the `bliss` package there is the graph
   # automorphism tool), and its C dependencies are why it cannot be fetched as
   # a prebuilt binary. 0.6.2 moved to bliss-audio 0.14 / ffmpeg-next 9.1,
   # which matches nixpkgs' ffmpeg_9; 0.6.0 and 0.6.1 required ffmpeg-next 8.0,
   # which did not compile against the FFmpeg 8.1 headers, so 0.5.6 was held
   # until 0.6.2 fixed that dependency.
-  blissify = pkgs.rustPlatform.buildRustPackage rec {
+  blissify = moldBuild (pkgs.rustPlatform.buildRustPackage rec {
     pname = "blissify";
     version = "0.6.2";
     src = pkgs.fetchCrate {
@@ -42,7 +51,7 @@
       license = lib.licenses.gpl3Only;
       mainProgram = "blissify";
     };
-  };
+  });
 in {
   services = {
     mpd = {
@@ -72,9 +81,9 @@ in {
       # second play is never submitted while mpdscribble scrobbles it. The
       # patch adds mpdscribble's repeated-song heuristic; drop it once upstream
       # handles restarts.
-      package = pkgs.listenbrainz-mpd.overrideAttrs (old: {
+      package = moldBuild (pkgs.listenbrainz-mpd.overrideAttrs (old: {
         patches = (old.patches or []) ++ [./listenbrainz-mpd-restart.patch];
-      });
+      }));
       settings.submission.token_file = tokenFile;
     };
 

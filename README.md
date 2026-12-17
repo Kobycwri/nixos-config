@@ -75,11 +75,11 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 
 | File | Contents |
 | --- | --- |
-| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, Nix GC headroom (`min-free`/`max-free`), journald 1 GiB cap, base packages, the `access-tokens.conf` include |
+| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, Nix GC headroom (`min-free`/`max-free`), journald 1 GiB cap, glibc malloc session tuning (4 arenas, fixed 128 KiB thresholds, THP via `hugetlb=1`), mold for user-session compiles (local Nix source builds opt in per derivation), base packages, the `access-tokens.conf` include |
 | `hosts/nixos/default.nix` | host assembly; nix-daemon runs at nice 10 so rebuilds yield to interactive work; CUDA built for the GPU's single compute capability (7.5), not nixpkgs' ten-architecture default |
 | `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule |
 | `hosts/nixos/hardware.nix` | disks and UUIDs, kernel modules, microcode, NVMe `none` I/O scheduler |
-| `modules/core/boot.nix` | systemd-boot (2 s menu timeout), CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0`, `nowatchdog`, sched-ext CPU scheduler (`scx_bpfland`) |
+| `modules/core/boot.nix` | systemd-boot (2 s menu timeout), CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0`, `nowatchdog`, THP `madvise`/`defer+madvise`, sched-ext CPU scheduler (`scx_bpfland`) |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy and nftables as the firewall backend; addresses and wait-online live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
@@ -95,15 +95,22 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
-| `home/programs/default.nix` | desktop apps (GIMP and Krita wrapped to preload jemalloc), foot settings, bat/yazi/lazygit, mpv, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
+| `home/programs/default.nix` | desktop apps, foot settings, bat/yazi/lazygit, mpv, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `freebuff-music` to launch `freebuff` with the music directories shared |
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit); readline text shortcuts, apps launched as systemd user services, tinted notification icons, clipboard image action opens swappy |
-| `home/programs/coding.nix` | Zed (wrapped to preload jemalloc) plus its language servers and terminal tools; `zeditor --wait` as the default CLI editor |
+| `home/programs/coding.nix` | Zed plus its language servers and terminal tools; `zeditor --wait` as the default CLI editor |
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
 | `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint (the AcoustID key is read from `~/.config/beets/acoustid-key`, outside the store) and fetches cover art into `~/Music`, `music-retag` to re-match what an earlier import left untagged, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue, and a local patch that makes `listenbrainz-mpd` count a restart after pause as a new listen, matching `mpdscribble` |
+
+The packages this repository builds from source on this machine
+(`llama-cpp-cuda`, `blissify`, the patched `listenbrainz-mpd`, `quadra`,
+`nightcap-android` and `yapfast`) opt in to mold in their own derivations. This
+avoids a global stdenv/linker override, which would change every derivation hash
+and lose cache.nixos.org substitutes. Nix itself already links mimalloc; it is
+not preloaded into build derivations because that crashes CUDA's `cicc`.
 
 ## Inputs
 
