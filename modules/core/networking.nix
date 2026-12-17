@@ -12,6 +12,10 @@ _: {
     # "enabled" rather than the default "default": this host always uses
     # privacy addresses.
     tempAddresses = "enabled";
+    # Use nftables as the backend of the built-in stateful firewall
+    # (networking.firewall stays on by default). No Docker or libvirt here,
+    # so nothing depends on iptables.
+    nftables.enable = true;
   };
 
   services.resolved.enable = true;
