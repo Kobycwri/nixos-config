@@ -1,5 +1,5 @@
 # Peripherals attached to this machine: the C-Media USB DAC and the gaming
-# mouse. Both rules name vendor/product IDs, so they belong to the host rather
+# mouse. All rules name vendor/product IDs, so they belong to the host rather
 # than to modules/desktop or modules/gaming.
 #
 # The DAC reports a hardware mixer that does not work, so WirePlumber's
@@ -16,6 +16,20 @@
 # to alsamixer, and 44% on the scale actually looked at is -21.3 dB (which
 # amixer in turn calls 25%).
 {pkgs, ...}: {
+  # The mouse reports high-resolution wheel events, and small reverse movements
+  # between detents cause scroll bounce-back in applications. Drop the
+  # high-resolution wheel event codes so each detent is one normal wheel event.
+  # libinput reads its quirks only when a session starts, so a rebuild takes
+  # effect after a relogin (or a compositor restart).
+  environment.etc."libinput/local-overrides.quirks".text = ''
+    [USB GAMING MOUSE wheel]
+    MatchBus=usb
+    MatchUdevType=mouse
+    MatchVendor=0x18F8
+    MatchProduct=0x1286
+    AttrEventCode=-REL_WHEEL_HI_RES;-REL_HWHEEL_HI_RES;
+  '';
+
   # Runs when udev sees the card, so a replug is covered as well as a boot. The
   # udev rule fires as soon as the card device exists, which can be before ALSA
   # has created the mixer controls, so a single amixer call sometimes fails and

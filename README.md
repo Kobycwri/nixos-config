@@ -17,7 +17,7 @@ flake.nix                     inputs, nixosConfigurations.nixos, repo tooling
     ├── hardware.nix          disks, UUIDs, kernel modules
     ├── filesystems.nix       Btrfs options, zram, scrub
     ├── network.nix           hostname, interface, static address, DNS, no wait-online
-    ├── peripherals.nix       C-Media DAC rules, gaming-mouse access
+    ├── peripherals.nix       C-Media DAC rules, gaming-mouse access and wheel quirk
     ├── platform.nix          the architecture (read by flake.nix too)
     ├── home-manager.nix      attaches home/nixos.nix to user `main`
     └── default.nix           imports the groups below
@@ -77,7 +77,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | --- | --- |
 | `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, Nix GC headroom (`min-free`/`max-free`), journald 1 GiB cap, glibc malloc session tuning (8 arenas, fixed 128 KiB thresholds, THP via `hugetlb=1`), mold for user-session compiles (local Nix source builds opt in per derivation and use a 32 KiB tcache during the build), base packages, the `access-tokens.conf` include |
 | `hosts/nixos/default.nix` | host assembly; nix-daemon runs at nice 10 so rebuilds yield to interactive work; CUDA built for the GPU's single compute capability (7.5), not nixpkgs' ten-architecture default |
-| `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule |
+| `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule and libinput high-resolution wheel quirk |
 | `hosts/nixos/hardware.nix` | disks and UUIDs, kernel modules, microcode, NVMe `none` I/O scheduler |
 | `modules/core/boot.nix` | systemd-boot (2 s menu timeout), CachyOS kernel, BBR3 and zram sysctls, `zswap.enabled=0`, `nowatchdog`, THP `madvise`/`defer+madvise`, sched-ext CPU scheduler (`scx_bpfland`) |
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
