@@ -18,11 +18,17 @@
   lastfmPasswordFile = "${config.xdg.configHome}/mpdscribble/lastfm-password";
 
   # These packages compile locally, and the Nix daemon does not inherit the
-  # session's NIX_CFLAGS_LINK, so opt their derivations in to mold. This does
-  # not change nixpkgs' stdenv, so cached packages keep their substitutes.
-  moldBuild = drv:
+  # session's NIX_CFLAGS_LINK or GLIBC_TUNABLES, so opt their derivations in to
+  # mold and a 32 KiB tcache during the build. This does not change nixpkgs'
+  # stdenv, so cached packages keep their substitutes.
+  localBuild = drv:
     drv.overrideAttrs (old: {
-      env = (old.env or {}) // {NIX_CFLAGS_LINK = "-fuse-ld=mold";};
+      env =
+        (old.env or {})
+        // {
+          NIX_CFLAGS_LINK = "-fuse-ld=mold";
+          GLIBC_TUNABLES = "glibc.malloc.tcache_max=32768";
+        };
       nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
     });
 
@@ -32,7 +38,7 @@
   # which matches nixpkgs' ffmpeg_9; 0.6.0 and 0.6.1 required ffmpeg-next 8.0,
   # which did not compile against the FFmpeg 8.1 headers, so 0.5.6 was held
   # until 0.6.2 fixed that dependency.
-  blissify = moldBuild (pkgs.rustPlatform.buildRustPackage rec {
+  blissify = localBuild (pkgs.rustPlatform.buildRustPackage rec {
     pname = "blissify";
     version = "0.6.2";
     src = pkgs.fetchCrate {
@@ -81,7 +87,7 @@ in {
       # second play is never submitted while mpdscribble scrobbles it. The
       # patch adds mpdscribble's repeated-song heuristic; drop it once upstream
       # handles restarts.
-      package = moldBuild (pkgs.listenbrainz-mpd.overrideAttrs (old: {
+      package = localBuild (pkgs.listenbrainz-mpd.overrideAttrs (old: {
         patches = (old.patches or []) ++ [./listenbrainz-mpd-restart.patch];
       }));
       settings.submission.token_file = tokenFile;

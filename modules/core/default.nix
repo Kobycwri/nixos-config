@@ -50,20 +50,25 @@
   # filesystem, up to 4 GiB.
   services.journald.settings.Journal.SystemMaxUse = "1G";
 
-  # Tune glibc malloc for the user session: cap per-thread arenas at 4 (the
-  # default is one per core, so 6 on this host), keep the trim and mmap
-  # thresholds static at 128 KiB (glibc otherwise grows them dynamically, up
-  # to 64 MiB trim and 32 MiB mmap), and set hugetlb=1 so malloc marks large
-  # allocations with MADV_HUGEPAGE. THP itself stays madvise-only in boot.nix,
-  # so huge pages are used only for memory that asks for them; hugetlb=2
-  # (preallocated MAP_HUGETLB pages) is not used.
+  # Tune glibc malloc for the user session: cap per-thread arenas at 8. The
+  # glibc default on 64-bit is 8 per core, so 48 on this 6-core host; 8 gives
+  # one arena per core plus two slots of headroom without the 48-arena memory
+  # reserve. Keep the trim and mmap thresholds static at 128 KiB (glibc
+  # otherwise grows them dynamically, up to 64 MiB trim and 32 MiB mmap), and
+  # set hugetlb=1 so malloc marks large allocations with MADV_HUGEPAGE. THP
+  # itself stays madvise-only in boot.nix, so huge pages are used only for
+  # memory that asks for them; hugetlb=2 (preallocated MAP_HUGETLB pages) is
+  # not used.
   #
   # NIX_CFLAGS_LINK_<target> makes Nix's compiler wrappers use mold for
   # interactive builds. The Nix daemon does not inherit session variables:
   # cached Nix builds keep their cache hits, and the packages this repo
-  # compiles locally opt in with the same flag in their own derivations.
+  # compiles locally opt in with the same flag in their own derivations. Those
+  # local builds also set tcache_max=32 KiB in their build env (not here), so
+  # compilation gets larger per-thread caches without long-lived desktop
+  # processes retaining that memory.
   environment.sessionVariables = {
-    GLIBC_TUNABLES = "glibc.malloc.arena_max=4:glibc.malloc.trim_threshold=131072:glibc.malloc.mmap_threshold=131072:glibc.malloc.hugetlb=1";
+    GLIBC_TUNABLES = "glibc.malloc.arena_max=8:glibc.malloc.trim_threshold=131072:glibc.malloc.mmap_threshold=131072:glibc.malloc.hugetlb=1";
     "NIX_CFLAGS_LINK_${pkgs.stdenv.cc.suffixSalt}" = "-fuse-ld=mold";
   };
 

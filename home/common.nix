@@ -4,11 +4,16 @@
   inputs,
   ...
 }: let
-  # yapfast has no binary cache and compiles here; opt it in to mold without
-  # changing nixpkgs' stdenv.
-  moldBuild = drv:
+  # yapfast has no binary cache and compiles here; opt it in to mold and a
+  # 32 KiB tcache during the build without changing nixpkgs' stdenv.
+  localBuild = drv:
     drv.overrideAttrs (old: {
-      env = (old.env or {}) // {NIX_CFLAGS_LINK = "-fuse-ld=mold";};
+      env =
+        (old.env or {})
+        // {
+          NIX_CFLAGS_LINK = "-fuse-ld=mold";
+          GLIBC_TUNABLES = "glibc.malloc.tcache_max=32768";
+        };
       nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
     });
 in {
@@ -37,7 +42,7 @@ in {
     # this user gets them and they follow the flake input's pin.
     packages = [
       # Upstream already builds against its bundled AWS-LC with cmake.
-      (moldBuild inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default)
+      (localBuild inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default)
     ];
   };
 }

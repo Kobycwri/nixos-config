@@ -74,10 +74,12 @@ before improvising.
     permanent `LD_PRELOAD` wrappers for desktop apps, or a global stdenv/linker
     override: changing stdenv changes every derivation hash and forces cached
     packages to rebuild from source. For a package this repo compiles locally,
-    opt it in with `overrideAttrs` (`NIX_CFLAGS_LINK = "-fuse-ld=mold"` and
-    `pkgs.mold` in `nativeBuildInputs`), as the local packages do. Do not
-    preload mimalloc into build derivations: Nix already links it, and it
-    crashes CUDA's `cicc`. For one long allocation-heavy compile, test or data
+    opt it in with `overrideAttrs` (`NIX_CFLAGS_LINK = "-fuse-ld=mold"`,
+    `pkgs.mold` in `nativeBuildInputs`, and
+    `GLIBC_TUNABLES = "glibc.malloc.tcache_max=32768"` in the build `env`), as
+    the local packages do. Keep `tcache_max` out of the session: desktop apps
+    live long and would retain the larger caches. Do not preload mimalloc into
+    build derivations: Nix already links it, and it crashes CUDA's `cicc`. For one long allocation-heavy compile, test or data
     command run outside Nix builds, a one-off preload is fine when it helps:
     build the library with
     `nix build --no-link --print-out-paths .#nixosConfigurations.nixos.pkgs.jemalloc`

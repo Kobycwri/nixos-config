@@ -12,11 +12,16 @@
   system = pkgs.stdenv.hostPlatform.system;
 
   # Quadra and the Android nightcap compile locally; opt their derivations in
-  # to mold without changing nixpkgs' stdenv (which would invalidate every
-  # cached package).
-  moldBuild = drv:
+  # to mold and a 32 KiB tcache during the build without changing nixpkgs'
+  # stdenv (which would invalidate every cached package).
+  localBuild = drv:
     drv.overrideAttrs (old: {
-      env = (old.env or {}) // {NIX_CFLAGS_LINK = "-fuse-ld=mold";};
+      env =
+        (old.env or {})
+        // {
+          NIX_CFLAGS_LINK = "-fuse-ld=mold";
+          GLIBC_TUNABLES = "glibc.malloc.tcache_max=32768";
+        };
       nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
     });
 in {
@@ -32,13 +37,13 @@ in {
     # No Wine or winetricks: Proton (through Steam, Heroic and faugus-launcher)
     # is the only way Windows games run here. Re-add both if a plain Wine prefix
     # is ever needed; winetricks drives Wine and is useless without it.
-    (moldBuild inputs.quadra.packages.${system}.quadra)
+    (localBuild inputs.quadra.packages.${system}.quadra)
     # Both Nightcap editions. The Mac client keeps its state under
     # ~/.config/nightcap and ~/.local/share/nightcap, the Android one (binary
     # `mocktail`) under ~/.config/mocktail and ~/.local/share/mocktail, so the
     # two can be installed and run side by side.
     inputs.nightcap.packages.${system}.default
-    (moldBuild inputs.nightcap-android.packages.${system}.default)
+    (localBuild inputs.nightcap-android.packages.${system}.default)
   ];
 
   hardware.graphics.enable32Bit = true;

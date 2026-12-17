@@ -75,7 +75,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 
 | File | Contents |
 | --- | --- |
-| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, Nix GC headroom (`min-free`/`max-free`), journald 1 GiB cap, glibc malloc session tuning (4 arenas, fixed 128 KiB thresholds, THP via `hugetlb=1`), mold for user-session compiles (local Nix source builds opt in per derivation), base packages, the `access-tokens.conf` include |
+| `modules/core/default.nix` | flakes, unfree packages, firmware, `nix-ld`, `nix.optimise`, Nix GC headroom (`min-free`/`max-free`), journald 1 GiB cap, glibc malloc session tuning (8 arenas, fixed 128 KiB thresholds, THP via `hugetlb=1`), mold for user-session compiles (local Nix source builds opt in per derivation and use a 32 KiB tcache during the build), base packages, the `access-tokens.conf` include |
 | `hosts/nixos/default.nix` | host assembly; nix-daemon runs at nice 10 so rebuilds yield to interactive work; CUDA built for the GPU's single compute capability (7.5), not nixpkgs' ten-architecture default |
 | `hosts/nixos/peripherals.nix` | C-Media DAC soft-mixer/hardware level; gaming-mouse `uaccess` rule |
 | `hosts/nixos/hardware.nix` | disks and UUIDs, kernel modules, microcode, NVMe `none` I/O scheduler |
@@ -107,10 +107,14 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 
 The packages this repository builds from source on this machine
 (`llama-cpp-cuda`, `blissify`, the patched `listenbrainz-mpd`, `quadra`,
-`nightcap-android` and `yapfast`) opt in to mold in their own derivations. This
-avoids a global stdenv/linker override, which would change every derivation hash
-and lose cache.nixos.org substitutes. Nix itself already links mimalloc; it is
-not preloaded into build derivations because that crashes CUDA's `cicc`.
+`nightcap-android` and `yapfast`) opt in to mold and set
+`GLIBC_TUNABLES=glibc.malloc.tcache_max=32768` in their build environment. This
+build-only tcache setting keeps medium allocations in per-thread caches during
+compilation without making long-lived desktop processes retain the extra
+memory. This avoids a global stdenv/linker override, which would change every
+derivation hash and lose cache.nixos.org substitutes. Nix itself already links
+mimalloc; it is not preloaded into build derivations because that crashes CUDA's
+`cicc`.
 
 ## Inputs
 
