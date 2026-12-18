@@ -1,0 +1,51 @@
+--- a/faugus/launcher.py
++++ b/faugus/launcher.py
+@@ -1634,8 +1634,9 @@
+             if self.startup_window_size == "Remember":
+                 self.set_default_size(self.window_width, self.window_height)
+         else:
+-            self.set_default_size(-1, 610)
+-            self.set_resizable(False)
++            # Match the width of the Settings pages and allow resizing.
++            self.set_default_size(770, 720)
++            self.set_resizable(True)
+ 
+         self.stack_main = Gtk.Stack()
+         self.stack_main.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+@@ -3636,7 +3637,8 @@
+ 
+     def restore_window_size(self, size):
+         self._fit_size = None
+-        if not (self.is_maximized() or self.is_fullscreen()):
++        # Hyprland marks every toplevel as maximized.
++        if not (self.is_fullscreen() or (self.is_maximized() and not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))):
+             width, height = size
+             monitor = self.get_display().get_monitor_at_surface(self.get_surface()) if self.get_surface() else None
+             if monitor is not None:
+@@ -5693,7 +5695,15 @@
+             for side in ("top", "bottom", "start", "end"):
+                 getattr(widget, "set_margin_" + side)(getattr(widget, "get_margin_" + side)() + 10)
+         if not self.pages and not self._pages_closing:
+-            width, height = getattr(self, "_window_size_target", None) or self.get_default_size()
++            if self.interface_mode == "List":
++                # Prefer the live size: Hyprland's fake maximized state stops
++                # GTK from updating the default size after a resize.
++                target = getattr(self, "_window_size_target", None)
++                width, height = target if target is not None else (self.get_width(), self.get_height())
++                if width <= 0 or height <= 0:
++                    width, height = self.get_default_size()
++            else:
++                width, height = getattr(self, "_window_size_target", None) or self.get_default_size()
+             self._pages_prev_size = (width if width > 0 else self.get_width(), height if height > 0 else self.get_height())
+         self.pages.append(widget)
+         widget.page_clip = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.EXTERNAL, vscrollbar_policy=Gtk.PolicyType.EXTERNAL, propagate_natural_width=True, propagate_natural_height=True, child=widget)
+@@ -5769,7 +5779,8 @@
+     def fit_page(self):
+         if self.window_controls is not None:
+             self.page_stack.get_parent().set_margin_top(self.window_controls.measure(Gtk.Orientation.VERTICAL, -1)[1] + 10)
+-        if self.is_maximized() or self.is_fullscreen():
++        # Hyprland marks every toplevel as maximized.
++        if self.is_fullscreen() or (self.is_maximized() and not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")):
+             return
+         backdrop = self.page_stack.get_parent().get_parent()
+         base_width, base_height = self._pages_prev_size

@@ -24,6 +24,15 @@
         };
       nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
     });
+
+  # faugus-launcher's List window is fixed at 430x610 (upstream #998) and its
+  # page-fitting check treats Hyprland's forced maximized state as real, so
+  # Settings and dialog pages stay clipped (#1161). The patch makes List mode
+  # resizable, opens it at the width of its pages, and lets pages fit on
+  # Hyprland, so SUPER + right click can resize it.
+  faugusLauncher = pkgs.faugus-launcher.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [./faugus-launcher-hyprland-resize.patch];
+  });
 in {
   imports = [
     ./autoclicker.nix
@@ -32,7 +41,7 @@ in {
   environment.systemPackages = with pkgs; [
     prismlauncher
     heroic
-    faugus-launcher
+    faugusLauncher
     mangohud
     # No Wine or winetricks: Proton (through Steam, Heroic and faugus-launcher)
     # is the only way Windows games run here. Re-add both if a plain Wine prefix

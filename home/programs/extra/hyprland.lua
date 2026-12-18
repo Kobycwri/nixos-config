@@ -96,7 +96,9 @@ hl.config({
 -- (1 would be 33% under). QT_SCALE_FACTOR is deliberately not set: Qt
 -- multiplies it by the compositor scale, so a global 1.5 would render
 -- Wayland-native Qt apps (Krita) at 2.25. An X11-only Qt app needs it in its
--- own desktop entry instead.
+-- own desktop entry instead. home/programs/hyprland.nix adds GDK_SCALE to the
+-- systemd import list too, so apps Noctalia starts as systemd user services
+-- get it.
 hl.env("GDK_SCALE", "2")
 
 -- 2b. Animations
@@ -189,9 +191,10 @@ hl.bind(mainMod .. " + Right", hl.dsp.focus({ direction = "r" }))
 hl.bind(mainMod .. " + Up", hl.dsp.focus({ direction = "u" }))
 hl.bind(mainMod .. " + Down", hl.dsp.focus({ direction = "d" }))
 
--- Move window
--- Drag a window with SUPER + left click.
+-- Move and resize window
+-- Drag a window with SUPER + left click and resize it with SUPER + right click.
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind(mainMod .. " + SHIFT + Left", hl.dsp.window.move({ direction = "l" }))
 hl.bind(mainMod .. " + SHIFT + Right", hl.dsp.window.move({ direction = "r" }))
 hl.bind(mainMod .. " + SHIFT + Up", hl.dsp.window.move({ direction = "u" }))
@@ -317,6 +320,13 @@ hl.window_rule({
 	match = { class = "dev.noctalia.Noctalia" },
 	float = true,
 	size = "monitor_w*0.5625 monitor_h*0.85",
+})
+
+-- Faugus Launcher is a floating launcher; keep it floating now that the patch
+-- in modules/gaming/default.nix makes its List window resizable.
+hl.window_rule({
+	match = { class = "^io\\.github\\.Faugus\\.faugus-launcher$" },
+	float = true,
 })
 
 hl.layer_rule({
