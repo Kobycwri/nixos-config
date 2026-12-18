@@ -12,25 +12,15 @@
   pkgs,
   config,
   lib,
+  localBuild,
   ...
 }: let
   tokenFile = "${config.xdg.configHome}/listenbrainz-mpd/token";
   lastfmPasswordFile = "${config.xdg.configHome}/mpdscribble/lastfm-password";
 
-  # These packages compile locally, and the Nix daemon does not inherit the
-  # session's NIX_CFLAGS_LINK or GLIBC_TUNABLES, so opt their derivations in to
-  # mold and a 32 KiB tcache during the build. This does not change nixpkgs'
-  # stdenv, so cached packages keep their substitutes.
-  localBuild = drv:
-    drv.overrideAttrs (old: {
-      env =
-        (old.env or {})
-        // {
-          NIX_CFLAGS_LINK = "-fuse-ld=mold";
-          GLIBC_TUNABLES = "glibc.malloc.tcache_max=32768";
-        };
-      nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
-    });
+  # music-retag sources music-common.sh from its own directory, so the wrappers
+  # need a store copy of the whole scripts directory, not one file on its own.
+  scriptsDir = ../scripts;
 
   # blissify is not in nixpkgs (the `bliss` package there is the graph
   # automorphism tool), and its C dependencies are why it cannot be fetched as
@@ -38,7 +28,7 @@
   # which matches nixpkgs' ffmpeg_9; 0.6.0 and 0.6.1 required ffmpeg-next 8.0,
   # which did not compile against the FFmpeg 8.1 headers, so 0.5.6 was held
   # until 0.6.2 fixed that dependency.
-  blissify = localBuild (pkgs.rustPlatform.buildRustPackage rec {
+  blissify = localBuild pkgs (pkgs.rustPlatform.buildRustPackage rec {
     pname = "blissify";
     version = "0.6.2";
     src = pkgs.fetchCrate {
@@ -87,7 +77,7 @@ in {
       # second play is never submitted while mpdscribble scrobbles it. The
       # patch adds mpdscribble's repeated-song heuristic; drop it once upstream
       # handles restarts.
-      package = localBuild (pkgs.listenbrainz-mpd.overrideAttrs (old: {
+      package = localBuild pkgs (pkgs.listenbrainz-mpd.overrideAttrs (old: {
         patches = (old.patches or []) ++ [./listenbrainz-mpd-restart.patch];
       }));
       settings.submission.token_file = tokenFile;
@@ -106,32 +96,33 @@ in {
     };
   };
 
-  # MPD logs an exception and serves an empty library when music_directory does
-  # not exist, so create it before the daemon starts. Home-manager's own
-  # ExecStartPre only creates the data and playlist directories. mpdscribble
-  # journals failed scrobbles under ~/.local/share/mpdscribble, and nothing else
-  # creates that directory either.
-  home.activation.create-music-directories = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    ${pkgs.coreutils}/bin/mkdir -p "${config.home.homeDirectory}/Music"
+  # mpdscribble journals failed scrobbles under ~/.local/share/mpdscribble, and
+  # nothing else creates that directory. (~/Music comes from
+  # xdg.userDirs.createDirectories in home/common.nix.)
+  home.activation.create-mpdscribble-directory = lib.hm.dag.entryAfter ["writeBoundary"] ''
     ${pkgs.coreutils}/bin/mkdir -p "${config.xdg.dataHome}/mpdscribble"
   '';
 
   # rmpc plays, yt-dlp fetches audio into a staging directory. beets itself is
   # installed by programs.beets below. music-fetch and music-retag are the repo
-  # scripts, executed from their store copies rather than ~/.scripts so they
-  # also work in the agent sandbox, whose home has no .scripts directory.
+  # scripts, executed from a store copy of the whole scripts directory (so
+  # music-common.sh sits beside music-retag.sh) rather than ~/.scripts, which
+  # the agent sandbox does not have.
   home.packages = [
     pkgs.rmpc
     pkgs.yt-dlp
     # beets' chroma plugin fingerprints through fpcalc, and beets' wrapper does
     # not put it on PATH.
     pkgs.chromaprint
+    # music-retag's AcoustID pass is a stdlib Python script; coding.nix also
+    # puts python3 in the profile, but the music tooling should not depend on it.
+    pkgs.python3
     blissify
     (pkgs.writeShellScriptBin "music-fetch" ''
-      exec "${../scripts/music-fetch.sh}" "$@"
+      exec "${scriptsDir}/music-fetch.sh" "$@"
     '')
     (pkgs.writeShellScriptBin "music-retag" ''
-      exec "${../scripts/music-retag.sh}" "$@"
+      exec "${scriptsDir}/music-retag.sh" "$@"
     '')
   ];
 

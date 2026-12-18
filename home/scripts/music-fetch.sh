@@ -11,7 +11,7 @@
 # `--quiet-fallback asis` keeps the yt-dlp tags when neither AcoustID nor
 # MusicBrainz has a match instead of leaving the file behind. Beets'
 # `import.move` (music.nix) moves the files into ~/Music; `beet mbsync` then
-# adds the MusicBrainz IDs that ListenBrainz and future tooling need.
+# adds the MusicBrainz IDs for the new items that ListenBrainz needs.
 set -euo pipefail
 
 staging="${XDG_DOWNLOAD_DIR:-$HOME/Downloads}/ytmusic"
@@ -84,11 +84,22 @@ if [ "$do_import" -eq 0 ]; then
 	exit 0
 fi
 
-beet import -q -s --quiet-fallback asis "$staging"
+# Item IDs increase with every import, so a range above the old maximum selects
+# only the items this import added. Without a query, mbsync re-fetches every
+# linked item in the library from MusicBrainz on each fetch.
+# `beet ls -f` takes a literal format string, so '$id' is not meant to expand.
+# shellcheck disable=SC2016
+last_id=$(beet ls -f '$id' | sort -n | tail -n 1)
+if ! beet import -q -s --quiet-fallback asis "$staging"; then
+	echo "music-fetch: import failed; check $staging before re-running" >&2
+	exit 1
+fi
 
 # The files are already in the library, so a transient MusicBrainz failure must
 # not turn a successful fetch into an error; music-retag can fill the IDs in.
-if ! beet mbsync; then
+# -M keeps them at the path the import chose even if mbsync gains album data.
+last_id=${last_id:-0}
+if ! beet mbsync -M "id:$((last_id + 1)).."; then
 	echo "music-fetch: beet mbsync failed; MusicBrainz IDs can be filled by music-retag" >&2
 fi
 

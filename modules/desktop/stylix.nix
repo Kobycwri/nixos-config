@@ -7,7 +7,6 @@
 {pkgs, ...}: {
   stylix = {
     enable = true;
-    autoEnable = true;
     # stylix compares itself against the home-manager it sees; the flake pins
     # home-manager independently of stylix's own pin, so the check fires on
     # every evaluation even though the two are compatible.

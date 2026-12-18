@@ -16,6 +16,12 @@
 # purpose: it declares those readonly, and `local` on a readonly global is a
 # runtime error. scripts/test-scripts.sh runs this function beside those names
 # to keep the clash from coming back.
+# One masked root per line. freebuff-box.sh hides each one and parse_shares
+# refuses a share that contains one.
+masked_roots() {
+	printf '%s\n' /run /tmp /var/tmp /mnt /media /root /srv
+}
+
 # True when `share` is `/`, or equals or is an ancestor of `path`. The
 # trailing-slash case pattern alone misses `/` (it becomes `//*`), so `/` is
 # handled first.
@@ -33,12 +39,13 @@ share_covers() {
 parse_shares() {
 	local spec=$1 home=$2 box_home=$3 state=$4
 	local -a requested
-	local -a masked=(/run /tmp /var/tmp /mnt /media /root /srv)
+	local -a masked
 	local requested share hidden
 
 	shares=()
 	share_args=()
 	[ -n "$spec" ] || return 0
+	mapfile -t masked < <(masked_roots)
 
 	# `read -a` stops at the first newline, so fold them into spaces first;
 	# the value is whitespace-separated and a path with a space cannot be told
@@ -65,7 +72,6 @@ parse_shares() {
 		done
 		# The wrapper masks these trees before the share binds run, so sharing
 		# one (or an ancestor) would put the host tree back over its tmpfs.
-		# Keep this list in sync with the masked paths in freebuff-box.sh.
 		for hidden in "${masked[@]}"; do
 			if share_covers "$share" "$hidden"; then
 				printf '[freebuff-box] refusing to share %s: it contains the masked path %s\n' "$share" "$hidden" >&2

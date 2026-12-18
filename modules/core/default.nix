@@ -90,9 +90,5 @@
     mold
     compsize
     dash
-    # bash is not /bin/sh (that is dash) and no home/scripts script needs it;
-    # it stays for compatibility with scripts that ask for it, including
-    # scripts/check.sh's `#!/usr/bin/env bash`.
-    bash
   ];
 }

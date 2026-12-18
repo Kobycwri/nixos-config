@@ -23,9 +23,9 @@ description: >
 - User units: `mpd`, `mpd-mpris`, `listenbrainz-mpd`, `mpdscribble` and
   `blissify-analyze.timer`. The two scrobblers are skipped by systemd until
   their credential file exists and is non-empty; that is not a failed unit.
-- `music-fetch` and `music-retag` are wrappers that exec the store copies in
-  `home/scripts/`, so they work inside `freebuff-box` without sharing
-  `~/.scripts`.
+- `music-fetch` and `music-retag` are wrappers that exec a store copy of
+  `home/scripts/`, so `music-common.sh` sits beside `music-retag.sh` and both
+  work inside `freebuff-box` without sharing `~/.scripts`.
 
 ## Commands
 
@@ -42,7 +42,9 @@ systemctl --user status mpd listenbrainz-mpd mpdscribble blissify-analyze.timer
 
 `music-retag` raises the strong-match threshold and zeroes the text-candidate
 penalty only in a temporary copy of the config, so plain `beet import` and
-`music-fetch` keep beets' defaults.
+`music-fetch` keep beets' defaults. `music-fetch` runs `beet mbsync` only on
+the items its import added, and `music-retag` only on the items it targeted;
+both pass `-M`, so a sync never moves files.
 
 ## From the agent sandbox
 

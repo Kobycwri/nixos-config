@@ -65,7 +65,7 @@
     system = import ./hosts/nixos/platform.nix;
 
     nixos = nixpkgs.lib.nixosSystem {
-      specialArgs = {inherit inputs;}; # enables flake inputs to modules
+      specialArgs = {inherit inputs localBuild;}; # enables flake inputs to modules
       modules = [
         ./hosts/nixos
         home-manager.nixosModules.home-manager
@@ -85,6 +85,21 @@
 
     # The same plain package set, for this host's architecture.
     pkgs = nixpkgs.legacyPackages.${system};
+
+    # Opt a locally compiled package in to mold and a 32 KiB tcache during the
+    # build without changing nixpkgs' stdenv (which would invalidate every
+    # cached package). The Nix daemon does not inherit session variables;
+    # mimalloc is not preloaded because it crashes CUDA's cicc.
+    localBuild = pkgs: drv:
+      drv.overrideAttrs (old: {
+        env =
+          (old.env or {})
+          // {
+            NIX_CFLAGS_LINK = "-fuse-ld=mold";
+            GLIBC_TUNABLES = "glibc.malloc.tcache_max=32768";
+          };
+        nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
+      });
   in {
     nixosConfigurations.nixos = nixos;
 
@@ -207,7 +222,6 @@
           deadnix
           desktop-file-utils
           jq
-          lua5_4
           nix-index
           nom
           nvd
@@ -235,7 +249,7 @@
     homeConfigurations."main@nixos" = home-manager.lib.homeManagerConfiguration {
       # Reuse the system's package set so both paths see identical packages.
       inherit (nixos) pkgs;
-      extraSpecialArgs = {inherit inputs;};
+      extraSpecialArgs = {inherit inputs localBuild;};
       modules = [
         ./home/nixos.nix
         inputs.stylix.homeModules.stylix

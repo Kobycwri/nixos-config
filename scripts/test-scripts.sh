@@ -66,6 +66,17 @@ check 'title: artist credit tail' 'Song' "$(clean_title 'Song - Artist feat. X' 
 check 'title: corner-bracket decoration' 'パラノイド' "$(clean_title '【歌ってみた】 パラノイド 【kradness】' '')"
 check 'title: track number' 'Song' "$(clean_title '01. Song' '')"
 check 'title: second separator is kept' 'Touhou - EastNewSound - Song' "$(clean_title 'Touhou - EastNewSound - Song' 'Nirvana')"
+check 'music-retag: help lists dry-run' '1' "$(bash home/scripts/music-retag.sh --help | grep -c -- '-n, --dry-run, --list' || true)"
+check 'music-retag: rejects extra arguments' '2' "$(
+	bash home/scripts/music-retag.sh a b >/dev/null 2>&1
+	echo $?
+)"
+
+# A single-file Nix interpolation puts music-retag.sh alone in the store, where
+# it cannot source music-common.sh from its own directory; the wrappers must
+# exec a directory copy that holds both.
+expect_pass 'music-retag wrapper execs the scripts directory' grep -qF "exec \"\${scriptsDir}/music-retag.sh\"" home/programs/music.nix
+expect_pass 'music-fetch wrapper execs the scripts directory' grep -qF "exec \"\${scriptsDir}/music-fetch.sh\"" home/programs/music.nix
 
 # shellcheck source=home/scripts/screenshot-common.sh
 . home/scripts/screenshot-common.sh

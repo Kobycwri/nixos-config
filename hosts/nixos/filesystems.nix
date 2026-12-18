@@ -20,7 +20,6 @@
   # Monthly background checksum verification (scrubbing "/" covers the whole NVMe)
   services.btrfs.autoScrub = {
     enable = true;
-    interval = "monthly";
     fileSystems = ["/"];
   };
 

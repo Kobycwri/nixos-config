@@ -83,19 +83,19 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/core/locale.nix` | timezone, `en_GB` locale, console keymap |
 | `modules/core/networking.nix` | networkd/resolved policy and nftables as the firewall backend; addresses and wait-online live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
-| `modules/core/users.nix` | the `main` account and its groups; `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
+| `modules/core/users.nix` | the `main` account and its groups (`wheel`, `gamemode`); `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
 | `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit |
 | `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), Rose Pine icons, Catppuccin Mocha Mauve cursors, fonts (shared with the standalone home profile) |
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font, default Xcursor fallback theme |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
-| `modules/gaming/default.nix` | Steam (with the Catppuccin cursor theme in its FHS), gamescope, MangoHud, launchers (no Wine: Proton only), with `faugus-launcher` patched so its List window is resizable and its pages fit on Hyprland |
+| `modules/gaming/default.nix` | Steam (with the Catppuccin cursor theme in its FHS), gamescope, GameMode (`renice` 10 and the performance CPU governor while a game runs), launchers (no Wine: Proton only), with `faugus-launcher` patched so its List window is resizable and its pages fit on Hyprland |
 | `modules/gaming/autoclicker.nix` | uinput enable and `uaccess` for theclicker's synthetic clicks |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
-| `home/programs/default.nix` | desktop apps, foot settings, bat/yazi/lazygit, mpv, MangoHud config, autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
+| `home/programs/default.nix` | desktop apps, foot settings, bat/yazi/lazygit, mpv, MangoHud config (VRAM, RAM, GPU/CPU temperatures and power, GPU clocks, GameMode status), autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `freebuff-music` to launch `freebuff` with the music directories shared |
 | `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size and importing `GDK_SCALE` into systemd for apps Noctalia launches as user services |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit); readline text shortcuts, apps launched as systemd user services, tinted notification icons, clipboard image action opens swappy |
@@ -267,7 +267,8 @@ Those binds would shadow the ones that hide them and put the host tree back
 within reach. Retagging the music library is the current example
 (`$HOME/Music`, `$HOME/.local/share/beets` for the database and
 `$HOME/.config/beets` for the config); the `music-fetch`/`music-retag` wrappers
-exec their store copies, so `~/.scripts` does not need sharing. Unset the
+exec a store copy of the scripts directory (so `music-common.sh` sits beside
+`music-retag.sh`), and `~/.scripts` does not need sharing. Unset the
 variable and launch again to take the access away. In nushell,
 `freebuff-music` (`home/programs/nushell.nix`) sets that same list for one
 launch.
@@ -387,7 +388,7 @@ nix run .#check             # from inside the repository
 ./scripts/measure.sh '.#nixosConfigurations.nixos.pkgs.prismlauncher'
 
 # Tools used by the checks (actionlint, alejandra, shfmt, shellcheck, deadnix,
-# statix, nom, nvd, jq, nix-index, desktop-file-utils, lua5_4)
+# statix, nom, nvd, jq, nix-index, desktop-file-utils)
 nix develop
 
 # The light shell CI uses (alejandra, bash, git only)

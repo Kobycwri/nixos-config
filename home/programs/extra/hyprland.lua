@@ -28,6 +28,9 @@ hl.config({
 	general = {
 		gaps_in = 5,
 		gaps_out = 10,
+		-- Master switch for the window rule's `immediate` (tearing) effect.
+		-- Without it Hyprland logs a warning and ignores the gamescope rule.
+		allow_tearing = true,
 	},
 	input = {
 		kb_layout = "gb",
@@ -138,6 +141,11 @@ hl.workspace_rule({ workspace = "2", monitor = monitor, persistent = true, defau
 hl.workspace_rule({ workspace = "3", monitor = monitor, persistent = true, default_name = "chat" })
 hl.workspace_rule({ workspace = "4", monitor = monitor, persistent = true, default_name = "game" })
 hl.workspace_rule({ workspace = "5", monitor = monitor, persistent = true, default_name = "design" })
+hl.workspace_rule({ workspace = "6", monitor = monitor, persistent = true, default_name = "media" })
+hl.workspace_rule({ workspace = "7", monitor = monitor, persistent = true, default_name = "files" })
+hl.workspace_rule({ workspace = "8", monitor = monitor, persistent = true, default_name = "notes" })
+hl.workspace_rule({ workspace = "9", monitor = monitor, persistent = true, default_name = "term" })
+hl.workspace_rule({ workspace = "10", monitor = monitor, persistent = true, default_name = "misc" })
 
 -- 4. Autostart (the colour-temperature daemon, the polkit agent, muting the
 -- mic). Noctalia is not here: it is the idle daemon and the lock screen
@@ -176,12 +184,17 @@ hl.on("hyprland.start", function()
 end)
 
 -- 5. Keybinds
--- System & Session
+-- Apps & Session
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("foot"))
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("librewolf"))
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("foot -e yazi"))
 hl.bind(mainMod .. " + BackSpace", hl.dsp.window.close())
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
+-- ALT + F maximises: the window fills the screen and keeps the gaps and
+-- border. Hyprland has no separate maximize action; it is fullscreen mode 1.
+hl.bind("ALT + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
 -- Noctalia owns the lock surface; a second request while locked is a no-op.
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(ipc .. "session lock"))
 
@@ -190,6 +203,18 @@ hl.bind(mainMod .. " + Left", hl.dsp.focus({ direction = "l" }))
 hl.bind(mainMod .. " + Right", hl.dsp.focus({ direction = "r" }))
 hl.bind(mainMod .. " + Up", hl.dsp.focus({ direction = "u" }))
 hl.bind(mainMod .. " + Down", hl.dsp.focus({ direction = "d" }))
+
+-- Window layout
+-- Pseudo keeps the focused window at its tile size while the other windows
+-- fill the rest; togglesplit changes the dwindle split direction; a group
+-- stacks windows like tabs and SUPER + Tab switches inside one.
+hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
+hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
+hl.bind(mainMod .. " + G", hl.dsp.group.toggle())
+hl.bind(mainMod .. " + Tab", hl.dsp.group.next())
+hl.bind(mainMod .. " + SHIFT + Tab", hl.dsp.group.prev())
+-- Pin a floating window so it stays visible on every workspace.
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pin({ action = "toggle" }))
 
 -- Move and resize window
 -- Drag a window with SUPER + left click and resize it with SUPER + right click.
@@ -200,11 +225,20 @@ hl.bind(mainMod .. " + SHIFT + Right", hl.dsp.window.move({ direction = "r" }))
 hl.bind(mainMod .. " + SHIFT + Up", hl.dsp.window.move({ direction = "u" }))
 hl.bind(mainMod .. " + SHIFT + Down", hl.dsp.window.move({ direction = "d" }))
 
--- Workspaces 1-9
-for i = 1, 9 do
-	hl.bind(mainMod .. " + " .. i, hl.dsp.focus({ workspace = i }))
-	hl.bind(mainMod .. " + SHIFT + " .. i, hl.dsp.window.move({ workspace = i }))
+-- Workspaces 1-10: keys 1-9 and 0 for workspace 10, SHIFT moves the window.
+for i = 1, 10 do
+	local key = i % 10
+	hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
+	hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }))
 end
+
+-- Scroll through workspaces with the mouse wheel.
+hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+
+-- Scratchpad: a special workspace that toggles over the current one.
+hl.bind(mainMod .. " + grave", hl.dsp.workspace.toggle_special("scratchpad"))
+hl.bind(mainMod .. " + SHIFT + grave", hl.dsp.window.move({ workspace = "special:scratchpad" }))
 
 -- Tools & Screenshots
 hl.bind(mainMod .. " + Insert", hl.dsp.exec_cmd("wl-paste -t image/png | swappy -f -"))
@@ -306,20 +340,80 @@ hl.window_rule({
 	no_xdg_drags = true,
 })
 
+-- Ignore maximize requests from all apps (Hyprland's shipped example rule).
+-- Hyprland tells Wayland clients they are maximized so they drop their
+-- client-side decorations; the app echoes set_maximized back, and without
+-- this rule the echo arrives just after the window's first geometry, maximizes
+-- it, and discards its size or float rule. A fixed-size dialog then draws its
+-- own size in the top-left of a monitor-sized box and the rest is empty.
+hl.window_rule({
+	name = "suppress-maximize-events",
+	match = { class = ".*" },
+	suppress_event = "maximize",
+})
+
+-- Fix dragging and focus issues with XWayland's unmanaged drag windows, which
+-- have an empty class and title (Hyprland's shipped example rule).
+hl.window_rule({
+	name = "fix-xwayland-drags",
+	match = {
+		class = "^$",
+		title = "^$",
+		xwayland = true,
+		float = true,
+		fullscreen = false,
+		pin = false,
+	},
+	no_focus = true,
+})
+
+-- Dialogs and pickers that belong to another process have no parent window for
+-- Hyprland to float them with, so they open tiled. A fixed-size one cannot
+-- follow the tile: the app draws its own size at the top-left and the rest of
+-- the tile (or the monitor, when fullscreened) shows the background. The XDG
+-- portal file chooser and screen-share picker, and any xdg-dialog-v1 modal
+-- prompt, are floated and centred here instead. `fullscreen_state = "0 0"`
+-- and the fullscreen suppression stop a client request from opening them
+-- maximized or fullscreen, where they show the same top-left artifact.
+hl.window_rule({
+	name = "float-portals",
+	match = { class = "^(xdg-desktop-portal-gtk|hyprland-share-picker)$" },
+	float = true,
+	center = true,
+	fullscreen_state = "0 0",
+	suppress_event = "fullscreen",
+})
+
+hl.window_rule({
+	name = "float-modals",
+	match = { modal = true },
+	float = true,
+	center = true,
+	fullscreen_state = "0 0",
+	suppress_event = "fullscreen",
+})
+
 -- hyprpolkitagent's password dialog is a floating window with app class
 -- "hyprpolkitagent". With the default input.follow_mouse = 1, moving the cursor
 -- onto another window refocuses that window, so the password would go to the
 -- window behind the prompt. stay_focused holds keyboard focus on the dialog
--- while it is visible; closing or cancelling it releases focus.
+-- while it is visible; closing or cancelling it releases focus. Float and
+-- centre it as well, since the class alone does not guarantee a float hint.
 hl.window_rule({
 	match = { class = "^hyprpolkitagent$" },
 	stay_focused = true,
+	float = true,
+	center = true,
+	fullscreen_state = "0 0",
+	suppress_event = "fullscreen",
 })
 
 hl.window_rule({
-	match = { class = "dev.noctalia.Noctalia" },
+	match = { class = "^dev\\.noctalia\\.Noctalia$" },
 	float = true,
+	center = true,
 	size = "monitor_w*0.5625 monitor_h*0.85",
+	fullscreen_state = "0 0",
 })
 
 -- Faugus Launcher is a floating launcher; keep it floating now that the patch
@@ -327,12 +421,18 @@ hl.window_rule({
 hl.window_rule({
 	match = { class = "^io\\.github\\.Faugus\\.faugus-launcher$" },
 	float = true,
+	center = true,
+	fullscreen_state = "0 0",
 })
+
+-- The same namespace list feeds both Noctalia layer rules, so they stay in
+-- step when a namespace is added.
+local noctalia_layer = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$"
 
 hl.layer_rule({
 	name = "noctalia-no-anim",
 	match = {
-		namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$",
+		namespace = noctalia_layer,
 	},
 	no_anim = true,
 })
@@ -340,14 +440,15 @@ hl.layer_rule({
 hl.layer_rule({
 	name = "noctalia-blur",
 	match = {
-		namespace = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$",
+		namespace = noctalia_layer,
 	},
 	ignore_alpha = 0.5,
 	blur = true,
 	blur_popups = true,
 })
 
--- Gamescope rule for low-latency integer scaling
+-- Gamescope rule for low-latency integer scaling. `immediate` only takes
+-- effect with general.allow_tearing enabled above.
 hl.window_rule({
 	match = { class = "^gamescope$" },
 	fullscreen = true,

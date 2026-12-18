@@ -1,15 +1,17 @@
 # The one interactive account. Home-manager attaches to it from
 # hosts/nixos/home-manager.nix; anything user-specific belongs under home/.
 {pkgs, ...}: {
-  # Declared rather than left to the default: passwords are managed with
-  # passwd at runtime, not from hashedPassword in this repo, so a rebuild must
-  # not reset them.
-  users.mutableUsers = true;
+  # Passwords are managed with passwd at runtime, not from hashedPassword in
+  # this repo; users.mutableUsers stays at its default (true), so a rebuild
+  # does not reset them.
 
   users.users.main = {
     isNormalUser = true;
     description = "main";
-    extraGroups = ["wheel"];
+    # `gamemode` lets the GameMode helpers (CPU governor, split-lock toggle)
+    # run through polkit without a password prompt. A new login is needed for
+    # the group to reach the running session.
+    extraGroups = ["wheel" "gamemode"];
     shell = pkgs.nushell;
   };
 

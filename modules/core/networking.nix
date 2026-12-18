@@ -19,6 +19,4 @@ _: {
   };
 
   services.resolved.enable = true;
-
-  systemd.network.enable = true;
 }

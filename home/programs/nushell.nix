@@ -7,6 +7,9 @@ _: {
   programs = {
     nushell = {
       enable = true;
+      # nushell itself comes from the system (modules/core/shell.nix); this only
+      # writes its config, so no second copy is installed in the profile.
+      package = null;
 
       # home.stateVersion is 26.05, so the module would otherwise stay on the
       # legacy default (false) and warn on every build. Adopting the 26.11

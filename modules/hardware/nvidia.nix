@@ -8,7 +8,6 @@ _: {
 
   hardware = {
     nvidia = {
-      nvidiaSettings = true;
       modesetting.enable = true;
       open = true;
       branch = "latest";

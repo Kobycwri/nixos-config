@@ -66,10 +66,35 @@ script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
 # shellcheck source=home/scripts/music-common.sh
 . "$script_dir/music-common.sh"
 
+usage() {
+	cat <<'EOF'
+usage: music-retag [--dry-run] [beets-query]
+
+  -n, --dry-run, --list  list items with no MusicBrainz ID and exit
+  -h, --help             show this help
+
+  The default query is 'mb_trackid::^$'. Pass a beets query to narrow the run,
+  or 'path::.*' to retag every item.
+EOF
+}
+
+if [ "$#" -gt 1 ]; then
+	echo "music-retag: expected at most one argument" >&2
+	usage >&2
+	exit 2
+fi
+
 case ${1:-} in
+-h | --help)
+	usage
+	exit 0
+	;;
 -n | --dry-run | --list)
-	beet ls -f '$artist - $title' 'mb_trackid::^$'
-	echo "music-retag: $(beet ls -f '$id' 'mb_trackid::^$' | wc -l) item(s) have no MusicBrainz ID; nothing changed"
+	mapfile -t dry_run < <(beet ls -f '$artist - $title' 'mb_trackid::^$')
+	if [ "${#dry_run[@]}" -gt 0 ]; then
+		printf '%s\n' "${dry_run[@]}"
+	fi
+	echo "music-retag: ${#dry_run[@]} item(s) have no MusicBrainz ID; nothing changed"
 	exit 0
 	;;
 esac
@@ -98,6 +123,16 @@ if [ "$query" = 'mb_trackid::^$' ] && [ "$missing_before" -eq 0 ]; then
 fi
 
 mapfile -t target_ids < <(beet ls -f '$id' "$query")
+if [ "${#target_ids[@]}" -eq 0 ]; then
+	echo "music-retag: no items match $query"
+	exit 0
+fi
+
+declare -A target=()
+for id in "${target_ids[@]}"; do
+	[ -n "$id" ] || continue
+	target[$id]=1
+done
 
 # Clean before matching: the import reads these tags, and a title without the
 # video suffix is one the matcher can recognise.
@@ -114,7 +149,7 @@ key_file=${XDG_CONFIG_HOME:-$HOME/.config}/beets/acoustid-key
 
 # Only a fingerprint AcoustID is sure about may change the tags that the
 # matcher sees; chroma's own 0.5 threshold is too loose for that (see above).
-if command -v fpcalc >/dev/null && [ -s "$key_file" ]; then
+if [ -s "$key_file" ] && command -v fpcalc >/dev/null && command -v python3 >/dev/null; then
 	python3 - "$key_file" "$query" <<'PY'
 import json
 import re
@@ -145,6 +180,7 @@ def normalized(text):
 
 hinted = 0
 errors = 0
+update_errors = 0
 for item_id, path, item_title in rows:
     try:
         fingerprint = json.loads(
@@ -199,7 +235,7 @@ for item_id, path, item_title in rows:
     )
     if not artist:
         continue
-    subprocess.run(
+    changed = subprocess.run(
         [
             "beet",
             "modify",
@@ -214,15 +250,24 @@ for item_id, path, item_title in rows:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    hinted += 1
+    if changed.returncode == 0:
+        hinted += 1
+    else:
+        update_errors += 1
 
 if errors:
     print(f"music-retag: {errors} AcoustID lookup(s) failed", file=sys.stderr)
+if update_errors:
+    print(f"music-retag: {update_errors} tag update(s) failed", file=sys.stderr)
 print(
     f"music-retag: {hinted} item(s) had a 0.95+ AcoustID fingerprint; "
     "artist, title and MusicBrainz ID set from its recording"
 )
 PY
+elif [ -s "$key_file" ]; then
+	echo "music-retag: fpcalc or python3 is missing; skipping the AcoustID fingerprint pass" >&2
+else
+	echo "music-retag: no AcoustID key in $key_file; skipping the AcoustID fingerprint pass" >&2
 fi
 
 # The retag gets its own copy of the config so the raised threshold does not
@@ -262,30 +307,43 @@ fi
 echo "music-retag: $missing_before item(s) have no MusicBrainz ID; matching $query"
 beet -c "$loose_config" import -L -s -C -M -q --quiet-fallback asis "$query"
 
-# The reimport rewrites the tags; this fills in the MusicBrainz IDs that go with
-# them, which is what ListenBrainz groups a listen by. A transient MusicBrainz
-# failure must not look like a failed retag: the tags are already rewritten, and
-# the summary below still counts what is missing.
-if ! beet mbsync "$query"; then
+# The reimport and the AcoustID pre-pass write the recording ID for matched
+# items; mbsync fills in the release fields that go with it. For the default
+# query those items no longer match mb_trackid::^$, so syncing $query would
+# skip exactly what this run changed. Sync the targeted items that now have an
+# ID one at a time; a custom query still matches its items after the import,
+# so one sync covers them all. -M leaves the files where they are. A transient
+# MusicBrainz failure must not look like a failed retag: the tags are already
+# rewritten, and the summary below still counts what is missing.
+sync_failed=0
+if [ "$query" = 'mb_trackid::^$' ]; then
+	while IFS=$'\t' read -r id mb_trackid; do
+		[ -n "$id" ] || continue
+		[ -n "${target[$id]:-}" ] || continue
+		[ -n "$mb_trackid" ] || continue
+		if ! beet mbsync -M "id:$id"; then
+			sync_failed=1
+		fi
+	done < <(beet ls -f $'$id\t$mb_trackid')
+elif ! beet mbsync -M "$query"; then
+	sync_failed=1
+fi
+if [ "$sync_failed" -ne 0 ]; then
 	echo "music-retag: beet mbsync failed; a later run will fill in the IDs" >&2
 fi
 
 # Matching can bring back the release's own version wording (MusicBrainz has
 # "Deal with the devil (TV size)"), so clean the same items once more.
-if [ "${#target_ids[@]}" -gt 0 ]; then
-	declare -A target=()
-	for id in "${target_ids[@]}"; do target[$id]=1; done
-	post_cleaned=0
-	while IFS=$'\t' read -r id artist title; do
-		[ -n "$id" ] || continue
-		[ -n "${target[$id]:-}" ] || continue
-		if clean_row "$id" "$artist" "$title"; then
-			post_cleaned=$((post_cleaned + 1))
-		fi
-	done < <(beet ls -f $'$id\t$artist\t$title')
-	if [ "$post_cleaned" -gt 0 ]; then
-		echo "music-retag: re-cleaned version/video wording on $post_cleaned item(s) after import"
+post_cleaned=0
+while IFS=$'\t' read -r id artist title; do
+	[ -n "$id" ] || continue
+	[ -n "${target[$id]:-}" ] || continue
+	if clean_row "$id" "$artist" "$title"; then
+		post_cleaned=$((post_cleaned + 1))
 	fi
+done < <(beet ls -f $'$id\t$artist\t$title')
+if [ "$post_cleaned" -gt 0 ]; then
+	echo "music-retag: re-cleaned version/video wording on $post_cleaned item(s) after import"
 fi
 
 missing_after=$(beet ls -f '$id' 'mb_trackid::^$' | wc -l)

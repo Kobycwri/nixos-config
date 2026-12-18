@@ -46,6 +46,13 @@ readonly freebuff_bin="@freebuff@"
 readonly seccomp_filter="@seccomp_filter@"
 readonly sandbox_home="${XDG_DATA_HOME:-${host_home}/.local/share}/freebuff-sandbox-home"
 
+# The share parser, refusal rules and masked-root list live in
+# freebuff-share.sh so scripts/test-scripts.sh and scripts/check-sandbox.sh
+# exercise the same code this wrapper runs. Its contents are spliced in here at
+# build time rather than sourced, because the wrapper's shellcheck check cannot
+# follow a store path and would fail the build.
+@share_lib@
+
 if [ "${project_dir}" = "/" ] || [ "${project_dir}" = "${host_home}" ]; then
 	printf '[freebuff-box] refusing to run in %s\n' "${project_dir}" >&2
 	printf '[freebuff-box] start it inside the project you want to expose\n' >&2
@@ -66,8 +73,9 @@ esac
 # The project bind is applied after the tmpfs entries, so starting in one of
 # those trees (or an ancestor) would put it back within reach. /run includes
 # /run/user, where the session bus and compositor sockets live; the others are
-# masked on purpose.
-for masked_root in /run /tmp /var/tmp /mnt /media /root /srv; do
+# masked on purpose. The list comes from freebuff-share.sh so the refusal and
+# share rules cannot drift.
+while IFS= read -r masked_root; do
 	case "${masked_root}/" in
 	"${project_dir}"/*)
 		printf '[freebuff-box] refusing to run in %s: it contains %s\n' "${project_dir}" "${masked_root}" >&2
@@ -75,7 +83,7 @@ for masked_root in /run /tmp /var/tmp /mnt /media /root /srv; do
 		exit 2
 		;;
 	esac
-done
+done < <(masked_roots)
 
 # The sandbox home is the only state that survives a run, so it also carries
 # the git identity. Agent state is not copied into it; it is bound through
@@ -101,12 +109,7 @@ if [ ! -e "${sandbox_gitconfig}" ]; then
 	fi
 fi
 
-# Opt-in host paths, for one launch. The parsing and refusal rules live in
-# freebuff-share.sh so scripts/test-scripts.sh and scripts/check-sandbox.sh
-# exercise the same code this wrapper runs. Its contents are spliced in here at
-# build time rather than sourced, because the wrapper's shellcheck check cannot
-# follow a store path and would fail the build.
-@share_lib@
+# Opt-in host paths, for one launch.
 shares=()
 share_args=()
 parse_shares "${FREEBUFF_BOX_SHARE:-}" "${host_home}" "${sandbox_home}" "${freebuff_state}" || exit 2
@@ -144,11 +147,13 @@ readonly home_parent
 if [ "${home_parent}" != "/" ]; then
 	args+=(--tmpfs "${home_parent}")
 fi
-for masked in /tmp /var/tmp /mnt /media /root /srv; do
+while IFS= read -r masked; do
+	# /run is replaced by its own small tmpfs above.
+	[ "${masked}" = /run ] && continue
 	if [ -d "${masked}" ]; then
 		args+=(--tmpfs "${masked}")
 	fi
-done
+done < <(masked_roots)
 
 args+=(
 	--bind "${sandbox_home}" "${host_home}"

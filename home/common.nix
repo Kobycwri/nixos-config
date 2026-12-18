@@ -2,21 +2,9 @@
 {
   pkgs,
   inputs,
+  localBuild,
   ...
-}: let
-  # yapfast has no binary cache and compiles here; opt it in to mold and a
-  # 32 KiB tcache during the build without changing nixpkgs' stdenv.
-  localBuild = drv:
-    drv.overrideAttrs (old: {
-      env =
-        (old.env or {})
-        // {
-          NIX_CFLAGS_LINK = "-fuse-ld=mold";
-          GLIBC_TUNABLES = "glibc.malloc.tcache_max=32768";
-        };
-      nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.mold];
-    });
-in {
+}: {
   # Write ~/.config/user-dirs.dirs with the standard XDG folders and create
   # any that are missing. Existing directories stay as they are. Every folder
   # uses the home-manager default path: Desktop, Documents, Downloads, Music,
@@ -41,8 +29,10 @@ in {
     # Flake packages with no NixOS module to install them go here, so only
     # this user gets them and they follow the flake input's pin.
     packages = [
-      # Upstream already builds against its bundled AWS-LC with cmake.
-      (localBuild inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default)
+      # yapfast has no binary cache and compiles here; opt it in to mold and a
+      # 32 KiB tcache during the build without changing nixpkgs' stdenv. Upstream
+      # already builds against its bundled AWS-LC with cmake.
+      (localBuild pkgs inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default)
     ];
   };
 }

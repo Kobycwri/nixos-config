@@ -43,7 +43,6 @@
     # screenshot scripts' saved/failed notices.
     libnotify
     wl-clipboard
-    playerctl
     grim
     grimblast
     slurp
@@ -76,9 +75,23 @@
     };
     lazygit.enable = true;
     mpv.enable = true;
-    # mangohud itself comes from the system (modules/gaming/default.nix);
-    # enabling the home module writes the Stylix-coloured MangoHud.conf.
-    mangohud.enable = true;
+    # Installed here for this user, with a Stylix-coloured MangoHud.conf.
+    # FPS, frametime, GPU/CPU load and throttling are on by default; these add
+    # the data needed to spot a VRAM, temperature or power limit.
+    mangohud = {
+      enable = true;
+      settings = {
+        vram = true;
+        ram = true;
+        gpu_temp = true;
+        gpu_power = true;
+        gpu_core_clock = true;
+        gpu_mem_clock = true;
+        cpu_temp = true;
+        cpu_power = true;
+        gamemode = true;
+      };
+    };
     btop = {
       enable = true;
       # btop itself comes from the system as btop-cuda
