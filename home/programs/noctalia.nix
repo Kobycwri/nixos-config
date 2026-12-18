@@ -71,6 +71,14 @@
 
       # Tint application icons in notification toasts and history.
       notification.colorize_icons = true;
+
+      # Hyprland names each workspace in extra/hyprland.lua. Noctalia shows
+      # workspace numbers by default and cuts names to one character, so show
+      # the names instead; 6 fits the longest ("design").
+      widget.workspaces = {
+        label_source = "name";
+        max_label_chars = 6;
+      };
     };
   };
 }
