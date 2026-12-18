@@ -114,9 +114,13 @@ shares=()
 share_args=()
 parse_shares "${FREEBUFF_BOX_SHARE:-}" "${host_home}" "${sandbox_home}" "${freebuff_state}" || exit 2
 
+# --new-session is deliberately not passed. It calls setsid() and drops the
+# controlling terminal, so the kernel never sends SIGWINCH: a full-screen TUI
+# such as freebuff keeps its launch size after the terminal is resized. The
+# seccomp filter denies the TIOCSTI ioctl instead, which closes the terminal
+# injection escape --new-session exists to block (CVE-2017-5226).
 args=(
 	--die-with-parent
-	--new-session
 	--unshare-all
 	--share-net
 	--cap-drop ALL
