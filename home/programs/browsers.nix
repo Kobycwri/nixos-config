@@ -27,4 +27,9 @@ _: {
       "x-scheme-handler/roblox-player" = "io.github.CoderDayton.nightcap-mac.desktop";
     };
   };
+
+  # Apps rewrite ~/.config/mimeapps.list, so a switch can find a real file
+  # where the generated one belongs. Replace it instead of stopping activation
+  # on a *.backup collision (a second rewrite would otherwise fail).
+  xdg.configFile."mimeapps.list".force = true;
 }
