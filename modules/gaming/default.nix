@@ -48,6 +48,12 @@ in {
   # override this with PROTON_ENABLE_WAYLAND=0.
   environment.sessionVariables.PROTON_ENABLE_WAYLAND = "1";
 
+  # Proton 11 (both Proton-CachyOS and Proton-GE) uses NTSync by default when
+  # /dev/ntsync exists, and falls back to FSync/ESync otherwise. The CachyOS
+  # kernel builds it as a module (CONFIG_NTSYNC=m) with no autoload alias, so
+  # load it at boot. A launch can opt out with PROTON_NO_NTSYNC=1.
+  boot.kernelModules = ["ntsync"];
+
   programs = {
     steam.enable = true;
     # Steam runs inside an FHS that only includes packages from its own closure,
@@ -73,6 +79,11 @@ in {
     # No capSysNice: its security wrapper cannot gain the file capability
     # inside Nightcap's bubblewrap FHS, so gamescope dies at once. GameMode
     # already raises the game's priority; gamescope keeps its rendering work.
-    gamescope.enable = true;
+    # enableWsi adds gamescope-wsi (32- and 64-bit) to the Vulkan layer stack,
+    # so Vulkan games present directly to gamescope, including on NVIDIA.
+    gamescope = {
+      enable = true;
+      enableWsi = true;
+    };
   };
 }

@@ -84,12 +84,12 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/core/networking.nix` | networkd/resolved policy and nftables as the firewall backend; addresses and wait-online live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups (`wheel`, `gamemode`); `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0 |
-| `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit |
+| `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit; 512-sample PipeWire quantum for lower game audio latency |
 | `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), Rose Pine icons, Catppuccin Mocha Mauve cursors, fonts (shared with the standalone home profile) |
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font, default Xcursor fallback theme |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
-| `modules/gaming/default.nix` | Steam (with the Catppuccin cursor theme in its FHS), gamescope, GameMode (`renice` 10 and the performance CPU governor while a game runs), launchers (no Wine: Proton only), `PROTON_ENABLE_WAYLAND=1` in the session so Proton-CachyOS and Proton-GE use Wine's Wayland driver while XWayland stays for X11-only apps, with `faugus-launcher` patched so its List window is resizable and its pages fit on Hyprland |
+| `modules/gaming/default.nix` | Steam (with the Catppuccin cursor theme in its FHS), gamescope (with the `enableWsi` Vulkan WSI layer), GameMode (`renice` 10 and the performance CPU governor while a game runs), launchers (no Wine: Proton only), `PROTON_ENABLE_WAYLAND=1` in the session so Proton-CachyOS and Proton-GE use Wine's Wayland driver while XWayland stays for X11-only apps, the `ntsync` kernel module loaded at boot so Proton-CachyOS and Proton-GE use NTSync by default (disable per launch with `PROTON_NO_NTSYNC=1`), with `faugus-launcher` patched so its List window is resizable and its pages fit on Hyprland |
 | `modules/gaming/autoclicker.nix` | uinput enable and `uaccess` for theclicker's synthetic clicks |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
