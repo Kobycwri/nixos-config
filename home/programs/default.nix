@@ -67,6 +67,12 @@
     rayburst
   ];
 
+  # Stylix's MangoHud font block sets font_size = 10 with font_scale = 1.33333.
+  # The 10 px font atlas is stretched, which softens the text, and 13 px is
+  # tiny on the 3840x2160 output. The size is set in the settings below at
+  # real pixel size instead, with font_scale left at its default of 1.0.
+  stylix.targets.mangohud.fonts.enable = false;
+
   programs = {
     foot = {
       enable = true;
@@ -92,6 +98,9 @@
     mangohud = {
       enable = true;
       settings = {
+        # 24 px (MangoHud's default) times the monitor's 1.5 scale.
+        font_size = 36;
+        font_size_text = 36;
         vram = true;
         ram = true;
         gpu_temp = true;
