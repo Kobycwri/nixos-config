@@ -29,7 +29,7 @@ gsr_dir="$HOME/Videos/Clips"
 gsr_clip_seconds=30
 
 # The output to record. Hyprland cannot read a shell variable, so
-# home/programs/extra/hyprland.lua names this same screen in its `hl.monitor`
+# home/programs/hyprland.lua names this same screen in its `hl.monitor`
 # call: changing monitors means editing both files. scripts/check.sh fails when
 # the two values disagree; gsr_check_monitor reports the half-done case at run
 # time instead of leaving it to the recorder's own error, and

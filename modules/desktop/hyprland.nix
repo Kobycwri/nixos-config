@@ -9,7 +9,7 @@ _: {
 
   # The polkit *daemon* is enabled by default; the GUI agent that answers its
   # prompts is a per-session program and is installed by home-manager
-  # (home/programs/default.nix) and started from extra/hyprland.lua.
+  # (home/programs/default.nix) and started from home/programs/hyprland.lua.
 
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";

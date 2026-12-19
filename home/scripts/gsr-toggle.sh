@@ -1,6 +1,6 @@
 #!/bin/sh
 # Start or stop the replay buffer. Bound to SUPER+F9 in
-# home/programs/extra/hyprland.lua; SUPER+F10 (gsr-clip.sh) saves a clip out of
+# home/programs/hyprland.lua; SUPER+F10 (gsr-clip.sh) saves a clip out of
 # the running buffer. Settings live in gsr-common.sh.
 #
 # Stopping goes through gsr-cli instead of a signal or pkill so the instance is

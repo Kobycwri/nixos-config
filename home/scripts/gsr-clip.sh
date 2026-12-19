@@ -1,6 +1,6 @@
 #!/bin/sh
 # Save the last gsr_clip_seconds of the replay buffer. Bound to SUPER+F10 in
-# home/programs/extra/hyprland.lua; SUPER+F9 (gsr-toggle.sh) starts the buffer.
+# home/programs/hyprland.lua; SUPER+F9 (gsr-toggle.sh) starts the buffer.
 # Settings live in gsr-common.sh.
 #
 # gsr-cli waits for the save to finish and prints the path it wrote, so the

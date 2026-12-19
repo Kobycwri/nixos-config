@@ -5,6 +5,9 @@ result-*
 # Local tool state (machine-specific, not reproducible configuration)
 /.freebuff/
 
+# Per-agent git worktrees (see AGENTS.md)
+/.worktrees/
+
 # Numbered reviews/plans kept for the agent across context limits. They may
 # quote paths, command output or secret names, so they stay local.
 /.agents/reviews/*

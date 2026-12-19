@@ -170,10 +170,11 @@ in {
       mpdscribble.Service.ExecCondition = "${pkgs.coreutils}/bin/test -s %E/mpdscribble/lastfm-password";
       mpdscribble.Service.Restart = "on-failure";
 
-      # The analysis database is blissify's own SQLite file under
-      # ~/.config/bliss-rs. The timer initializes it on the first run and
-      # afterwards only analyzes paths added since the previous run. It starts
-      # after MPD so a login does not race the daemon the analysis reads from.
+      # The analysis database is blissify's own SQLite files under
+      # ~/.config/bliss-rs. The timer initializes it on the first run (or when
+      # config.json or songs.db is missing) and afterwards only analyzes paths
+      # added since the previous run. It starts after MPD so a login does not
+      # race the daemon the analysis reads from.
       blissify-analyze = {
         Unit = {
           Description = "Analyze the MPD library for blissify";
@@ -184,7 +185,13 @@ in {
           ExecStart = "${config.home.homeDirectory}/.scripts/blissify-sync.sh";
           # The script is also runnable by hand, so it falls back to PATH; systemd
           # units do not inherit the login shell's PATH, hence the absolute path.
-          Environment = ["BLISSIFY=${blissify}/bin/blissify"];
+          # blissify reads MPD_HOST/MPD_PORT itself; setting them avoids a
+          # default-value warning in the journal on every daily run.
+          Environment = [
+            "BLISSIFY=${blissify}/bin/blissify"
+            "MPD_HOST=127.0.0.1"
+            "MPD_PORT=6600"
+          ];
         };
       };
     };

@@ -49,9 +49,9 @@ modules/               shared NixOS modules, grouped by concern
   agents/              agent tooling (freebuff, nix-index)
 home/
   common.nix           home-manager settings shared by every profile
-  nixos.nix            profile entry point (imports programs/*)
-  programs/            per-program home-manager config
-    extra/hyprland.lua the actual Hyprland config (keybinds, rules)
+  nixos.nix            profile entry point (imports common, scripts and programs/)
+  programs/            program group (default.nix imports the sibling modules)
+    hyprland.lua       the actual Hyprland config (keybinds, rules)
   scripts/             *.sh linked to ~/.scripts by home-manager
 .agents/               MCP server config, on-demand agent skills, local review notes
   skills/              nixos-option-lookup, nixos-verify, nixos-switch,
@@ -65,7 +65,7 @@ scripts/measure.sh     union closure size of packages, for sizing a removal
 scripts/nix-eval.sh    nix eval that can see untracked files
 scripts/pty-run.sh     run an interactive program with a pty, for checking it
 scripts/post-switch.sh read-only smoke test of the state a switch should produce (host only)
-scripts/test-scripts.sh  pure-logic and static-list tests (tag cleaners, PNG, shares; run by check.sh)
+scripts/test-scripts.sh  pure-logic, stub-driven music flows and static-list tests (tag cleaners, PNG, shares; run by check.sh)
 scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 .githooks/pre-commit   fast lint of staged files (opt in per clone)
 .github/workflows/     CI: the fast half of check.sh on every push and PR
@@ -95,9 +95,9 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
-| `home/programs/default.nix` | desktop apps, foot settings, bat/yazi/lazygit, mpv, MangoHud config (VRAM, RAM, GPU/CPU temperatures and power, GPU clocks, GameMode status), autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
+| `home/programs/default.nix` | program group header (imports the sibling modules); desktop apps, foot settings, bat/yazi/lazygit, mpv, MangoHud config (VRAM, RAM, GPU/CPU temperatures and power, GPU clocks, GameMode status), autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps `run0` terminal prompts in the terminal |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `freebuff-music` to launch `freebuff` with the music directories shared |
-| `home/programs/hyprland.nix` | loads `extra/hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size and importing `GDK_SCALE` into systemd for apps Noctalia launches as user services |
+| `home/programs/hyprland.nix` | loads `hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size and importing `GDK_SCALE` into systemd for apps Noctalia launches as user services |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit); readline text shortcuts, apps launched as systemd user services, tinted notification icons, clipboard image action opens swappy |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools; `zeditor --wait` as the default CLI editor |
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
@@ -185,9 +185,9 @@ and refuses to run if it is missing or malformed.
   `screenshot-common.sh`, `screenshot-full.sh`, `screenshot-region-body.sh`,
   `screenshot-region.sh`, `screenshot-window.sh` and
   `theclicker-toggle.sh`.
-- `home/programs/extra/hyprland.lua` is read as an opaque string, so Nix cannot
+- `home/programs/hyprland.lua` is read as an opaque string, so Nix cannot
   typecheck it; the `lua` check in `flake.nix` runs `Hyprland --verify-config`
-  on every `.lua` under `extra/`, which catches a misspelled `hl.*` call, an
+  on every `.lua` under `home/programs/`, which catches a misspelled `hl.*` call, an
   unknown config key and a bad argument as well as a syntax error. Only a
   running session can apply an edit, so `scripts/check-session.sh` reloads it
   and prints `hyprctl configerrors`; it refuses to run without
@@ -319,7 +319,8 @@ music-fetch --no-import 'https://example.com/audio'
 # fingerprint, so artist and title are the ones scrobbling recognises
 music-retag                 # items with no MusicBrainz ID
 music-retag -n              # list those items and change nothing
-music-retag 'artist:...'    # or a beets query
+music-retag -n 'artist:...' # list what a query would match
+music-retag 'artist:...'    # or retag a beets query
 music-retag 'path::.*'      # every item, including ones that already have an ID
 
 # The AcoustID application key chroma fingerprints with. beets' config is a
@@ -372,9 +373,9 @@ nix run .#check             # from inside the repository
 # previous generation (host only; exits 2 when there is no system bus)
 ./scripts/post-switch.sh
 
-# Pure logic of the scripts and the sandbox wrapper's static lists: tag
-# cleaners, PNG completeness, share parsing, unsetenv/seccomp (also run by
-# check.sh)
+# Pure logic, stub-driven music script flows and the sandbox wrapper's static
+# lists: tag cleaners, fetch/retag/blissify-sync behaviour, PNG completeness,
+# share parsing, unsetenv/seccomp (also run by check.sh)
 ./scripts/test-scripts.sh
 
 # README/skill drift (advisory) and installed-sandbox assertions (host only)

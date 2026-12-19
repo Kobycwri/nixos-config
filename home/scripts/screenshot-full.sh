@@ -1,6 +1,6 @@
 #!/bin/sh
 # Capture every output, save it to ~/Pictures/Screenshots and copy it.
-# Bound to ALT+Print in home/programs/extra/hyprland.lua.
+# Bound to ALT+Print in home/programs/hyprland.lua.
 #
 # The file is created by mktemp, so the name is unique even when two shots fire
 # in the same second or two scripts run together. grim creates the file before

@@ -1,4 +1,4 @@
-# Hyprland's user side. `configType = "lua"` hands extra/hyprland.lua to
+# Hyprland's user side. `configType = "lua"` hands hyprland.lua to
 # Hyprland as its whole config (read as an opaque string, so the `lua` check in
 # flake.nix exists to catch syntax errors), which is where keybinds and window
 # rules live. `package`/`portalPackage` are null so the system's copy from
@@ -19,7 +19,7 @@
     portalPackage = null;
     configType = "lua";
 
-    # The compositor's GDK_SCALE (extra/hyprland.lua section 2a) only reaches
+    # The compositor's GDK_SCALE (hyprland.lua section 2a) only reaches
     # apps Hyprland spawns directly. Noctalia launches apps as systemd user
     # services, which see only variables imported at session start, so add
     # GDK_SCALE to that import list alongside home-manager's defaults.
@@ -42,6 +42,6 @@
         "${config.home.homeDirectory}/.icons/${config.stylix.cursor.name}/cursors/left_ptr"
         (toString config.stylix.cursor.size)
       ]
-      (builtins.readFile ./extra/hyprland.lua);
+      (builtins.readFile ./hyprland.lua);
   };
 }

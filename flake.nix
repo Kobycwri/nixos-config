@@ -177,7 +177,8 @@
       # starting a compositor. The package comes from the configuration, not
       # pkgs.hyprland, so overriding systems.hyprland.package changes what is
       # verified instead of leaving the check on the old compositor. Every .lua
-      # under extra/ is checked, so adding or renaming one needs no change here.
+      # under home/programs/ is checked, so adding or renaming one needs no
+      # change here.
       # `find -exec` reports its own status, not the command's, so the files are
       # walked explicitly and any failure is kept.
       lua = pkgs.runCommandLocal "check-lua" {nativeBuildInputs = [nixos.config.programs.hyprland.package];} ''
@@ -185,7 +186,7 @@
         failed=0
         while IFS= read -r -d "" f; do
           Hyprland --verify-config -c "$f" || failed=1
-        done < <(find ${./home/programs/extra} -name '*.lua' -print0)
+        done < <(find ${./home/programs} -name '*.lua' -print0)
         [ "$failed" -eq 0 ]
         touch $out
       '';

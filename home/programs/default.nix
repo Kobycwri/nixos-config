@@ -1,11 +1,22 @@
 # Everyday packages for the `main` user: desktop apps, the screenshot and audio
-# helpers Hyprland binds, and a few command-line tools. Programs that need more
-# than a package entry get their own file in this directory.
+# helpers Hyprland binds, and a few command-line tools. Large or independent
+# program configs get their own file in this directory; small entries stay here.
 {
   pkgs,
   config,
   ...
 }: {
+  imports = [
+    ./browsers.nix
+    ./coding.nix
+    ./hyprland.nix
+    ./llm.nix
+    ./music.nix
+    ./noctalia.nix
+    ./nushell.nix
+    ./steam.nix
+  ];
+
   home.packages = with pkgs; [
     gimp
     krita
@@ -21,7 +32,7 @@
     android-tools
     # polkit authentication agent for the Wayland session. The package only
     # ships libexec/hyprpolkitagent and no profile links libexec, so this
-    # wrapper gives the autostart line in extra/hyprland.lua a plain command.
+    # wrapper gives the autostart line in hyprland.lua a plain command.
     (writeShellScriptBin "hyprpolkitagent" ''
       exec ${hyprpolkitagent}/libexec/hyprpolkitagent
     '')

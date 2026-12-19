@@ -1,6 +1,6 @@
 #!/bin/sh
 # Capture the focused window with grimblast, save it and copy it.
-# Bound to SUPER+Print in home/programs/extra/hyprland.lua.
+# Bound to SUPER+Print in home/programs/hyprland.lua.
 #
 # grimblast writes straight to the path it is given and creates the file before
 # grabbing, so closing the window mid-capture leaves a truncated PNG behind.

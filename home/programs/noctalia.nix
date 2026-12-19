@@ -2,7 +2,7 @@
 # idle timer. Home Manager ships the module and the package comes from this
 # flake's nixpkgs, so no extra input is needed. A systemd user unit starts it
 # (and restarts it if it dies), and Hyprland drives it over IPC from
-# extra/hyprland.lua.
+# hyprland.lua.
 #
 # Ownership note: any `settings` set here make home-manager own
 # ~/.config/noctalia/config.toml as an immutable store symlink. The GUI's
@@ -73,13 +73,23 @@
       notification.colorize_icons = true;
 
       # Hyprland names each workspace with a Nerd Font glyph in
-      # extra/hyprland.lua. Noctalia shows workspace numbers and cuts names to
+      # hyprland.lua. Noctalia shows workspace numbers and cuts names to
       # one character by default, so show the glyph names and use the Nerd Font
       # face that carries them instead of the default bar font.
+      #
+      # Regular style gives the active pill a larger minimum width than the
+      # inactive pills (2.2 vs 1.0), so switching workspaces moves the icons by
+      # a few pixels. Matching sizes keep every pill the same width.
+      # font_scale grows the 11 px mini label; scale grows the pill and its
+      # padding so the bigger glyph still fits inside.
       widget.workspaces = {
         label_source = "name";
         max_label_chars = 6;
         font_family = "JetBrainsMono Nerd Font Mono";
+        font_scale = 1.5;
+        scale = 1.45;
+        active_pill_size = 1.0;
+        inactive_pill_size = 1.0;
       };
     };
   };

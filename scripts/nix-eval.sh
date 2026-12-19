@@ -25,7 +25,7 @@ cleanup() {
 trap cleanup EXIT
 
 # .lua, .yaml, .sh and .c files are included because
-# home/programs/extra/hyprland.lua, modules/desktop/rose-pine.yaml,
+# home/programs/hyprland.lua, modules/desktop/rose-pine.yaml,
 # home/scripts/*.sh and modules/agents/seccomp-filter.c are read by path, which
 # fails the same way as a .nix file. mark_untracked (scripts/untracked.sh,
 # shared with check.sh) carries the suffix list in one place.

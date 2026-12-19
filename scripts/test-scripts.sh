@@ -148,5 +148,184 @@ for syscall in fsopen fsconfig fsmount fspick open_tree move_mount mount_setattr
 done
 expect_pass 'seccomp: denies TIOCSTI ioctl' grep -q 'TIOCSTI' modules/agents/seccomp-filter.c
 
+# Stub-driven flows for the music scripts: no beets database, network or audio
+# files are needed. The stubs log every call and use a small state directory.
+music_work="$work/music"
+mkdir -p "$music_work/bin" "$music_work/home/Music" "$music_work/config" \
+	"$music_work/beets" "$music_work/downloads" "$music_work/state"
+: >"$music_work/beets/config.yaml"
+
+cat >"$music_work/bin/yt-dlp" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'yt-dlp %s\n' "$*" >>"$MUSIC_STUB_LOG"
+out=
+prev=
+for arg in "$@"; do
+	if [ "$prev" = "--output" ]; then
+		out=$arg
+	fi
+	prev=$arg
+done
+dir=$(dirname -- "$out")
+mkdir -p "$dir"
+if [ "${YT_DLP_FAIL:-0}" = 1 ]; then
+	printf 'partial' >"$dir/New song [abc].opus.part"
+	exit 1
+fi
+printf 'audio' >"$dir/New song [abc].opus"
+STUB
+
+cat >"$music_work/bin/beet" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\n' "$*" >>"$MUSIC_STUB_LOG"
+if [ "${1:-}" = "-c" ]; then
+	shift 2
+fi
+cmd=${1:-}
+case $cmd in
+import)
+	if [ "${BEET_IMPORT_FAIL:-0}" = 1 ]; then
+		exit 1
+	fi
+	for last in "$@"; do :; done
+	if [ -d "$last" ]; then
+		rm -rf -- "$last"
+	fi
+	: >"$BEET_STUB_STATE/imported"
+	exit 0
+	;;
+mbsync | modify)
+	exit 0
+	;;
+ls)
+	shift
+	fmt=$2
+	shift 2
+	query=${1:-}
+	if [ "$query" = "id:notanumber" ]; then
+		echo "beet: invalid query: $query" >&2
+		exit 1
+	fi
+	if [ "$fmt" = '$id' ]; then
+		if [ -z "$query" ]; then
+			if [ -f "$BEET_STUB_STATE/imported" ]; then
+				printf '1\n2\n4\n'
+			else
+				printf '1\n2\n'
+			fi
+		else
+			printf '10\n'
+		fi
+	elif [ "$fmt" = "$(printf '$id\t$artist - $title')" ]; then
+		if [ "$query" = "artist:foo" ]; then
+			printf '10\tArtist - Song\n11\tOther - Thing\n'
+		fi
+	elif [ "$fmt" = "$(printf '$id\t$artist\t$title')" ]; then
+		printf '10\tArtist\tSong\n'
+	elif [ "$fmt" = "$(printf '$id\t$mb_trackid')" ]; then
+		printf '10\tmbid-10\n'
+	fi
+	exit 0
+	;;
+esac
+exit 0
+STUB
+
+cat >"$music_work/bin/blissify" <<'STUB'
+#!/usr/bin/env bash
+printf 'blissify %s\n' "$*" >>"$MUSIC_STUB_LOG"
+STUB
+
+chmod +x "$music_work/bin/"*
+
+music_env=(
+	HOME="$music_work/home"
+	XDG_CONFIG_HOME="$music_work/config"
+	XDG_MUSIC_DIR="$music_work/home/Music"
+	BEETSDIR="$music_work/beets"
+	XDG_DOWNLOAD_DIR="$music_work/downloads"
+	PATH="$music_work/bin:$PATH"
+	MUSIC_STUB_LOG="$music_work/log"
+	BEET_STUB_STATE="$music_work/state"
+)
+
+music_reset() {
+	rm -rf "$music_work/state" "$music_work/downloads/ytmusic"
+	mkdir -p "$music_work/state" "$music_work/downloads/ytmusic"
+	: >"$music_work/log"
+}
+
+check 'music-fetch: --help exits 0' '0' "$(
+	env "${music_env[@]}" bash home/scripts/music-fetch.sh --help >/dev/null 2>&1
+	echo $?
+)"
+check 'music-fetch: no arguments exits 2' '2' "$(
+	env "${music_env[@]}" bash home/scripts/music-fetch.sh >/dev/null 2>&1
+	echo $?
+)"
+check 'music-fetch: unknown option exits 2' '2' "$(
+	env "${music_env[@]}" bash home/scripts/music-fetch.sh --bogus >/dev/null 2>&1
+	echo $?
+)"
+
+music_reset
+printf 'old' >"$music_work/downloads/ytmusic/old.opus"
+fetch_rc=0
+env "${music_env[@]}" bash home/scripts/music-fetch.sh 'https://example.com/song' >/dev/null 2>&1 || fetch_rc=$?
+check 'music-fetch: import run exits 0' '0' "$fetch_rc"
+expect_pass 'music-fetch: import uses its own run directory' grep -qE '^import .*ytmusic/run\.[A-Za-z0-9]+' "$music_work/log"
+expect_pass 'music-fetch: yt-dlp writes to the run directory' grep -qE '^yt-dlp .*--output .*ytmusic/run\.' "$music_work/log"
+check 'music-fetch: mbsync syncs only the new item' 'mbsync -M id:4' "$(grep '^mbsync ' "$music_work/log" || true)"
+expect_pass 'music-fetch: old staging file stays' test -f "$music_work/downloads/ytmusic/old.opus"
+check 'music-fetch: staging has no run directory left' '0' "$(find "$music_work/downloads/ytmusic" -maxdepth 1 -name 'run.*' | wc -l | tr -d ' ')"
+
+music_reset
+printf 'old' >"$music_work/downloads/ytmusic/old.opus"
+fail_rc=0
+env "${music_env[@]}" YT_DLP_FAIL=1 bash home/scripts/music-fetch.sh 'https://example.com/song' >/dev/null 2>&1 || fail_rc=$?
+check 'music-fetch: failed download exits 1' '1' "$fail_rc"
+expect_fail 'music-fetch: no import after a failed download' grep -q '^import ' "$music_work/log"
+expect_pass 'music-fetch: old staging file survives a failed download' test -f "$music_work/downloads/ytmusic/old.opus"
+check 'music-fetch: failed download leaves no run directory' '0' "$(find "$music_work/downloads/ytmusic" -maxdepth 1 -name 'run.*' | wc -l | tr -d ' ')"
+
+music_reset
+env "${music_env[@]}" bash home/scripts/music-fetch.sh -n 'https://example.com/song' >/dev/null 2>&1
+expect_pass 'music-fetch: -n leaves the file in staging' test -f "$music_work/downloads/ytmusic/New song [abc].opus"
+expect_fail 'music-fetch: -n does not import' grep -q '^import ' "$music_work/log"
+
+music_reset
+retag_rc=0
+retag_out=$(env "${music_env[@]}" bash home/scripts/music-retag.sh 'id:notanumber' 2>&1) || retag_rc=$?
+check 'music-retag: invalid query exits 1' '1' "$retag_rc"
+expect_pass 'music-retag: invalid query is reported' grep -qF 'beet ls failed' <<<"$retag_out"
+expect_fail 'music-retag: invalid query is not empty' grep -qF 'no items match' <<<"$retag_out"
+
+music_reset
+dry_out=$(env "${music_env[@]}" bash home/scripts/music-retag.sh -n 'artist:foo' 2>&1)
+expect_pass 'music-retag: dry-run query lists id and title' grep -qF $'10\tArtist - Song' <<<"$dry_out"
+expect_pass 'music-retag: dry-run query prints the match count' grep -qF '2 item(s) match artist:foo' <<<"$dry_out"
+expect_fail 'music-retag: dry-run query does not modify' grep -qE '^(import|modify|mbsync) ' "$music_work/log"
+
+music_reset
+retag_rc=0
+retag_out=$(env "${music_env[@]}" BEET_IMPORT_FAIL=1 bash home/scripts/music-retag.sh 'id:10' 2>&1) || retag_rc=$?
+check 'music-retag: import failure exits 1' '1' "$retag_rc"
+expect_pass 'music-retag: import failure still runs mbsync' grep -q '^mbsync -M id:10' "$music_work/log"
+expect_pass 'music-retag: import failure still prints the summary' grep -qF 'still have no MusicBrainz ID' <<<"$retag_out"
+expect_pass 'music-retag: import failure is reported' grep -qF 'beet import failed' <<<"$retag_out"
+
+rm -rf "$music_work/config/bliss-rs"
+mkdir -p "$music_work/config/bliss-rs"
+: >"$music_work/config/bliss-rs/config.json"
+: >"$music_work/log"
+env "${music_env[@]}" bash home/scripts/blissify-sync.sh
+check 'blissify-sync: config without songs.db initializes' "blissify init $music_work/home/Music" "$(grep '^blissify ' "$music_work/log" || true)"
+: >"$music_work/config/bliss-rs/songs.db"
+: >"$music_work/log"
+env "${music_env[@]}" bash home/scripts/blissify-sync.sh
+check 'blissify-sync: existing config and db update' 'blissify update' "$(grep '^blissify ' "$music_work/log" || true)"
+
 echo "== $passed passed, $failed failed =="
 [ "$failed" -eq 0 ]

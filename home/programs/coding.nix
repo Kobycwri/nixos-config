@@ -90,7 +90,7 @@
           };
         };
 
-        # The same global for the Luau server, so extra/hyprland.lua does not
+        # The same global for the Luau server, so hyprland.lua does not
         # show every hl.* call as one when Zed resolves the file as Luau.
         luau-lsp = {
           settings = {

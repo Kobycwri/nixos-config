@@ -167,7 +167,7 @@ if run_stage keybinds; then
 	# The $HOME in the pattern is a literal part of the Lua path, not an
 	# expansion.
 	# shellcheck disable=SC2016
-	mapfile -t keybind_scripts < <(grep -oE '\$HOME/\.scripts/[A-Za-z0-9._-]+\.sh' home/programs/extra/hyprland.lua | sed 's|.*/||' | sort -u)
+	mapfile -t keybind_scripts < <(grep -oE '\$HOME/\.scripts/[A-Za-z0-9._-]+\.sh' home/programs/hyprland.lua | sed 's|.*/||' | sort -u)
 	if [ "${#keybind_scripts[@]}" -eq 0 ]; then
 		echo "no \$HOME/.scripts/*.sh references found in hyprland.lua (regex out of date?)" >&2
 		exit 1
@@ -186,7 +186,7 @@ if run_stage monitor; then
 	# Hyprland cannot read a shell variable and gsr-common.sh cannot read a Lua
 	# local, so the output name is written in two files. A mismatch only
 	# surfaces when the recorder is started, so compare the copies here instead.
-	lua_monitor=$(sed -n 's/^local monitor = "\([^"]*\)"$/\1/p' home/programs/extra/hyprland.lua)
+	lua_monitor=$(sed -n 's/^local monitor = "\([^"]*\)"$/\1/p' home/programs/hyprland.lua)
 	gsr_monitor=$(sed -n 's/^gsr_monitor="\([^"]*\)"$/\1/p' home/scripts/gsr-common.sh)
 	if [ -z "$lua_monitor" ] || [ -z "$gsr_monitor" ]; then
 		echo "could not read the monitor name from hyprland.lua or gsr-common.sh (format out of date?)" >&2

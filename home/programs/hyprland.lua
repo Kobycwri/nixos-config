@@ -136,19 +136,33 @@ hl.animation({leaf = "workspacesOut", enabled = true, speed = 1.94, bezier = "al
 hl.animation({leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick"})
 
 -- 3. Workspaces (persistent, with Nerd Font glyph names shown by Noctalia)
--- 1 web (globe), 2 code (code), 3 chat (comments), 4 game (gamepad),
--- 5 design (paint brush), 6 media (music), 7 files (folder), 8 notes (pencil),
--- 9 term (terminal), 10 misc (ellipsis).
-hl.workspace_rule({ workspace = "1", monitor = monitor, persistent = true, default_name = "" })
-hl.workspace_rule({ workspace = "2", monitor = monitor, persistent = true, default_name = "" })
-hl.workspace_rule({ workspace = "3", monitor = monitor, persistent = true, default_name = "" })
-hl.workspace_rule({ workspace = "4", monitor = monitor, persistent = true, default_name = "" })
-hl.workspace_rule({ workspace = "5", monitor = monitor, persistent = true, default_name = "" })
-hl.workspace_rule({ workspace = "6", monitor = monitor, persistent = true, default_name = "" })
-hl.workspace_rule({ workspace = "7", monitor = monitor, persistent = true, default_name = "" })
-hl.workspace_rule({ workspace = "8", monitor = monitor, persistent = true, default_name = "" })
-hl.workspace_rule({ workspace = "9", monitor = monitor, persistent = true, default_name = "" })
-hl.workspace_rule({ workspace = "10", monitor = monitor, persistent = true, default_name = "" })
+local workspace_names = {
+	"", -- 1 web (globe)
+	"", -- 2 code (code)
+	"", -- 3 chat (comments)
+	"", -- 4 game (gamepad)
+	"", -- 5 design (paint brush)
+	"", -- 6 media (music)
+	"", -- 7 files (folder)
+	"", -- 8 notes (pencil)
+	"", -- 9 term (terminal)
+	"", -- 10 misc (ellipsis)
+}
+
+for i, name in ipairs(workspace_names) do
+	hl.workspace_rule({ workspace = tostring(i), monitor = monitor, persistent = true, default_name = name })
+end
+
+-- Hyprland applies default_name only when a workspace is created, so existing
+-- workspaces keep their old names after a reload. Rename them on reload too.
+local function apply_workspace_names()
+	for i, name in ipairs(workspace_names) do
+		local workspace = hl.get_workspace(i)
+		if workspace and workspace.name ~= name then
+			hl.dispatch(hl.dsp.workspace.rename({ workspace = i, name = name }))
+		end
+	end
+end
 
 -- 4. Autostart (the colour-temperature daemon, the polkit agent, muting the
 -- mic). Noctalia is not here: it is the idle daemon and the lock screen
@@ -179,6 +193,7 @@ local function fix_xwayland_cursor()
 end
 
 hl.on("config.reloaded", fix_xwayland_cursor)
+hl.on("config.reloaded", apply_workspace_names)
 hl.on("hyprland.start", function()
 	fix_xwayland_cursor()
 	hl.exec_cmd("wl-gammarelay-rs")

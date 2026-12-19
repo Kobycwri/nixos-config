@@ -1,6 +1,6 @@
 #!/bin/sh
 # Capture a region: freeze the screen, let slurp pick a rectangle, then save it
-# and copy it. Bound to Print in home/programs/extra/hyprland.lua.
+# and copy it. Bound to Print in home/programs/hyprland.lua.
 #
 # This file only freezes the screen and hands the work to
 # screenshot-region-body.sh, which wayfreeze's after-freeze shell sources. The

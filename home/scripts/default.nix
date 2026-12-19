@@ -12,7 +12,7 @@
 # there. Leaving them out makes every screenshot/F9 keybind fail silently.
 #
 # Hyprland calls these by absolute path ($HOME/.scripts/*.sh, see
-# home/programs/extra/hyprland.lua), so keep the file names as they are used
+# home/programs/hyprland.lua), so keep the file names as they are used
 # there. Scripts must have the executable bit set (`chmod +x script.sh`) -- the
 # store copy keeps the mode of the source file, and scripts/check.sh verifies it.
 {lib, ...}: let

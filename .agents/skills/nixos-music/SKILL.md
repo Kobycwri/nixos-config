@@ -33,6 +33,7 @@ description: >
 music-fetch 'https://music.youtube.com/watch?v=...'  # or a search phrase
 music-fetch -n URL                # download only, leave it in staging
 music-retag -n                    # list items with no MusicBrainz ID
+music-retag -n 'artist:...'       # list what a query would match
 music-retag                       # clean the tags and re-match by fingerprint
 music-retag 'path::.*'            # every item, after changing the rules
 beet ls -f '$artist - $title' 'mb_trackid::^$'
@@ -42,9 +43,15 @@ systemctl --user status mpd listenbrainz-mpd mpdscribble blissify-analyze.timer
 
 `music-retag` raises the strong-match threshold and zeroes the text-candidate
 penalty only in a temporary copy of the config, so plain `beet import` and
-`music-fetch` keep beets' defaults. `music-fetch` runs `beet mbsync` only on
-the items its import added, and `music-retag` only on the items it targeted;
-both pass `-M`, so a sync never moves files.
+`music-fetch` keep beets' defaults. Both scripts check `beet ls` failures
+instead of treating an invalid query as an empty result. `music-fetch`
+downloads into a per-run directory under staging, imports only that directory,
+snapshots the item IDs, and runs `beet mbsync` only on the new IDs; `music-retag`
+syncs only the items it targeted. Both pass `-M`, so a sync never moves files.
+If the retag import fails, the post-clean pass and final count still run and the
+script exits non-zero; failed AcoustID IDs are printed for a rerun.
+`blissify-sync.sh` initializes when `config.json` or `songs.db` is missing and
+otherwise updates; the timer unit sets `MPD_HOST`/`MPD_PORT` for blissify.
 
 ## From the agent sandbox
 
@@ -90,6 +97,7 @@ same list for one launch.
 
 ## After a change
 
-`./scripts/test-scripts.sh` covers the tag cleaners without beets. Then
+`./scripts/test-scripts.sh` covers the tag cleaners and stub-driven flows for
+`music-fetch`, `music-retag` and `blissify-sync.sh` without beets. Then
 `./scripts/check.sh --strict`; a live library operation (retag, scrobble) is
 host-only and should be reported as unverified if it did not run.

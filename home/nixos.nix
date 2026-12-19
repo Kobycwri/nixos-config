@@ -7,15 +7,7 @@
   imports = [
     ./common.nix
     ./scripts/default.nix
-    ./programs/default.nix
-    ./programs/nushell.nix
-    ./programs/hyprland.nix
-    ./programs/noctalia.nix
-    ./programs/coding.nix
-    ./programs/llm.nix
-    ./programs/browsers.nix
-    ./programs/steam.nix
-    ./programs/music.nix
+    ./programs
   ];
 
   # Stylix's river target still defines the pre-rename

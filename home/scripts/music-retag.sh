@@ -47,8 +47,8 @@
 # The default query is the items with no MusicBrainz recording ID: those are
 # the ones a scrobbler cannot link, and a second run skips whatever matched.
 # Pass a beets query to narrow it, or 'path::.*' for every item (for example
-# after changing the matching rules). -n/--dry-run lists the items the default
-# query would match and exits without writing anything.
+# after changing the matching rules). -n/--dry-run lists the items the query
+# (the default one unless given) would match and exits without writing anything.
 #
 # -L retags library items instead of importing paths, -s treats them as the
 # singleton imports music-fetch creates, and -C -M leaves every file where it is.
@@ -70,7 +70,7 @@ usage() {
 	cat <<'EOF'
 usage: music-retag [--dry-run] [beets-query]
 
-  -n, --dry-run, --list  list items with no MusicBrainz ID and exit
+  -n, --dry-run, --list  list the matching items and change nothing
   -h, --help             show this help
 
   The default query is 'mb_trackid::^$'. Pass a beets query to narrow the run,
@@ -78,26 +78,61 @@ usage: music-retag [--dry-run] [beets-query]
 EOF
 }
 
-if [ "$#" -gt 1 ]; then
-	echo "music-retag: expected at most one argument" >&2
-	usage >&2
-	exit 2
-fi
+query=
+query_set=0
+dry_run=0
+for arg in "$@"; do
+	case $arg in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	-n | --dry-run | --list) dry_run=1 ;;
+	-*)
+		echo "music-retag: unknown option: $arg" >&2
+		usage >&2
+		exit 2
+		;;
+	*)
+		if [ "$query_set" -eq 1 ]; then
+			echo "music-retag: expected at most one query" >&2
+			usage >&2
+			exit 2
+		fi
+		query=$arg
+		query_set=1
+		;;
+	esac
+done
+query=${query:-'mb_trackid::^$'}
 
-case ${1:-} in
--h | --help)
-	usage
-	exit 0
-	;;
--n | --dry-run | --list)
-	mapfile -t dry_run < <(beet ls -f '$artist - $title' 'mb_trackid::^$')
-	if [ "${#dry_run[@]}" -gt 0 ]; then
-		printf '%s\n' "${dry_run[@]}"
+# `beet ls` exits non-zero on an invalid query or a broken database and prints
+# the reason. Run it in a command substitution so that `set -e` stops the
+# script, instead of a process substitution turning the error into an empty
+# result.
+beet_ls() {
+	local out
+	if ! out=$(beet ls "$@"); then
+		echo "music-retag: beet ls failed" >&2
+		exit 1
 	fi
-	echo "music-retag: ${#dry_run[@]} item(s) have no MusicBrainz ID; nothing changed"
+	printf '%s' "$out"
+}
+
+if [ "$dry_run" -eq 1 ]; then
+	listing=$(beet_ls -f $'$id\t$artist - $title' "$query")
+	count=0
+	if [ -n "$listing" ]; then
+		printf '%s\n' "$listing"
+		count=$(printf '%s\n' "$listing" | wc -l)
+	fi
+	if [ "$query" = 'mb_trackid::^$' ]; then
+		echo "music-retag: $count item(s) have no MusicBrainz ID; nothing changed"
+	else
+		echo "music-retag: $count item(s) match $query; nothing changed"
+	fi
 	exit 0
-	;;
-esac
+fi
 
 # The cleaners live in music-common.sh; the comments explaining each pattern
 # and the corner-bracket/credit special cases are there too.
@@ -111,18 +146,28 @@ clean_row() {
 	if [ "$new_artist" = "$artist" ] && [ "$new_title" = "$title" ]; then
 		return 1
 	fi
-	beet modify -y -M "id:$id" "artist=$new_artist" "title=$new_title" >/dev/null
+	if ! beet modify -y -M "id:$id" "artist=$new_artist" "title=$new_title" >/dev/null; then
+		echo "music-retag: beet modify failed for id:$id" >&2
+		exit 1
+	fi
 }
 
-query=${1:-'mb_trackid::^$'}
-missing_before=$(beet ls -f '$id' 'mb_trackid::^$' | wc -l)
+missing_ids=$(beet_ls -f '$id' 'mb_trackid::^$')
+missing_before=0
+if [ -n "$missing_ids" ]; then
+	missing_before=$(printf '%s\n' "$missing_ids" | wc -l)
+fi
 
 if [ "$query" = 'mb_trackid::^$' ] && [ "$missing_before" -eq 0 ]; then
 	echo "music-retag: every item already has a MusicBrainz ID"
 	exit 0
 fi
 
-mapfile -t target_ids < <(beet ls -f '$id' "$query")
+target_ids_raw=$(beet_ls -f '$id' "$query")
+target_ids=()
+if [ -n "$target_ids_raw" ]; then
+	mapfile -t target_ids <<<"$target_ids_raw"
+fi
 if [ "${#target_ids[@]}" -eq 0 ]; then
 	echo "music-retag: no items match $query"
 	exit 0
@@ -137,12 +182,13 @@ done
 # Clean before matching: the import reads these tags, and a title without the
 # video suffix is one the matcher can recognise.
 cleaned=0
+clean_rows=$(beet_ls -f $'$id\t$artist\t$title' "$query")
 while IFS=$'\t' read -r id artist title; do
 	[ -n "$id" ] || continue
 	if clean_row "$id" "$artist" "$title"; then
 		cleaned=$((cleaned + 1))
 	fi
-done < <(beet ls -f $'$id\t$artist\t$title' "$query")
+done <<<"$clean_rows"
 echo "music-retag: cleaned video/channel junk from $cleaned item(s)"
 
 key_file=${XDG_CONFIG_HOME:-$HOME/.config}/beets/acoustid-key
@@ -165,12 +211,16 @@ key_file, query = sys.argv[1], sys.argv[2]
 with open(key_file) as fh:
     api_key = fh.read().strip()
 
-listed = subprocess.run(
-    ["beet", "ls", "-f", "$id\t$path\t$title", query],
-    capture_output=True,
-    text=True,
-    check=True,
-).stdout
+try:
+    listed = subprocess.run(
+        ["beet", "ls", "-f", "$id\t$path\t$title", query],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+except subprocess.CalledProcessError:
+    print("music-retag: beet ls failed", file=sys.stderr)
+    sys.exit(1)
 rows = [line.split("\t", 2) for line in listed.splitlines() if line.count("\t") == 2]
 
 
@@ -178,9 +228,32 @@ def normalized(text):
     return re.sub(r"\W+", "", unicodedata.normalize("NFKC", text).lower())
 
 
+def acoustid_lookup(body):
+    # 429 and 503 are normal when a long run meets the rate limit; retry with
+    # a short backoff instead of losing the item. 400 means the key is wrong.
+    delay = 1.0
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(
+                "https://api.acoustid.org/v2/lookup", data=body, timeout=20
+            ) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code == 400 or attempt == 2 or error.code not in (429, 503):
+                raise
+            wait = delay
+            retry_after = error.headers.get("Retry-After") if error.headers else None
+            if retry_after and retry_after.strip().isdigit():
+                wait = min(float(retry_after), 30.0)
+            time.sleep(wait)
+            delay *= 2
+
+
 hinted = 0
 errors = 0
 update_errors = 0
+failed = []
+update_failed = []
 for item_id, path, item_title in rows:
     try:
         fingerprint = json.loads(
@@ -197,10 +270,50 @@ for item_id, path, item_title in rows:
                 "format": "json",
             }
         ).encode()
-        with urllib.request.urlopen(
-            "https://api.acoustid.org/v2/lookup", data=body, timeout=20
-        ) as response:
-            result = json.load(response)
+        result = acoustid_lookup(body)
+        time.sleep(0.4)
+        results = result.get("results") or []
+        if not results or results[0].get("score", 0) < 0.95:
+            continue
+        wanted = normalized(item_title)
+        recording = next(
+            (
+                rec
+                for rec in results[0].get("recordings") or []
+                if rec.get("title") and normalized(rec["title"]) in wanted
+            ),
+            None,
+        )
+        if recording is None:
+            continue
+        recording_id = recording.get("id")
+        if not recording_id:
+            continue
+        artist = ", ".join(
+            name["name"] for name in recording.get("artists") or [] if name.get("name")
+        )
+        if not artist:
+            continue
+        changed = subprocess.run(
+            [
+                "beet",
+                "modify",
+                "-y",
+                "-M",
+                f"id:{item_id}",
+                f"artist={artist}",
+                f"title={recording['title']}",
+                f"mb_trackid={recording_id}",
+            ],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if changed.returncode == 0:
+            hinted += 1
+        else:
+            update_errors += 1
+            update_failed.append(item_id)
     except urllib.error.HTTPError as error:
         if error.code == 400:
             print(
@@ -209,56 +322,23 @@ for item_id, path, item_title in rows:
             )
             break
         errors += 1
-        time.sleep(0.4)
-        continue
+        failed.append(item_id)
     except Exception:
         errors += 1
-        time.sleep(0.4)
-        continue
-    time.sleep(0.4)
-    results = result.get("results") or []
-    if not results or results[0].get("score", 0) < 0.95:
-        continue
-    wanted = normalized(item_title)
-    recording = next(
-        (
-            rec
-            for rec in results[0].get("recordings") or []
-            if rec.get("title") and normalized(rec["title"]) in wanted
-        ),
-        None,
-    )
-    if recording is None:
-        continue
-    artist = ", ".join(
-        name["name"] for name in recording.get("artists") or [] if name.get("name")
-    )
-    if not artist:
-        continue
-    changed = subprocess.run(
-        [
-            "beet",
-            "modify",
-            "-y",
-            "-M",
-            f"id:{item_id}",
-            f"artist={artist}",
-            f"title={recording['title']}",
-            f"mb_trackid={recording['id']}",
-        ],
-        check=False,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    if changed.returncode == 0:
-        hinted += 1
-    else:
-        update_errors += 1
+        failed.append(item_id)
 
 if errors:
-    print(f"music-retag: {errors} AcoustID lookup(s) failed", file=sys.stderr)
+    print(
+        f"music-retag: {errors} AcoustID lookup(s) failed for item(s): "
+        + ", ".join(failed),
+        file=sys.stderr,
+    )
 if update_errors:
-    print(f"music-retag: {update_errors} tag update(s) failed", file=sys.stderr)
+    print(
+        f"music-retag: {update_errors} tag update(s) failed for item(s): "
+        + ", ".join(update_failed),
+        file=sys.stderr,
+    )
 print(
     f"music-retag: {hinted} item(s) had a 0.95+ AcoustID fingerprint; "
     "artist, title and MusicBrainz ID set from its recording"
@@ -305,7 +385,11 @@ if [ -s "$key_file" ] && ! grep -q '^acoustid:' "$loose_config"; then
 fi
 
 echo "music-retag: $missing_before item(s) have no MusicBrainz ID; matching $query"
-beet -c "$loose_config" import -L -s -C -M -q --quiet-fallback asis "$query"
+import_failed=0
+if ! beet -c "$loose_config" import -L -s -C -M -q --quiet-fallback asis "$query"; then
+	echo "music-retag: beet import failed; continuing with what already has an ID" >&2
+	import_failed=1
+fi
 
 # The reimport and the AcoustID pre-pass write the recording ID for matched
 # items; mbsync fills in the release fields that go with it. For the default
@@ -317,6 +401,7 @@ beet -c "$loose_config" import -L -s -C -M -q --quiet-fallback asis "$query"
 # rewritten, and the summary below still counts what is missing.
 sync_failed=0
 if [ "$query" = 'mb_trackid::^$' ]; then
+	id_rows=$(beet_ls -f $'$id\t$mb_trackid')
 	while IFS=$'\t' read -r id mb_trackid; do
 		[ -n "$id" ] || continue
 		[ -n "${target[$id]:-}" ] || continue
@@ -324,7 +409,7 @@ if [ "$query" = 'mb_trackid::^$' ]; then
 		if ! beet mbsync -M "id:$id"; then
 			sync_failed=1
 		fi
-	done < <(beet ls -f $'$id\t$mb_trackid')
+	done <<<"$id_rows"
 elif ! beet mbsync -M "$query"; then
 	sync_failed=1
 fi
@@ -335,16 +420,25 @@ fi
 # Matching can bring back the release's own version wording (MusicBrainz has
 # "Deal with the devil (TV size)"), so clean the same items once more.
 post_cleaned=0
+post_rows=$(beet_ls -f $'$id\t$artist\t$title')
 while IFS=$'\t' read -r id artist title; do
 	[ -n "$id" ] || continue
 	[ -n "${target[$id]:-}" ] || continue
 	if clean_row "$id" "$artist" "$title"; then
 		post_cleaned=$((post_cleaned + 1))
 	fi
-done < <(beet ls -f $'$id\t$artist\t$title')
+done <<<"$post_rows"
 if [ "$post_cleaned" -gt 0 ]; then
 	echo "music-retag: re-cleaned version/video wording on $post_cleaned item(s) after import"
 fi
 
-missing_after=$(beet ls -f '$id' 'mb_trackid::^$' | wc -l)
+missing_after_ids=$(beet_ls -f '$id' 'mb_trackid::^$')
+missing_after=0
+if [ -n "$missing_after_ids" ]; then
+	missing_after=$(printf '%s\n' "$missing_after_ids" | wc -l)
+fi
 echo "music-retag: $missing_after item(s) still have no MusicBrainz ID (was $missing_before)"
+
+if [ "$import_failed" -ne 0 ]; then
+	exit 1
+fi
