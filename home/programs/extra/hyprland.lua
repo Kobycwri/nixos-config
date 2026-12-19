@@ -135,17 +135,20 @@ hl.animation({leaf = "workspacesIn", enabled = true, speed = 1.21, bezier = "alm
 hl.animation({leaf = "workspacesOut", enabled = true, speed = 1.94, bezier = "almostLinear", style = "fade"})
 hl.animation({leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick"})
 
--- 3. Workspaces (persistent, with names shown by Noctalia)
-hl.workspace_rule({ workspace = "1", monitor = monitor, persistent = true, default_name = "web" })
-hl.workspace_rule({ workspace = "2", monitor = monitor, persistent = true, default_name = "code" })
-hl.workspace_rule({ workspace = "3", monitor = monitor, persistent = true, default_name = "chat" })
-hl.workspace_rule({ workspace = "4", monitor = monitor, persistent = true, default_name = "game" })
-hl.workspace_rule({ workspace = "5", monitor = monitor, persistent = true, default_name = "design" })
-hl.workspace_rule({ workspace = "6", monitor = monitor, persistent = true, default_name = "media" })
-hl.workspace_rule({ workspace = "7", monitor = monitor, persistent = true, default_name = "files" })
-hl.workspace_rule({ workspace = "8", monitor = monitor, persistent = true, default_name = "notes" })
-hl.workspace_rule({ workspace = "9", monitor = monitor, persistent = true, default_name = "term" })
-hl.workspace_rule({ workspace = "10", monitor = monitor, persistent = true, default_name = "misc" })
+-- 3. Workspaces (persistent, with Nerd Font glyph names shown by Noctalia)
+-- 1 web (globe), 2 code (code), 3 chat (comments), 4 game (gamepad),
+-- 5 design (paint brush), 6 media (music), 7 files (folder), 8 notes (pencil),
+-- 9 term (terminal), 10 misc (ellipsis).
+hl.workspace_rule({ workspace = "1", monitor = monitor, persistent = true, default_name = "" })
+hl.workspace_rule({ workspace = "2", monitor = monitor, persistent = true, default_name = "" })
+hl.workspace_rule({ workspace = "3", monitor = monitor, persistent = true, default_name = "" })
+hl.workspace_rule({ workspace = "4", monitor = monitor, persistent = true, default_name = "" })
+hl.workspace_rule({ workspace = "5", monitor = monitor, persistent = true, default_name = "" })
+hl.workspace_rule({ workspace = "6", monitor = monitor, persistent = true, default_name = "" })
+hl.workspace_rule({ workspace = "7", monitor = monitor, persistent = true, default_name = "" })
+hl.workspace_rule({ workspace = "8", monitor = monitor, persistent = true, default_name = "" })
+hl.workspace_rule({ workspace = "9", monitor = monitor, persistent = true, default_name = "" })
+hl.workspace_rule({ workspace = "10", monitor = monitor, persistent = true, default_name = "" })
 
 -- 4. Autostart (the colour-temperature daemon, the polkit agent, muting the
 -- mic). Noctalia is not here: it is the idle daemon and the lock screen

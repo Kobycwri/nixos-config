@@ -72,12 +72,14 @@
       # Tint application icons in notification toasts and history.
       notification.colorize_icons = true;
 
-      # Hyprland names each workspace in extra/hyprland.lua. Noctalia shows
-      # workspace numbers by default and cuts names to one character, so show
-      # the names instead; 6 fits the longest ("design").
+      # Hyprland names each workspace with a Nerd Font glyph in
+      # extra/hyprland.lua. Noctalia shows workspace numbers and cuts names to
+      # one character by default, so show the glyph names and use the Nerd Font
+      # face that carries them instead of the default bar font.
       widget.workspaces = {
         label_source = "name";
         max_label_chars = 6;
+        font_family = "JetBrainsMono Nerd Font Mono";
       };
     };
   };
