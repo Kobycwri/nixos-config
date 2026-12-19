@@ -65,9 +65,9 @@ in {
       };
     };
 
-    gamescope = {
-      enable = true;
-      capSysNice = true;
-    };
+    # No capSysNice: its security wrapper cannot gain the file capability
+    # inside Nightcap's bubblewrap FHS, so gamescope dies at once. GameMode
+    # already raises the game's priority; gamescope keeps its rendering work.
+    gamescope.enable = true;
   };
 }

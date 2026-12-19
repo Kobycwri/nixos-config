@@ -84,6 +84,9 @@
     # (fastfetch, nvtop, dust) live in home/programs/default.nix.
     btop-cuda
     libarchive
+    # 7zz backs Yazi's built-in archive preview/extract and opens encrypted
+    # archives. The -rar build adds the unfree RAR codecs.
+    _7zz-rar
     # Linker used by the session compiler wrappers and the local source builds.
     mold
     compsize

@@ -28,6 +28,12 @@
     fastfetch
     nvtop
     dust
+    # Yazi's `/` name search and `?` content search call fd and rg.
+    fd
+    ripgrep
+    # Simple extract/compress/list command; the -rar build adds RAR support.
+    # Yazi's archive preview and extraction use 7zz.
+    ouch-rar
     # adb/fastboot, for the main user only; used to be system-wide.
     android-tools
     # polkit authentication agent for the Wayland session. The package only
@@ -89,6 +95,7 @@
     yazi = {
       enable = true;
       enableNushellIntegration = true;
+      # Yazi's built-in archive previewer finds 7zz from systemPackages.
     };
     lazygit.enable = true;
     mpv.enable = true;
