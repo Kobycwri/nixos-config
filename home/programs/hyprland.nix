@@ -19,10 +19,11 @@
     portalPackage = null;
     configType = "lua";
 
-    # The compositor's GDK_SCALE (hyprland.lua section 2a) only reaches
-    # apps Hyprland spawns directly. Noctalia launches apps as systemd user
+    # The compositor's GDK_SCALE (hyprland.lua section 2a) and
+    # PROTON_ENABLE_WAYLAND (modules/gaming/default.nix) only reach apps
+    # Hyprland spawns directly. Noctalia launches apps as systemd user
     # services, which see only variables imported at session start, so add
-    # GDK_SCALE to that import list alongside home-manager's defaults.
+    # both to that import list alongside home-manager's defaults.
     systemd.variables = [
       "DISPLAY"
       "HYPRLAND_INSTANCE_SIGNATURE"
@@ -30,6 +31,7 @@
       "XDG_CURRENT_DESKTOP"
       "XDG_SESSION_TYPE"
       "GDK_SCALE"
+      "PROTON_ENABLE_WAYLAND"
     ];
 
     # The XWayland root-cursor fix in the Lua needs the cursor file and the

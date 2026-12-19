@@ -43,6 +43,11 @@ in {
 
   hardware.graphics.enable32Bit = true;
 
+  # Proton-CachyOS and Proton-GE both use Wine's Wayland driver when this is
+  # set. XWayland stays enabled for the X11-only apps; a launch can still
+  # override this with PROTON_ENABLE_WAYLAND=0.
+  environment.sessionVariables.PROTON_ENABLE_WAYLAND = "1";
+
   programs = {
     steam.enable = true;
     # Steam runs inside an FHS that only includes packages from its own closure,
