@@ -83,8 +83,6 @@
     # root's interactive tools stay system-wide; the user-facing ones
     # (fastfetch, nvtop, dust) live in home/programs/default.nix.
     btop-cuda
-    unzip
-    _7zz
     libarchive
     # Linker used by the session compiler wrappers and the local source builds.
     mold
