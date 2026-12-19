@@ -69,6 +69,14 @@ _: {
         def freebuff-music [] {
           FREEBUFF_BOX_SHARE=$"($env.HOME)/Music ($env.HOME)/.local/share/beets ($env.HOME)/.config/beets" freebuff
         }
+
+        # 7zz has no shell completion and needs -o joined to the path; typed
+        # path arguments get tab completion, ~ expansion and folder creation.
+        def unzip [archive: path, dest?: path] {
+          let archive = ($archive | path expand)
+          let out = if $dest == null { $env.PWD } else { $dest | path expand }
+          ^7zz x $archive $"-o($out)"
+        }
       '';
     };
 
