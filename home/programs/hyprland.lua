@@ -51,22 +51,26 @@ hl.config({
 		rounding = 20,
 		rounding_power = 2,
 
+		-- Shadows and blur are off: both add extra GPU passes over the 4K
+		-- desktop and neither is visible on the solid panels and windows here.
 		shadow = {
-			enabled = true,
+			enabled = false,
 			range = 4,
 			render_power = 3,
 		},
 
 		blur = {
-			enabled = true,
+			enabled = false,
 			xray = true,
 			size = 3,
 			passes = 1,
 			vibrancy = 0.1696,
 		},
 	},
+	-- Animations add redraws on every window, workspace and layer change.
+	-- The curves and rules in section 2b stay, so `true` turns them back on.
 	animations = {
-		enabled = true,
+		enabled = false,
 	},
 
 	render = {
@@ -81,6 +85,15 @@ hl.config({
 	misc = {
 		disable_hyprland_logo = true,
 		disable_splash_rendering = true,
+		-- Do not load Hyprland's bundled wallpapers (0 and 1 both disable
+		-- them); Noctalia draws the desktop background here.
+		force_default_wallpaper = 0,
+	},
+
+	-- Do not open Hyprland's update-news or donation popups.
+	ecosystem = {
+		no_update_news = true,
+		no_donation_nag = true,
 	},
 
 	-- XWayland cannot do fractional scaling, so at this output's scale = 1.5
@@ -108,8 +121,10 @@ hl.env("GDK_SCALE", "2")
 -- Hyprland ships these as its default config (share/hypr/hyprland.lua in the
 -- package); this file replaces that config wholesale, so the curves and rules
 -- have to be declared here too or the animation tree has nothing to inherit.
--- Values are upstream's, including the ~194 ms fade for a workspace change,
--- which is also the cheapest style to render at 4K.
+-- They are disabled in section 2 for performance; keeping the declarations
+-- means enabling them again is one flag. Values are upstream's, including the
+-- ~194 ms fade for a workspace change, which is also the cheapest style to
+-- render at 4K.
 hl.curve("easeOutQuint", {type = "bezier", points = {{0.23, 1}, {0.32, 1}}})
 hl.curve("easeInOutCubic", {type = "bezier", points = {{0.65, 0.05}, {0.36, 1}}})
 hl.curve("linear", {type = "bezier", points = {{0, 0}, {1, 1}}})
@@ -445,8 +460,9 @@ hl.window_rule({
 	fullscreen_state = "0 0",
 })
 
--- The same namespace list feeds both Noctalia layer rules, so they stay in
--- step when a namespace is added.
+-- Noctalia's layers open and close without the animation. Blur stays off for
+-- them: each blurred toast makes the compositor redraw more work, which shows
+-- up as a hitch over a fullscreen game even when the game's FPS is unchanged.
 local noctalia_layer = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$"
 
 hl.layer_rule({
@@ -455,16 +471,6 @@ hl.layer_rule({
 		namespace = noctalia_layer,
 	},
 	no_anim = true,
-})
-
-hl.layer_rule({
-	name = "noctalia-blur",
-	match = {
-		namespace = noctalia_layer,
-	},
-	ignore_alpha = 0.5,
-	blur = true,
-	blur_popups = true,
 })
 
 -- Gamescope rule for low-latency integer scaling. `immediate` only takes

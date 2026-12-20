@@ -4,7 +4,15 @@
   inputs,
   localBuild,
   ...
-}: {
+}: let
+  # yapfast gives no desktop notification while its window is focused, so a
+  # message in another conversation only makes a sound. The patch shows the
+  # notification unless that conversation is the one being read, as the sound
+  # already does.
+  yapfast = localBuild pkgs (inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [./yapfast-notifications.patch];
+  }));
+in {
   # Write ~/.config/user-dirs.dirs with the standard XDG folders and create
   # any that are missing. Existing directories stay as they are. Every folder
   # uses the home-manager default path: Desktop, Documents, Downloads, Music,
@@ -32,7 +40,7 @@
       # yapfast has no binary cache and compiles here; opt it in to mold and a
       # 32 KiB tcache during the build without changing nixpkgs' stdenv. Upstream
       # already builds against its bundled AWS-LC with cmake.
-      (localBuild pkgs inputs.yapfast.packages.${pkgs.stdenv.hostPlatform.system}.default)
+      yapfast
     ];
   };
 }

@@ -84,7 +84,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/core/networking.nix` | networkd/resolved policy and nftables as the firewall backend; addresses and wait-online live in the host |
 | `modules/core/shell.nix` | nushell (incl. `/etc/shells`) with the welcome banner off system-wide, dash as `/bin/sh` |
 | `modules/core/users.nix` | the `main` account and its groups (`wheel`, `gamemode`); `run0` elevation with cached polkit auth; sudo disabled and shimmed to run0; patched `pkexec` so a terminal prompt stays in the terminal |
-| `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit; 512-sample PipeWire quantum for lower game audio latency |
+| `modules/desktop/audio.nix` | pipewire/wireplumber and rtkit; 512-sample PipeWire quantum for lower game audio latency; RNNoise noise suppression on the default microphone (WirePlumber smart filter) |
 | `modules/desktop/stylix.nix` | vendored base16 palette (`rose-pine.yaml`), Rose Pine icons, Catppuccin Mocha Mauve cursors, fonts (shared with the standalone home profile) |
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font, default Xcursor fallback theme |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
@@ -94,11 +94,11 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
-| `home/common.nix` | `stateVersion`, shared packages, standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
+| `home/common.nix` | `stateVersion`, shared packages (including `yapfast` with a local patch that shows notifications for messages in other conversations while its window is in front), standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
 | `home/programs/default.nix` | program group header (imports the sibling modules); desktop apps, foot settings, bat/yazi/lazygit, `fd`/`ripgrep` for yazi search, yazi's built-in archive preview via `_7zz-rar`, `ouch-rar` for archive work, mpv, MangoHud config (VRAM, RAM, GPU/CPU temperatures and power, GPU clocks, GameMode status), autoclicker entry, MPRIS daemon (`playerctld`), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps terminal prompts from systemd tools (run0, the sudo shim, systemctl, ...) in the terminal |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `unzip <archive> [dest]` wraps `7zz` with path completion and creates `dest`; `freebuff-music` to launch `freebuff` with the music directories shared |
-| `home/programs/hyprland.nix` | loads `hyprland.lua` (XWayland cursor/Xresources setup, keybinds, animations, rules, autostart), filling in the stylix cursor path and size and importing `GDK_SCALE` and `PROTON_ENABLE_WAYLAND` into systemd for apps Noctalia launches as user services |
-| `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit); readline text shortcuts, apps launched as systemd user services, tinted notification icons, clipboard image action opens swappy |
+| `home/programs/hyprland.nix` | loads `hyprland.lua` (XWayland cursor/Xresources setup, keybinds, rules and autostart; animations, shadows and blur are off and update/donation popups are disabled for a lighter session), filling in the stylix cursor path and size and importing `GDK_SCALE` and `PROTON_ENABLE_WAYLAND` into systemd for apps Noctalia launches as user services |
+| `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit); readline text shortcuts, apps launched as systemd user services, tinted notification icons shown above fullscreen windows, shell animations and popup/panel shadows off, clipboard image action opens swappy |
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools; `zeditor --wait` as the default CLI editor |
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium; the managed `mimeapps.list` replaces an app-rewritten file, so a switch cannot stop on a `*.backup` collision |

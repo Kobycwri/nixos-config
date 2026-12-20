@@ -1,0 +1,43 @@
+--- a/crates/yapfast-iced/src/shell.rs
++++ b/crates/yapfast-iced/src/shell.rs
+@@ -1053,13 +1053,13 @@
+     }
+ 
+     /// A new message the core says to tell of: it sounds unless it's in the
+-    /// conversation in front (a call rings instead); while Yapfast isn't in
+-    /// front, a notification shows, as the settings allow, and on Windows
+-    /// the taskbar flashes with it, as Discord's client flashes only there
+-    /// and only with a notification. Linux skips the attention request: on
+-    /// Wayland, winit's attention request is an xdg-activation, which some
+-    /// compositors answer by focusing the window and switching to its
+-    /// workspace.
++    /// conversation being read (a call rings instead); a notification shows
++    /// unless the message is in the conversation being read, as the settings
++    /// allow, and on Windows the taskbar flashes with it, as Discord's client
++    /// flashes only there and only with a notification. Linux skips the
++    /// attention request: on Wayland, winit's attention request is an
++    /// xdg-activation, which some compositors answer by focusing the window
++    /// and switching to its workspace.
+     fn alert(&mut self, mut alert: Alert) -> Task<Message> {
+         let focused = self.shell.focused;
+         let reading = focused && self.client.state().selected.as_ref() == Some(&alert.room);
+@@ -1086,7 +1086,7 @@
+         }
+         if prefs.notifications.unwrap_or(true)
+             && !kept_back
+-            && !focused
++            && !reading
+             && self.shell.notifier.is_some()
+         {
+             let mut text = prefs.notification_text.unwrap_or(true);
+--- a/crates/yapfast-iced/src/settings/catalog.rs
++++ b/crates/yapfast-iced/src/settings/catalog.rs
+@@ -310,7 +310,7 @@
+ 
+     // Notifications.
+     Notifications in Notifications: later("Show desktop notifications"),
+-        later("For new messages while Yapfast isn't in front. Clicking one opens the conversation."), "", "";
++        later("For new messages you aren't reading. Clicking one opens the conversation."), "", "";
+     NotificationText in Notifications: later("Show what messages say"),
+         later("Off shows only who wrote and where, for a screen others can see."), "", "privacy content";
+     FlashTaskbar in Notifications: later("Flash the taskbar"),

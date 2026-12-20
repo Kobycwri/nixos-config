@@ -55,6 +55,16 @@
       };
 
       shell = {
+        # No UI transitions or drop shadows: each repaint of a bar, panel,
+        # popup or toast costs less, which keeps toasts cheap over games.
+        animation = {
+          enabled = false;
+        };
+        popup_shadows = false;
+        panel = {
+          shadow = false;
+        };
+
         # Readline-style shortcuts (Ctrl+A moves to the start, Ctrl+U deletes
         # to the start) in every Noctalia text field.
         readline_shortcuts = true;
@@ -69,8 +79,13 @@
         clipboard_image_action_command = "swappy -f -";
       };
 
-      # Tint application icons in notification toasts and history.
-      notification.colorize_icons = true;
+      # Tint application icons in notification toasts and history, and draw
+      # the toasts above fullscreen windows (the 5.7.0 default "top" keeps
+      # them behind fullscreen apps; upstream 5.8.0 made "overlay" default).
+      notification = {
+        colorize_icons = true;
+        layer = "overlay";
+      };
 
       # Hyprland names each workspace with a Nerd Font glyph in
       # hyprland.lua. Noctalia shows workspace numbers and cuts names to
