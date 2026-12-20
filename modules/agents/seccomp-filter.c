@@ -21,7 +21,6 @@
 #include <seccomp.h>
 #include <stdio.h>
 #include <string.h>
-#include <sys/ioctl.h>
 #include <unistd.h>
 
 static const char *const denied[] = {
@@ -103,29 +102,13 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	/* The wrapper omits bwrap --new-session so the sandbox keeps the
-	 * controlling terminal and receives SIGWINCH on resize. Deny the
-	 * terminal-injection ioctl that --new-session guards against instead
-	 * (CVE-2017-5226). */
-	int rc = seccomp_rule_add(
-		ctx,
-		SCMP_ACT_ERRNO(EPERM),
-		SCMP_SYS(ioctl),
-		1,
-		SCMP_A1(SCMP_CMP_EQ, TIOCSTI));
-	if (rc < 0) {
-		fprintf(stderr, "ioctl(TIOCSTI): %s\n", strerror(-rc));
-		seccomp_release(ctx);
-		return 1;
-	}
-
 	int fd = open(argv[1], O_WRONLY | O_CREAT | O_TRUNC, 0600);
 	if (fd < 0) {
 		perror(argv[1]);
 		seccomp_release(ctx);
 		return 1;
 	}
-	rc = seccomp_export_bpf(ctx, fd);
+	int rc = seccomp_export_bpf(ctx, fd);
 	if (rc < 0) {
 		fprintf(stderr, "seccomp_export_bpf: %s\n", strerror(-rc));
 	}
