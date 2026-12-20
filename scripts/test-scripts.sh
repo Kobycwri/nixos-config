@@ -141,10 +141,12 @@ for var in \
 	expect_pass "wrapper: unsets $var" grep -q -- "$var" modules/agents/freebuff-box.sh
 done
 expect_pass 'wrapper: installs the seccomp filter' grep -q -- '--seccomp 9' modules/agents/freebuff-box.sh
+expect_fail 'wrapper: no --new-session argument' grep -qE '^[[:space:]]*--new-session([[:space:]]|$)' modules/agents/freebuff-box.sh
 
 for syscall in fsopen fsconfig fsmount fspick open_tree move_mount mount_setattr; do
 	expect_pass "seccomp: denies $syscall" grep -q "\"$syscall\"" modules/agents/seccomp-filter.c
 done
+expect_pass 'seccomp: denies TIOCSTI ioctl' grep -q 'TIOCSTI' modules/agents/seccomp-filter.c
 
 # Stub-driven flows for the music scripts: no beets database, network or audio
 # files are needed. The stubs log every call and use a small state directory.
