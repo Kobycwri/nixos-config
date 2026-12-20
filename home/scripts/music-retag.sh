@@ -4,56 +4,31 @@
 # music-fetch lets beets match a download against AcoustID and MusicBrainz, but
 # files imported before that kept whatever title the video page had ("Song
 # (Official Music Video)") and the channel name as the artist ("Artist /
-# Official Channel"). This runs the same lookup over the existing library and
-# rewrites the tags in place, without downloading anything again.
+# Official Channel"). This cleans those junk suffixes, then asks AcoustID for
+# each targeted item's fingerprint and rewrites the tags in place, without
+# downloading anything again.
 #
-# A plain re-import cannot fix those files. The title suffix counts against the
-# match, and beets scores the artist too, so even a recording AcoustID confirms
-# lands around 0.17 -- above the 0.04 threshold that makes a recommendation
-# "strong", which is the only level `-q` applies. Quiet mode then falls back to
-# as-is and nothing changes. So this cleans the two junk suffixes first, then
-# runs the import with that one threshold raised to 0.18 for the run only.
-#
-# 0.18 sits between the two cases on purpose: a fingerprint match adds track_id
-# weight, so its distance stays below it even when the artist tag is wrong, while
-# a text-only candidate with a clearly different artist stays above it and is
-# skipped. The threshold is written into a temporary copy of the beets config,
-# so music-fetch and normal imports keep beets' defaults.
-#
-# A MusicBrainz text-search candidate also carries a data_source penalty (0.5
-# raw, weight 2 of a 9-point singleton maximum), which is 0.11 on its own --
-# more than beets' 0.04 strong threshold. Left in, no text match could ever be
-# strong, so the temporary copy zeroes that one weight. Fingerprint candidates
-# keep their track_id weight, which is what makes them dominate.
+# `beet import -L -s` must not be used here: beets' singleton importer deletes
+# the existing row and re-adds the item with a new ID, and its loose matching
+# also accepted a wrong remix match (item 1912 in the 2026-12-19 run). Every
+# update goes through `beet modify` or `beet mbsync -M` instead, which keep the
+# item ID and leave the file where it is. The library database is copied to
+# library.db.pre-music-retag.bak before the first change.
 #
 # chroma's fingerprint lookups need an AcoustID application key, and the beets
 # config is a home-manager symlink into /nix/store, which cannot hold a
-# credential. The key is read from ~/.config/beets/acoustid-key instead and
-# injected into this run's copy; without it chroma only logs a failed lookup.
-#
-# chroma accepts any AcoustID result scoring 0.5 or more, and a cover that
-# reuses a released instrumental can score around 0.7 against the *original*
-# recording (measured: 0.738 for a Chogakusei cover). Trusting those would link
-# the cover to the original artist, so the fingerprint pass below asks AcoustID
-# itself first and, only when the score is 0.95 or more, writes the recording's
-# artist, title and MusicBrainz ID. Those items then need no import at all; the
-# import below only handles the rest and keeps its 0.18 limit for text-only
-# candidates.
-#
-# -C is required as well as -M: without --nocopy, beets treats this as a copy
-# import and moves the item to the new artist path inside the library even with
-# --nomove. Both off means no file operation and the tags are written in place.
+# credential. The key is read from ~/.config/beets/acoustid-key instead. The
+# fingerprint pass below asks AcoustID itself and, only when the score is 0.95
+# or more and the recording title matches the item, writes the recording's
+# artist, title and MusicBrainz ID. Items without such a match keep their tags.
+# `beet mbsync -M` then fills the release fields from the recording ID without
+# moving files.
 #
 # The default query is the items with no MusicBrainz recording ID: those are
 # the ones a scrobbler cannot link, and a second run skips whatever matched.
 # Pass a beets query to narrow it, or 'path::.*' for every item (for example
-# after changing the matching rules). -n/--dry-run lists the items the query
-# (the default one unless given) would match and exits without writing anything.
-#
-# -L retags library items instead of importing paths, -s treats them as the
-# singleton imports music-fetch creates, and -C -M leaves every file where it is.
-# -q applies only confident matches and --quiet-fallback asis keeps the rest as
-# they are, so the run is safe to repeat.
+# after changing the cleaners). -n/--dry-run lists the items the query (the
+# default one unless given) would match and exits without writing anything.
 # `beet ls -f` takes a literal format string, so '$id' is not meant to expand.
 # shellcheck disable=SC2016
 set -euo pipefail
@@ -179,8 +154,48 @@ for id in "${target_ids[@]}"; do
 	target[$id]=1
 done
 
-# Clean before matching: the import reads these tags, and a title without the
-# video suffix is one the matcher can recognise.
+# Every write below uses `beet modify` or `beet mbsync` and keeps the item ID.
+# Back up the database before the first change so a bad run can be rolled back.
+config_path=${BEETSDIR:-${XDG_CONFIG_HOME:-$HOME/.config}/beets}/config.yaml
+library_path=$HOME/.local/share/beets/library.db
+if [ -f "$config_path" ]; then
+	configured=$(sed -n 's/^library:[[:space:]]*//p' "$config_path" | tail -n 1)
+	case $configured in
+	\~/*) library_path=$HOME/${configured#\~/} ;;
+	"") ;;
+	*) library_path=$configured ;;
+	esac
+fi
+if [ ! -f "$library_path" ]; then
+	echo "music-retag: library database not found at $library_path" >&2
+	exit 1
+fi
+backup_path=$library_path.pre-music-retag.bak
+if command -v python3 >/dev/null 2>&1; then
+	if ! python3 - "$library_path" "$backup_path" <<'PY'
+import sqlite3
+import sys
+
+src = sqlite3.connect(sys.argv[1])
+dst = sqlite3.connect(sys.argv[2])
+try:
+    src.backup(dst)
+finally:
+    dst.close()
+    src.close()
+PY
+	then
+		echo "music-retag: could not back up $library_path to $backup_path" >&2
+		exit 1
+	fi
+elif ! cp -- "$library_path" "$backup_path"; then
+	echo "music-retag: could not back up $library_path to $backup_path" >&2
+	exit 1
+fi
+echo "music-retag: backed up library database to $backup_path"
+
+# Clean before matching: the fingerprint pass reads these tags, and a title
+# without the video suffix is one AcoustID can recognise.
 cleaned=0
 clean_rows=$(beet_ls -f $'$id\t$artist\t$title' "$query")
 while IFS=$'\t' read -r id artist title; do
@@ -350,55 +365,14 @@ else
 	echo "music-retag: no AcoustID key in $key_file; skipping the AcoustID fingerprint pass" >&2
 fi
 
-# The retag gets its own copy of the config so the raised threshold does not
-# leak into music-fetch or a plain `beet import`. BEETSDIR is where beets looks
-# for config.yaml, and it has no flag that prints the loaded path.
-config_path=${BEETSDIR:-${XDG_CONFIG_HOME:-$HOME/.config}/beets}/config.yaml
-if [ ! -f "$config_path" ]; then
-	echo "music-retag: could not find the beets config" >&2
-	exit 1
-fi
-loose_config=$(mktemp)
-trap 'rm -f "$loose_config"' EXIT
-cp "$config_path" "$loose_config"
-if ! grep -q '^match:' "$loose_config"; then
-	printf '\nmatch:\n    strong_rec_thresh: 0.18\n    distance_weights:\n        data_source: 0.0\n' >>"$loose_config"
-else
-	if grep -q '^[[:space:]]*strong_rec_thresh:' "$loose_config"; then
-		sed -i -E 's/^([[:space:]]*)strong_rec_thresh:.*/\1strong_rec_thresh: 0.18/' "$loose_config"
-	else
-		sed -i '/^match:/a\    strong_rec_thresh: 0.18' "$loose_config"
-	fi
-	if grep -q '^[[:space:]]*distance_weights:' "$loose_config"; then
-		if grep -q '^[[:space:]]*data_source:' "$loose_config"; then
-			sed -i -E 's/^([[:space:]]*)data_source:.*/\1data_source: 0.0/' "$loose_config"
-		else
-			sed -i '/^[[:space:]]*distance_weights:/a\        data_source: 0.0' "$loose_config"
-		fi
-	else
-		sed -i '/^match:/a\    distance_weights:\n        data_source: 0.0' "$loose_config"
-	fi
-fi
-
-if [ -s "$key_file" ] && ! grep -q '^acoustid:' "$loose_config"; then
-	printf 'acoustid:\n    apikey: %s\n' "$(tr -d '[:space:]' <"$key_file")" >>"$loose_config"
-fi
-
-echo "music-retag: $missing_before item(s) have no MusicBrainz ID; matching $query"
-import_failed=0
-if ! beet -c "$loose_config" import -L -s -C -M -q --quiet-fallback asis "$query"; then
-	echo "music-retag: beet import failed; continuing with what already has an ID" >&2
-	import_failed=1
-fi
-
-# The reimport and the AcoustID pre-pass write the recording ID for matched
-# items; mbsync fills in the release fields that go with it. For the default
-# query those items no longer match mb_trackid::^$, so syncing $query would
-# skip exactly what this run changed. Sync the targeted items that now have an
-# ID one at a time; a custom query still matches its items after the import,
-# so one sync covers them all. -M leaves the files where they are. A transient
-# MusicBrainz failure must not look like a failed retag: the tags are already
-# rewritten, and the summary below still counts what is missing.
+# The AcoustID pre-pass writes the recording ID for matched items; mbsync
+# fills in the release fields that go with it. For the default query those
+# items no longer match mb_trackid::^$, so syncing $query would skip exactly
+# what this run changed. Sync the targeted items that now have an ID one at a
+# time; a custom query still matches its items, so one sync covers them all.
+# -M leaves the files where they are. A transient MusicBrainz failure must not
+# look like a failed retag: the tags are already rewritten, and the summary
+# below still counts what is missing.
 sync_failed=0
 if [ "$query" = 'mb_trackid::^$' ]; then
 	id_rows=$(beet_ls -f $'$id\t$mb_trackid')
@@ -417,7 +391,7 @@ if [ "$sync_failed" -ne 0 ]; then
 	echo "music-retag: beet mbsync failed; a later run will fill in the IDs" >&2
 fi
 
-# Matching can bring back the release's own version wording (MusicBrainz has
+# mbsync can bring back the release's own version wording (MusicBrainz has
 # "Deal with the devil (TV size)"), so clean the same items once more.
 post_cleaned=0
 post_rows=$(beet_ls -f $'$id\t$artist\t$title')
@@ -429,7 +403,7 @@ while IFS=$'\t' read -r id artist title; do
 	fi
 done <<<"$post_rows"
 if [ "$post_cleaned" -gt 0 ]; then
-	echo "music-retag: re-cleaned version/video wording on $post_cleaned item(s) after import"
+	echo "music-retag: re-cleaned version/video wording on $post_cleaned item(s) after matching"
 fi
 
 missing_after_ids=$(beet_ls -f '$id' 'mb_trackid::^$')
@@ -438,7 +412,3 @@ if [ -n "$missing_after_ids" ]; then
 	missing_after=$(printf '%s\n' "$missing_after_ids" | wc -l)
 fi
 echo "music-retag: $missing_after item(s) still have no MusicBrainz ID (was $missing_before)"
-
-if [ "$import_failed" -ne 0 ]; then
-	exit 1
-fi

@@ -149,9 +149,11 @@ done
 # Stub-driven flows for the music scripts: no beets database, network or audio
 # files are needed. The stubs log every call and use a small state directory.
 music_work="$work/music"
-mkdir -p "$music_work/bin" "$music_work/home/Music" "$music_work/config" \
+mkdir -p "$music_work/bin" "$music_work/home/Music" \
+	"$music_work/home/.local/share/beets" "$music_work/config" \
 	"$music_work/beets" "$music_work/downloads" "$music_work/state"
 : >"$music_work/beets/config.yaml"
+: >"$music_work/home/.local/share/beets/library.db"
 
 cat >"$music_work/bin/yt-dlp" <<'STUB'
 #!/usr/bin/env bash
@@ -308,11 +310,13 @@ expect_fail 'music-retag: dry-run query does not modify' grep -qE '^(import|modi
 
 music_reset
 retag_rc=0
-retag_out=$(env "${music_env[@]}" BEET_IMPORT_FAIL=1 bash home/scripts/music-retag.sh 'id:10' 2>&1) || retag_rc=$?
-check 'music-retag: import failure exits 1' '1' "$retag_rc"
-expect_pass 'music-retag: import failure still runs mbsync' grep -q '^mbsync -M id:10' "$music_work/log"
-expect_pass 'music-retag: import failure still prints the summary' grep -qF 'still have no MusicBrainz ID' <<<"$retag_out"
-expect_pass 'music-retag: import failure is reported' grep -qF 'beet import failed' <<<"$retag_out"
+retag_out=$(env "${music_env[@]}" bash home/scripts/music-retag.sh 'id:10' 2>&1) || retag_rc=$?
+check 'music-retag: retag run exits 0' '0' "$retag_rc"
+expect_fail 'music-retag: never reimports library items' grep -qE '(^| )import ' "$music_work/log"
+expect_pass 'music-retag: retag syncs the targeted item' grep -q '^mbsync -M id:10' "$music_work/log"
+expect_pass 'music-retag: retag prints the summary' grep -qF 'still have no MusicBrainz ID' <<<"$retag_out"
+expect_pass 'music-retag: retag backs up the library database' test -f "$music_work/home/.local/share/beets/library.db.pre-music-retag.bak"
+expect_pass 'music-retag: backup is reported' grep -qF 'backed up library database' <<<"$retag_out"
 
 rm -rf "$music_work/config/bliss-rs"
 mkdir -p "$music_work/config/bliss-rs"

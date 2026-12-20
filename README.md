@@ -105,7 +105,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium; the managed `mimeapps.list` replaces an app-rewritten file, so a switch cannot stop on a `*.backup` collision |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d` |
-| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint (the AcoustID key is read from `~/.config/beets/acoustid-key`, outside the store) and fetches cover art into `~/Music`, `music-retag` to re-match what an earlier import left untagged, and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue, and a local patch that makes `listenbrainz-mpd` count a restart after pause as a new listen, matching `mpdscribble` |
+| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint (the AcoustID key is read from `~/.config/beets/acoustid-key`, outside the store) and fetches cover art into `~/Music`, `music-retag` to clean and fingerprint-match what an earlier import left untagged (it keeps item IDs and backs up the beets database before writing), and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue, and a local patch that makes `listenbrainz-mpd` count a restart after pause as a new listen, matching `mpdscribble` |
 
 The packages this repository builds from source on this machine
 (`llama-cpp-cuda`, `blissify`, the patched `listenbrainz-mpd`, `quadra`,
@@ -312,7 +312,9 @@ music-fetch 'artist name song title'   # first YouTube search result
 music-fetch --no-import 'https://example.com/audio'
 
 # Clean the video-page junk out of the tags, then re-match the library by
-# fingerprint, so artist and title are the ones scrobbling recognises
+# fingerprint, so artist and title are the ones scrobbling recognises. Only
+# 0.95+ AcoustID matches are applied; item IDs are kept and the beets database
+# is backed up to library.db.pre-music-retag.bak first.
 music-retag                 # items with no MusicBrainz ID
 music-retag -n              # list those items and change nothing
 music-retag -n 'artist:...' # list what a query would match

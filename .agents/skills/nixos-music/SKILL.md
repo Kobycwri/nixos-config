@@ -35,21 +35,24 @@ music-fetch -n URL                # download only, leave it in staging
 music-retag -n                    # list items with no MusicBrainz ID
 music-retag -n 'artist:...'       # list what a query would match
 music-retag                       # clean the tags and re-match by fingerprint
-music-retag 'path::.*'            # every item, after changing the rules
+music-retag 'path::.*'            # every item, after changing the cleaners
 beet ls -f '$artist - $title' 'mb_trackid::^$'
 beet mbsync                       # fill in the IDs a scrobble needs
 systemctl --user status mpd listenbrainz-mpd mpdscribble blissify-analyze.timer
 ```
 
-`music-retag` raises the strong-match threshold and zeroes the text-candidate
-penalty only in a temporary copy of the config, so plain `beet import` and
-`music-fetch` keep beets' defaults. Both scripts check `beet ls` failures
-instead of treating an invalid query as an empty result. `music-fetch`
-downloads into a per-run directory under staging, imports only that directory,
-snapshots the item IDs, and runs `beet mbsync` only on the new IDs; `music-retag`
-syncs only the items it targeted. Both pass `-M`, so a sync never moves files.
-If the retag import fails, the post-clean pass and final count still run and the
-script exits non-zero; failed AcoustID IDs are printed for a rerun.
+`music-retag` does not re-import library items: beets' `beet import -L -s`
+deletes the row and re-adds the item with a new ID, and its loose matching
+accepted a wrong remix match in the 2026-12-19 run. It cleans the junk tags,
+backs up the database to `library.db.pre-music-retag.bak`, applies only 0.95+
+AcoustID fingerprint matches whose recording title matches, and runs
+`beet mbsync -M` on targeted items with an ID. Failed AcoustID lookup and
+update IDs are printed for a rerun; the post-clean pass and final count still
+run. Both scripts check `beet ls` failures instead of treating an invalid query
+as an empty result. `music-fetch` downloads into a per-run directory under
+staging, imports only that directory, snapshots the item IDs, and runs
+`beet mbsync` only on the new IDs; `music-retag` syncs only the items it
+targeted. Both pass `-M`, so a sync never moves files.
 `blissify-sync.sh` initializes when `config.json` or `songs.db` is missing and
 otherwise updates; the timer unit sets `MPD_HOST`/`MPD_PORT` for blissify.
 
@@ -88,6 +91,10 @@ same list for one launch.
   script counts what is still missing instead of failing the whole run.
 - **Retag needs the file tags, not just the DB.** Run `music-retag -n` first to
   see the scope, and `music-retag 'path::.*'` after changing the cleaners.
+- **Do not re-import library items to retag them.** `beet import -L -s`
+  deletes the item row and re-adds it with a new ID, and its loose matching
+  accepted a wrong remix match. `music-retag` uses `beet modify` and leaves
+  `library.db.pre-music-retag.bak` as the rollback copy.
 - **`beet import` moves files.** `import.move` is on, so a failed import can
   leave files in staging; check `~/Downloads/ytmusic` before re-running.
 - **A pause then a seek to the start is a new listen.** `listenbrainz-mpd`
