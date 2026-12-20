@@ -91,7 +91,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font, default Xcursor fallback theme |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
-| `modules/gaming/default.nix` | Steam (with the Catppuccin cursor theme in its FHS), gamescope (with the `enableWsi` Vulkan WSI layer), GameMode (`renice` 10 and the performance CPU governor while a game runs), launchers (no Wine: Proton only), `PROTON_ENABLE_WAYLAND=1` in the session so Proton-CachyOS and Proton-GE use Wine's Wayland driver while XWayland stays for X11-only apps, the `ntsync` kernel module loaded at boot so Proton-CachyOS and Proton-GE use NTSync by default (disable per launch with `PROTON_NO_NTSYNC=1`), with `faugus-launcher` patched so its List window is resizable and its pages fit on Hyprland |
+| `modules/gaming/default.nix` | Steam (with SLSsteam loaded via `LD_AUDIT` and the Catppuccin cursor theme in its FHS; SLSsteam writes its config to `~/.config/SLSsteam/config.yaml` on first run), gamescope (with the `enableWsi` Vulkan WSI layer), GameMode (`renice` 10 and the performance CPU governor while a game runs), launchers (no Wine: Proton only), `PROTON_ENABLE_WAYLAND=1` in the session so Proton-CachyOS and Proton-GE use Wine's Wayland driver while XWayland stays for X11-only apps, the `ntsync` kernel module loaded at boot so Proton-CachyOS and Proton-GE use NTSync by default (disable per launch with `PROTON_NO_NTSYNC=1`), with `faugus-launcher` patched so its List window is resizable and its pages fit on Hyprland |
 | `modules/gaming/autoclicker.nix` | uinput enable and `uaccess` for theclicker's synthetic clicks |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
@@ -109,15 +109,17 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 
 The packages this repository builds from source on this machine
 (`llama-cpp-cuda`, `blissify`, the patched `listenbrainz-mpd`, `quadra`,
-`nightcap-android` and `yapfast`) opt in to mold and set
+`nightcap-android`, `sls-steam` and `yapfast`) opt in to mold and set
 `GLIBC_TUNABLES=glibc.malloc.tcache_max=32768` in their build environment. This
 build-only tcache setting keeps medium allocations in per-thread caches during
 compilation without making long-lived desktop processes retain the extra
 memory. This avoids a global stdenv/linker override, which would change every
 derivation hash and lose cache.nixos.org substitutes. Nix itself already links
 mimalloc; it is not preloaded into build derivations because that crashes CUDA's
-`cicc`. The patched `faugus-launcher` is also rebuilt from source, but the change
-is a few lines of Python, so it needs no linker or allocator opt-in.
+`cicc`. SLSsteam's Makefile hardcodes `g++` and its linker flags, so `sls-steam`
+only gets the build-time tcache setting. The patched `faugus-launcher` is also
+rebuilt from source, but the change is a few lines of Python, so it needs no
+linker or allocator opt-in.
 
 ## Inputs
 
@@ -132,18 +134,19 @@ bump leaves both where they are.
 Everything else follows the root `nixpkgs`: `home-manager`, `stylix`,
 `llm-agents`, `nix-index-database`, and also `quadra` (which compiles
 locally either way), `nightcap` (which ships the release AppImage, so nothing
-compiles) and `nightcap-android` (a small source build that is cheap to
-rebuild, and whose own pin added no paths the system did not already have).
+compiles), `nightcap-android` (a small source build that is cheap to
+rebuild, and whose own pin added no paths the system did not already have) and
+`sls-steam` (a small local build that hooks Steam, loaded via `LD_AUDIT`).
 `chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
 both `nightcap` editions (`nightcap` is the Mac client, `nightcap-android` the
-Android one, installed as `mocktail` so the two coexist), `yapfast`, `llm-agents`
-and `nix-index-database` are packages and modules that are absent from or older
-in nixpkgs. Removing an input means removing its consumer as well.
+Android one, installed as `mocktail` so the two coexist), `sls-steam`, `yapfast`,
+`llm-agents` and `nix-index-database` are packages and modules that are absent
+from or older in nixpkgs. Removing an input means removing its consumer as well.
 
 Because of that split, update selectively: `nix flake update nixpkgs` bumps the
 root package set and everything that follows it, which now includes `quadra`,
-`nightcap` and `nightcap-android`. `chaotic` and `yapfast` only move when
-named. A bare `nix flake update` updates everything at once, which defeats the
+`nightcap`, `nightcap-android` and `sls-steam`. `chaotic` and `yapfast` only
+move when named. A bare `nix flake update` updates everything at once, which defeats the
 pins.
 
 ## GitHub token

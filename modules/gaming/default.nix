@@ -1,7 +1,8 @@
 # Gaming stack: Steam, gamescope and the launcher front-ends
 # (Heroic, Prism, faugus-launcher, Quadra, nightcap). Proton builds are linked
 # into Steam's compatibilitytools.d by home/programs/steam.nix; autoclicker.nix
-# adds the device access theclicker needs.
+# adds the device access theclicker needs; SLSsteam is loaded into Steam's
+# environment with LD_AUDIT.
 {
   config,
   lib,
@@ -20,6 +21,13 @@
   faugusLauncher = pkgs.faugus-launcher.overrideAttrs (old: {
     patches = (old.patches or []) ++ [./faugus-launcher-hyprland-resize.patch];
   });
+
+  # SLSsteam (the sls-steam input) hooks the Steam client. The upstream NixOS
+  # instructions load it into the Steam FHS with LD_AUDIT, pointing at the
+  # SLSsteam.so the package installs at its store root. It compiles locally, so
+  # it gets the same build opt-in as the other local packages; upstream's
+  # Makefile hardcodes g++ and its linker flags, so the mold flag is unused.
+  slsSteam = localBuild pkgs inputs.sls-steam.packages.${system}.sls-steam;
 in {
   imports = [
     ./autoclicker.nix
@@ -55,12 +63,19 @@ in {
   boot.kernelModules = ["ntsync"];
 
   programs = {
-    steam.enable = true;
-    # Steam runs inside an FHS that only includes packages from its own closure,
-    # so Chromium cannot find the Catppuccin cursor theme from the home profile
-    # (nixpkgs#437281). Append it to the Steam environment so it is also under
-    # /share/icons there; mkAfter keeps the module's font packages in the list.
-    steam.extraPackages = lib.mkAfter [config.stylix.cursor.package];
+    steam = {
+      enable = true;
+      # SLSsteam is an audit library the Steam client loads before its other
+      # libraries (the NixOS install from the SLSsteam wiki).
+      package = pkgs.steam.override {
+        extraEnv.LD_AUDIT = "${slsSteam}/SLSsteam.so";
+      };
+      # Steam runs inside an FHS that only includes packages from its own closure,
+      # so Chromium cannot find the Catppuccin cursor theme from the home profile
+      # (nixpkgs#437281). Append it to the Steam environment so it is also under
+      # /share/icons there; mkAfter keeps the module's font packages in the list.
+      extraPackages = lib.mkAfter [config.stylix.cursor.package];
+    };
 
     gpu-screen-recorder.enable = true;
     gamemode = {
