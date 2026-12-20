@@ -83,6 +83,10 @@
   programs = {
     foot = {
       enable = true;
+      # Start the server with the Hyprland session so footclient windows
+      # share its fonts and glyph cache and open faster. The user unit runs
+      # foot --server until the session target stops.
+      server.enable = true;
       # Roomier padding, a longer scrollback, and hide the pointer while
       # typing. Stylix still supplies the colours and font.
       settings = {

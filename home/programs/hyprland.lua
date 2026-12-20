@@ -182,7 +182,10 @@ end
 -- 4. Autostart (the colour-temperature daemon, the polkit agent, muting the
 -- mic). Noctalia is not here: it is the idle daemon and the lock screen
 -- (home/programs/noctalia.nix), so a systemd user unit starts it and restarts
--- it if it dies; its IPC is how the keybinds below drive it. hyprpolkitagent
+-- it if it dies; its IPC is how the keybinds below drive it. The Foot server
+-- also runs as a systemd user unit started by the session target
+-- (home/programs/default.nix); the terminal keybinds below use footclient to
+-- open windows in it. hyprpolkitagent
 -- answers polkit prompts for GUI apps (partition tools, some Flatpak/Steam
 -- actions) and is a small wrapper around the package's libexec binary; see
 -- home/programs/default.nix. Terminal commands prompt in the terminal instead:
@@ -220,9 +223,9 @@ end)
 
 -- 5. Keybinds
 -- Apps & Session
-hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("foot"))
+hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("footclient"))
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("librewolf"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("foot -e yazi"))
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("footclient -e yazi"))
 hl.bind(mainMod .. " + BackSpace", hl.dsp.window.close())
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
@@ -304,8 +307,8 @@ hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURC
 -- playerctl so pressing play never starts a second player. SUPER+M is the
 -- keyboard-only equivalent. This keyboard sends XF86Tools for that key, not
 -- the XF86AudioMedia / XF86Music most keyboards use.
-hl.bind("XF86Tools", hl.dsp.exec_cmd("foot -e rmpc"))
-hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("foot -e rmpc"))
+hl.bind("XF86Tools", hl.dsp.exec_cmd("footclient -e rmpc"))
+hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("footclient -e rmpc"))
 
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
