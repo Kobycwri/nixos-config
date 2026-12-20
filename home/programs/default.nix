@@ -144,16 +144,30 @@
     RestartSec = "2s";
   };
 
-  # Launcher for theclicker-toggle.sh from home/scripts, so the autoclicker is
-  # started from the app launcher rather than a Hyprland keybind.
-  xdg.desktopEntries."theclicker-toggle" = {
-    name = "Toggle Autoclicker";
-    comment = "Start or stop theclicker (hold mouse side button to click)";
-    exec = "${config.home.homeDirectory}/.scripts/theclicker-toggle.sh";
-    icon = "input-mouse";
-    terminal = false;
-    categories = ["Utility"];
-    # home-manager has no `keywords` option for desktop entries.
-    settings.Keywords = "click;autoclicker;mouse;";
+  xdg.desktopEntries = {
+    # xdg-open ignores Terminal=true and runs yazi directly, which exits
+    # without a terminal (faugus's "Open game location" did nothing). This
+    # handler opens Yazi in a foot window; browsers.nix makes it the default
+    # for directories.
+    "yazi-directory" = {
+      name = "Yazi (directory)";
+      comment = "Open a directory in Yazi";
+      exec = "footclient -e yazi %f";
+      terminal = false;
+      noDisplay = true;
+      mimeType = ["inode/directory"];
+    };
+    # Launcher for theclicker-toggle.sh from home/scripts, so the autoclicker
+    # is started from the app launcher rather than a Hyprland keybind.
+    "theclicker-toggle" = {
+      name = "Toggle Autoclicker";
+      comment = "Start or stop theclicker (hold mouse side button to click)";
+      exec = "${config.home.homeDirectory}/.scripts/theclicker-toggle.sh";
+      icon = "input-mouse";
+      terminal = false;
+      categories = ["Utility"];
+      # home-manager has no `keywords` option for desktop entries.
+      settings.Keywords = "click;autoclicker;mouse;";
+    };
   };
 }
