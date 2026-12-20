@@ -85,8 +85,12 @@ is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
   own `nixpkgs`; never fails.
 - `./scripts/test-scripts.sh` — plain-bash tests for the logic and static lists
   that have no Nix check: the tag cleaners, `png_complete`, the sandbox share
-  parser, the wrapper's unsetenv list and the seccomp denies. The `scripts`
-  stage of `check.sh` runs it; it can also be run alone after touching those.
+  parser, the wrapper's unsetenv list, the seccomp denies and the per-agent
+  worktree helper. The `scripts` stage of `check.sh` runs it; it can also be run
+  alone after touching those.
+- `./scripts/agent-worktree.sh new|list|remove <name>` — per-agent git worktrees
+  under `.worktrees/`, branch `agent/<name>`; the `nixos-worktree` skill covers
+  the workflow.
 - `./scripts/check-docs.sh` — fails when README.md no longer names a script or
   skill; the `check.sh` flag comparison is advisory.
 - `./scripts/check-sandbox.sh` — host only: a read-only `/` and the installed
@@ -142,15 +146,22 @@ only; see README). `check-session.sh` and `post-switch.sh` exit 2 and
 `systemctl --user` fails there for the same reason; `ls ~/.config` says nothing
 about what the host actually has. Do not call such a check passing: read the generated
 file list out of the home-manager generation if the question is about managed
-paths, and report the rest as unverified.
+paths, and report the rest as unverified. Start `freebuff` in the main checkout
+before working in a worktree: the sandbox binds only its start directory, and a
+linked worktree's `.git` file points into the main `.git` directory, which would
+be hidden.
 
-## Several agents in one tree
+## Several agents and worktrees
 
-`check.sh` and `nix-eval.sh` hold an exclusive lock at `.git/agent-worktree.lock`
-for their whole run. A second run prints `another run holds …; waiting up to
-900s for it` and waits rather than racing the index: that is normal, not a hang,
-and `AGENT_LOCK_WAIT` changes the timeout. If it never clears, `cat` the lock
-file for the holder's pid; do not delete the lock or kill the run.
+Make edits in your own worktree (`.worktrees/<name>`, branch `agent/<name>`);
+`check.sh` and `nix-eval.sh` work there unchanged. They hold an exclusive lock in
+the worktree's git directory — `.git/agent-worktree.lock` in the main checkout,
+`.git/worktrees/<name>/agent-worktree.lock` in a linked worktree — for their
+whole run, so runs in separate worktrees do not block each other. A second run
+in the same worktree prints `another run holds …; waiting up to 900s for it`
+and waits rather than racing the index: that is normal, not a hang, and
+`AGENT_LOCK_WAIT` changes the timeout. If it never clears, `cat` the lock file
+for the holder's pid; do not delete the lock or kill the run.
 
 When the tree changes underneath a run, `check.sh` ends with `warning: files
 changed while this run was going`. The result describes the tree as it was at

@@ -15,11 +15,17 @@ the version that avoids both.
 
 ## Order of work
 
-1. `ls -t .agents/reviews/*.md | head -5` and read the newest substantive note
-   first. Older notes are history: check their "fixed" list against the tree,
-   never against their own claims.
-2. `git status --short` and `git log --oneline -5`: know what is already dirty
-   (another agent may be mid-edit) and what changed recently.
+1. Read the newest substantive note in the main checkout's `.agents/reviews/`
+   first, and check its "fixed" list against the current tree, never against its
+   own claims. From a worktree, find that directory with
+   `main_root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")`
+   and list `"$main_root"/.agents/reviews/*.md`. A worktree has no review notes
+   of its own.
+2. `git status --short`, `git log --oneline -5` and `git worktree list`: know
+   what is already dirty (another agent may be mid-edit), what changed recently
+   and which per-agent worktrees are in flight. An audit is read-only, so it
+   needs no worktree of its own; if it must change files, create one first
+   (`nixos-worktree` skill).
 3. Run `./scripts/check.sh --strict`. While a heavy package in the home profile
    is unbuilt (llama.cpp/CUDA, yapfast), `./scripts/check.sh --ci --strict` is
    the iteration gate: it skips `home` and `lua`, which the local default
@@ -45,7 +51,10 @@ it cannot prove a unit started or a keybind fired.
 ## The tools
 
 - `./scripts/check.sh` — the complete gate; it marks untracked files
-  intent-to-add, holds `.git/agent-worktree.lock` and prints stage timings.
+  intent-to-add, holds the worktree's `agent-worktree.lock` and prints stage
+  timings.
+- `./scripts/agent-worktree.sh` — list per-agent worktrees, or create/remove one
+  when the task edits files.
 - `./scripts/nix-eval.sh --raw .#…` — one-off values in a dirty tree.
 - `./scripts/measure.sh '.#…'` — closure size before recommending a removal.
 - `./scripts/check-lock-inputs.sh` — which inputs pin their own nixpkgs.
@@ -57,8 +66,9 @@ it cannot prove a unit started or a keybind fired.
 
 ## The note
 
-Write numbered reviews to `.agents/reviews/<date>-<topic>-<agent>.md`
-(gitignored). Add the agent word when another one may write at the same time.
+Write numbered reviews to the main checkout's
+`.agents/reviews/<date>-<topic>-<agent>.md` (gitignored), not inside a worktree.
+Add the agent word when another one may write at the same time.
 Keep the format the existing notes use:
 
 1. scope and the verification run (command, exit status, limits),

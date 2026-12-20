@@ -55,7 +55,9 @@ home/
   scripts/             *.sh linked to ~/.scripts by home-manager
 .agents/               MCP server config, on-demand agent skills, local review notes
   skills/              nixos-option-lookup, nixos-verify, nixos-switch,
-                       nixos-audit, nixos-music, ponytail
+                       nixos-audit, nixos-music, nixos-worktree, ponytail
+.codebuffignore        extra Codebuff/Freebuff index rules (worktrees out, notes in)
+scripts/agent-worktree.sh  per-agent git worktrees: new, list, remove
 scripts/check.sh       the repository's checks (see Commands)
 scripts/check-session.sh  reload the live Hyprland session and report errors (host only)
 scripts/check-lock-inputs.sh  which inputs pin their own nixpkgs, which follow
@@ -65,7 +67,7 @@ scripts/measure.sh     union closure size of packages, for sizing a removal
 scripts/nix-eval.sh    nix eval that can see untracked files
 scripts/pty-run.sh     run an interactive program with a pty, for checking it
 scripts/post-switch.sh read-only smoke test of the state a switch should produce (host only)
-scripts/test-scripts.sh  pure-logic, stub-driven music flows and static-list tests (tag cleaners, PNG, shares; run by check.sh)
+scripts/test-scripts.sh  pure-logic, stub-driven music flows and static-list tests (tag cleaners, PNG, shares, worktree helper; run by check.sh)
 scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 .githooks/pre-commit   fast lint of staged files (opt in per clone)
 .github/workflows/     CI: the fast half of check.sh on every push and PR
@@ -355,12 +357,19 @@ nix develop --command shfmt -w .
 # the dry-build). Marks untracked
 # .nix/.sh/.lua/.yaml/.c files intent-to-add first, since Nix ignores them
 # otherwise, and removes the marks it created on exit (content another agent
-# staged for the same path is left alone). Holds an exclusive lock in .git/
-# while it runs and warns if the tree changed underneath it. Prints a summary of
+# staged for the same path is left alone). Holds an exclusive lock in the
+# worktree's git directory while it runs and warns if the tree changed
+# underneath it. Prints a summary of
 # evaluation warnings (--strict makes them fatal). The dry-build uses nom only
 # when stderr is a terminal, so captured output is plain.
 ./scripts/check.sh
 nix run .#check             # from inside the repository
+
+# Per-agent worktree: create .worktrees/<name> on branch agent/<name> from
+# main, list them with clean/modified state, remove one once clean and merged
+./scripts/agent-worktree.sh new fix-audio
+./scripts/agent-worktree.sh list
+./scripts/agent-worktree.sh remove fix-audio
 
 # Apply the config to the running Hyprland session and report any complaints
 # (host only; exits 2 when there is no session)
@@ -438,22 +447,33 @@ system normally applies it through `home-manager.users.main`.
 - Evaluation warnings are summarized by `check.sh` and fatal under `--strict`;
   they have already caught real breakage here (a dropped `99-*.network` unit),
   so treat one as a defect rather than noise.
-- Numbered reviews and plans belong in `.agents/reviews/` (gitignored, so notes
-  quoting paths or command output stay local); that way an item list survives a
-  context reset and can be answered point by point.
-- More than one agent can work in this tree at once: see "Several agents, one
-  worktree" in [AGENTS.md](AGENTS.md). In short, stage explicit paths rather
-  than `git commit -a`, and treat a failure in a file you did not edit as
-  someone else's work to report, not to revert. `check.sh` and `nix-eval.sh`
-  take an exclusive lock at `.git/agent-worktree.lock` while their
-  intent-to-add marks are in the index, so two runs cannot drop each other's
-  entries, and `check.sh` warns when the tree changed while it ran.
+- Numbered reviews and plans belong in the main checkout's `.agents/reviews/`
+  (gitignored and not present in a new worktree, so notes quoting paths or
+  command output stay local); that way an item list survives a context reset
+  and can be answered point by point.
+- More than one agent can work in this repo at once: make changes in your own
+  git worktree under `.worktrees/` on branch `agent/<name>` (script above;
+  start `freebuff` in the main checkout, then `cd` into the worktree). The
+  worktree starts at `main` HEAD and does not contain the main checkout's
+  uncommitted changes; review notes stay in the main checkout's
+  `.agents/reviews/`. `check.sh` and `nix-eval.sh` take an exclusive lock in
+  their worktree's git directory while their intent-to-add marks are in the
+  index, so separate worktrees run in parallel, and `check.sh` warns when the
+  tree changed while it ran. In the main checkout itself, stage explicit paths
+  rather than `git commit -a`, and treat a failure in a file you did not edit
+  as someone else's work to report, not to revert. See "Several agents,
+  separate worktrees" in [AGENTS.md](AGENTS.md).
+- `.codebuffignore` is applied after `.gitignore` for Codebuff/Freebuff's file
+  tree and tree-sitter index. It keeps per-agent worktrees and local build
+  outputs out of the index, and re-includes the markdown review notes in
+  `.agents/reviews/` so agents can read them with file tools.
 - Agent procedures live in `.agents/skills/<name>/SKILL.md` and load on demand,
   so `AGENTS.md` stays a short list of rules: `nixos-option-lookup` for option
   and package lookups, `nixos-verify` for the check loop and tool paths,
   `nixos-switch` for applying and verifying the config, `nixos-audit` for
   reviewing notes and writing a verified audit, `nixos-music` for the
-  MPD/beets/scrobbling stack. `ponytail` is installed verbatim from
+  MPD/beets/scrobbling stack, `nixos-worktree` for creating and cleaning up a
+  per-agent git worktree. `ponytail` is installed verbatim from
   `dietrichgebert/ponytail` and is configured to run at `lite`, which is
   "build what was asked, name the smaller option in one line".
 - `.github/workflows/checks.yml` runs `nix develop .#ci --command

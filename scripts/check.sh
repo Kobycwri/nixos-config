@@ -4,9 +4,11 @@
 # Run from anywhere inside the repo (`./scripts/check.sh`, `nix run .#check`).
 #
 # Another agent can be editing this tree at the same time (AGENTS.md, "Several
-# agents, one worktree"): the run holds an exclusive lock in .git/ while its
-# intent-to-add marks are in the index, and it warns when the tree changes
-# underneath it, because that result describes the earlier state.
+# agents, separate worktrees"): the run holds an exclusive lock in the git
+# directory while its intent-to-add marks are in the index, and it warns when
+# the tree changes underneath it, because that result describes the earlier
+# state. In a linked worktree the git directory is .git/worktrees/<name>, so
+# only runs in the same worktree serialise.
 #
 #   --fast           stop before the dry-build (after the fast checks)
 #   --strict         fail when evaluation emits a warning (see below)

@@ -327,5 +327,43 @@ check 'blissify-sync: config without songs.db initializes' "blissify init $music
 env "${music_env[@]}" bash home/scripts/blissify-sync.sh
 check 'blissify-sync: existing config and db update' 'blissify update' "$(grep '^blissify ' "$music_work/log" || true)"
 
+# The per-agent worktree helper, exercised in a throwaway repository.
+aw_repo="$work/agent-worktree-repo"
+mkdir -p "$aw_repo"
+git -C "$aw_repo" init -q -b main
+printf 'base\n' >"$aw_repo/file"
+git -C "$aw_repo" add file
+git -C "$aw_repo" -c user.name=Test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m init
+aw() {
+	(cd "$aw_repo" && bash "$root/scripts/agent-worktree.sh" "$@")
+}
+
+new_out=$(aw new one 2>&1)
+expect_pass 'worktree: new creates the worktree' test -d "$aw_repo/.worktrees/one"
+check 'worktree: new uses branch agent/one' 'agent/one' "$(git -C "$aw_repo/.worktrees/one" rev-parse --abbrev-ref HEAD)"
+check 'worktree: new starts from main' "$(git -C "$aw_repo" rev-parse main)" "$(git -C "$aw_repo/.worktrees/one" rev-parse HEAD)"
+expect_pass 'worktree: new prints the path' grep -qF '.worktrees/one' <<<"$new_out"
+expect_fail 'worktree: duplicate name is refused' aw new one
+expect_fail 'worktree: invalid name is refused' aw new '../escape'
+expect_pass 'worktree: list shows a clean worktree' grep -qE '^one[[:space:]]+agent/one[[:space:]]+clean$' <<<"$(aw list)"
+printf 'changed\n' >>"$aw_repo/.worktrees/one/file"
+expect_pass 'worktree: list shows modified state' grep -qE '^one[[:space:]]+agent/one[[:space:]]+modified$' <<<"$(aw list)"
+expect_fail 'worktree: remove refuses uncommitted changes' aw remove one
+expect_pass 'worktree: refused remove keeps the worktree' test -d "$aw_repo/.worktrees/one"
+expect_pass 'worktree: remove --force discards the worktree' aw remove one --force
+expect_fail 'worktree: remove --force leaves no worktree' test -e "$aw_repo/.worktrees/one"
+expect_fail 'worktree: remove --force deletes the branch' git -C "$aw_repo" show-ref --verify --quiet refs/heads/agent/one
+
+expect_pass 'worktree: new second worktree' aw new two
+printf 'two\n' >>"$aw_repo/.worktrees/two/file"
+git -C "$aw_repo/.worktrees/two" add file
+git -C "$aw_repo/.worktrees/two" -c user.name=Test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m change
+expect_fail 'worktree: remove refuses an unmerged branch' aw remove two
+git -C "$aw_repo" merge -q --no-edit agent/two
+expect_pass 'worktree: remove accepts a clean merged worktree' aw remove two
+expect_fail 'worktree: merged remove deletes the worktree' test -e "$aw_repo/.worktrees/two"
+expect_fail 'worktree: merged remove deletes the branch' git -C "$aw_repo" show-ref --verify --quiet refs/heads/agent/two
+expect_pass 'worktree: list reports none left' grep -q 'no agent worktrees' <<<"$(aw list)"
+
 echo "== $passed passed, $failed failed =="
 [ "$failed" -eq 0 ]

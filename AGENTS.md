@@ -9,6 +9,8 @@
 ## Skills
 Procedures live in `.agents/skills/` and load on demand; read the one that fits
 before improvising.
+- `nixos-worktree` — before editing files: make your own worktree and remove it
+  after the merge.
 - `nixos-option-lookup` — before adding or changing any option, package or binary.
 - `nixos-verify` — the check loop, the tool paths, one-off eval and pty recipes.
 - `nixos-switch` — applying the config, and what only a live session shows.
@@ -50,10 +52,12 @@ before improvising.
    it. Never copy a token into the repo or print one, and do not add it to a
    note in `.agents/reviews/` either.
 8. **Long analyses.** Write numbered reviews, plans and item lists to
-   `.agents/reviews/<date>-<topic>.md` before sending them, and re-read that file
-   when the user answers point by point. The directory is gitignored, so notes
-   quoting paths or command output stay local. Add a distinguishing word to the
-   name when another agent may be writing a note at the same time (see below).
+   `.agents/reviews/<date>-<topic>.md` in the main checkout before sending them,
+   and re-read that file when the user answers point by point. The directory is
+   gitignored and does not exist in a new worktree, so write there even when your
+   edits are in `.worktrees/<name>`; notes quoting paths or command output stay
+   local. Add a distinguishing word to the name when another agent may be writing
+   a note at the same time (see below).
 9. **Binary lookup.** `nix-locate --minimal bin/<name>` for "which package owns
    this", and build from this flake rather than the registry when the version
    matters; both are in `nixos-option-lookup`.
@@ -87,11 +91,26 @@ before improvising.
     lighter option (`pkgs.mimalloc`, `libmimalloc.so`). Never preload into
     privileged or setuid commands.
 
-## Several agents, one worktree
-This tree is edited by more than one agent, sometimes at the same time, and there
-are no per-agent branches. A file can change between reading it and editing it,
-and a check can go red over work that is not yours.
+## Several agents, separate worktrees
+More than one agent works in this repository, sometimes at the same time. Make
+your changes in your own git worktree, on a branch cut from `main`:
 
+    ./scripts/agent-worktree.sh new <name>
+    cd .worktrees/<name>
+
+Start `freebuff` in the main checkout and `cd` into the worktree: the sandbox
+binds only its starting directory, and a linked worktree needs the main `.git`
+directory to run git. The worktree starts at `main` HEAD, so uncommitted changes
+in the main checkout (another agent's work) are not in it; if the task depends
+on them, say so rather than copying them in. The `nixos-worktree` skill has the
+full procedure.
+
+- **Keep your edits in your worktree.** Do not edit the main checkout or another
+  agent's worktree. `check.sh` runs there unchanged; its lock is in that
+  worktree's git directory, so checks in separate worktrees run in parallel.
+- **Review notes stay in the main checkout.** `.agents/reviews/` is gitignored
+  and does not exist in a new worktree; write notes to the main checkout's
+  directory (see rule 8).
 - **Assume the file moved.** Re-read a file (or `git diff -- <path>`) right
   before editing it. An exact-match edit that fails is a concurrent write, not a
   tool fault: re-read and apply the change to the current text instead of
@@ -107,17 +126,23 @@ and a check can go red over work that is not yours.
 - **The checks serialise and notice.** `check.sh` and `nix-eval.sh` hold an
   exclusive lock at `.git/agent-worktree.lock` for their whole run and print a
   waiting line when another run has it; do not delete the lock or kill the
-  holder (`cat` the file for its pid). `check.sh` also warns when the tree
-  changed underneath it: that result describes the older state, so rerun before
-  quoting it.
+  holder (`cat` the file for its pid). In a linked worktree the lock is
+  `.git/worktrees/<name>/agent-worktree.lock` and covers only that worktree.
+  `check.sh` also warns when the tree changed underneath it: that result
+  describes the older state, so rerun before quoting it.
 - **Live state is shared.** `check-session.sh`, `systemctl --user …` and a switch
-  change the session another agent may be testing in. They stay a user request
-  (rule 10) and never count as proof of your own change.
+  change the session another agent may be testing in, whichever worktree they
+  run from. They stay a user request (rule 10) and never count as proof of your
+  own change.
 - **Notes are shared too.** `.agents/reviews/` is gitignored and named by date
   and topic alone, so add a distinguishing word (`<date>-<topic>-<agent>.md`) to
   keep two notes from overwriting each other.
-- **When a worktree would earn its keep.** The rules above are enough while
-  concurrent work is short. Two agents at once for more than a few minutes, or a
-  check failing in a file the other one is editing, means an agent's own
-  `git worktree` under `.worktrees/` (ignored) is worth building: do not add one
-  before that happens.
+- **Finish in the worktree.** Report the worktree path and branch
+  (`agent/<name>`) in the final message. Leave changes uncommitted unless the
+  user asks for a commit (rule 10). Remove the worktree with
+  `./scripts/agent-worktree.sh remove <name>` only when it is clean and its
+  branch is merged into `main`; `--force` discards uncommitted work and the
+  branch, so use it only when the user asks.
+- **When the main checkout is the tree.** If the user asks for a change directly
+  in the main checkout, the rules above about re-reading, staging explicit paths
+  and not fixing someone else's red check still apply there.

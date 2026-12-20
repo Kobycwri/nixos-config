@@ -1,0 +1,14 @@
+# Extra ignore rules for Codebuff/Freebuff's project walk and tree-sitter
+# index, on top of .gitignore, in gitignore syntax.
+
+# Each per-agent worktree is a full checkout of this repository.
+/.worktrees/
+
+# Local review notes are gitignored, but agents are told to read the newest
+# one, so keep the markdown notes visible while other files stay ignored.
+!/.agents/reviews/*.md
+
+# Local tool state and build outputs.
+/.freebuff/
+/result
+/result-*
