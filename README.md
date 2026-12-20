@@ -232,13 +232,7 @@ agent sees `Seccomp: 2`. It denies `ptrace`, `process_vm_*`, `bpf`,
 `open_tree`, `move_mount`, `mount_setattr`), module loading, `reboot`,
 `kexec_load`/`kexec_file_load`,
 `swapon`/`swapoff`, `acct`, `syslog` and the clock/hostname setters — all
-returning `EPERM`. One rule filters an argument rather than a syscall:
-`ioctl` requests equal to `TIOCSTI` return `EPERM`, closing the terminal
-injection escape (CVE-2017-5226) that `bwrap --new-session` normally blocks.
-The wrapper deliberately omits `--new-session` because it calls `setsid()` and
-drops the controlling terminal, so the terminal's resize signal (`SIGWINCH`)
-never reaches freebuff and a full-screen UI keeps its launch size after the
-window is resized.
+returning `EPERM`.
 
 This is a deny-list, not an allow-list: an allow-list would break real toolchains
 (JVM, Go, Rust and Node all use `clone`/`ioctl`/`mmap` combinations no curated
