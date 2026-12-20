@@ -168,10 +168,12 @@ end
 -- mic). Noctalia is not here: it is the idle daemon and the lock screen
 -- (home/programs/noctalia.nix), so a systemd user unit starts it and restarts
 -- it if it dies; its IPC is how the keybinds below drive it. hyprpolkitagent
--- answers polkit prompts for GUI apps (pkexec, partition tools, some
--- Flatpak/Steam actions) and is a small wrapper around the package's libexec
--- binary; see home/programs/default.nix. A terminal `run0` prompts in the
--- terminal instead, through the pkttyagent wrapper in that file.
+-- answers polkit prompts for GUI apps (partition tools, some Flatpak/Steam
+-- actions) and is a small wrapper around the package's libexec binary; see
+-- home/programs/default.nix. Terminal commands prompt in the terminal instead:
+-- systemd tools (run0, the sudo shim, systemctl, ...) through the pkttyagent
+-- wrapper in that file, and pkexec through the patched package in
+-- modules/core/users.nix.
 --
 -- Hyprland fixes the X11 root cursor only when XWayland starts, so a reload
 -- leaves an old cursor in place. Chromium-based Steam also reads the cursor

@@ -42,7 +42,9 @@
     };
     # Kept on its own nixpkgs: it builds from source, so a root bump would
     # mean recompiling instead of reusing the build already in the store.
-    yapfast.url = "github:yapfast/yapfast";
+    # Temporarily tracks PR #696 (picker scrolling performance) for testing;
+    # switch back to github:yapfast/yapfast once it is merged.
+    yapfast.url = "github:yapfast/yapfast/pull/696/head";
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
       inputs.nixpkgs.follows = "nixpkgs";

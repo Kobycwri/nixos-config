@@ -1,0 +1,91 @@
+--- a/src/programs/pkexec.c
++++ b/src/programs/pkexec.c
+@@ -28,9 +28,11 @@
+ #include <grp.h>
+ #include <pwd.h>
+ #include <errno.h>
++#include <stdio.h>
+ 
+ #ifdef __linux__
+ #include <sys/prctl.h>
++#include <sys/sysmacros.h>
+ #endif
+ 
+ #ifdef __FreeBSD__
+@@ -464,6 +466,42 @@
+ 
+ /* ---------------------------------------------------------------------------------------------------- */
+ 
++/* Whether the controlling terminal is a Unix98 pseudo-terminal. Only a
++ * terminal window (or tmux/ssh) counts: a GUI application launched from the
++ * console can inherit the VT as its controlling terminal and must keep the
++ * session's graphical agent. */
++static gboolean
++has_pty_ctty (void)
++{
++#ifdef __linux__
++  gchar *stat = NULL;
++  gchar *end;
++  gulong tty_nr = 0;
++  gboolean is_pts = FALSE;
++
++  if (!g_file_get_contents ("/proc/self/stat", &stat, NULL, NULL))
++    return FALSE;
++
++  /* Field 2 (comm) can contain spaces and parentheses, so parse from the
++   * last ')': state, ppid, pgrp, session and then tty_nr. */
++  end = strrchr (stat, ')');
++  if (end != NULL &&
++      sscanf (end + 2, "%*c %*d %*d %*d %lu", &tty_nr) == 1 &&
++      tty_nr != 0)
++    {
++      guint maj = major ((dev_t) tty_nr);
++      is_pts = maj >= 136 && maj <= 143; /* Unix98 PTY slave majors. */
++    }
++
++  g_free (stat);
++  return is_pts;
++#else
++  return FALSE;
++#endif
++}
++
++/* ---------------------------------------------------------------------------------------------------- */
++
+ int
+ main (int argc, char *argv[])
+ {
+@@ -898,6 +936,33 @@
+     }
+   polkit_details_insert (details, "polkit.gettext_domain", GETTEXT_PACKAGE);
+ 
++  /* A command run in a terminal should prompt there, not in the session's
++   * graphical agent. Registering the internal text agent for the calling
++   * process before the first check lets polkit select it for this process;
++   * without a pseudo-terminal this block is skipped and the GUI agent (or
++   * the fallback below when none is running) handles the request. */
++  if (!opt_disable_internal_agent && has_pty_ctty ())
++    {
++      PolkitAgentListener *listener;
++      error = NULL;
++      listener = polkit_agent_text_listener_new (NULL, &error);
++      if (listener != NULL)
++        {
++          local_agent_handle = polkit_agent_listener_register (listener,
++                                                               POLKIT_AGENT_REGISTER_FLAGS_RUN_IN_THREAD,
++                                                               subject,
++                                                               NULL, /* object_path */
++                                                               NULL, /* GCancellable */
++                                                               &error);
++          g_object_unref (listener);
++        }
++      if (local_agent_handle == NULL && error != NULL)
++        {
++          g_error_free (error);
++          error = NULL;
++        }
++    }
++
+  try_again:
+   error = NULL;
+   result = polkit_authority_check_authorization_sync (authority,

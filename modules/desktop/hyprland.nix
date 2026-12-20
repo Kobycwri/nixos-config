@@ -10,6 +10,9 @@ _: {
   # The polkit *daemon* is enabled by default; the GUI agent that answers its
   # prompts is a per-session program and is installed by home-manager
   # (home/programs/default.nix) and started from home/programs/hyprland.lua.
+  # Terminal commands keep their prompts in the terminal: systemd tools via the
+  # pkttyagent wrapper there and pkexec via the patched polkit package set in
+  # modules/core/users.nix.
 
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";

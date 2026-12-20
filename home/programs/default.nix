@@ -42,13 +42,14 @@
     (writeShellScriptBin "hyprpolkitagent" ''
       exec ${hyprpolkitagent}/libexec/hyprpolkitagent
     '')
-    # systemd's run0 (and so the sudo shim) starts `pkttyagent --fallback` when
-    # it runs in a terminal. --fallback tells polkit to ignore the terminal
-    # agent while the session's GUI agent (hyprpolkitagent) is registered, so
-    # the prompt opens as a window. Dropping that one argument lets the
-    # terminal agent answer the request instead; systemd only starts it when
-    # there is a controlling terminal, so GUI-launched prompts still go to
-    # hyprpolkitagent.
+    # systemd tools (run0 and so the sudo shim, systemctl, loginctl, ...) start
+    # `pkttyagent --fallback` when they run in a terminal. --fallback tells
+    # polkit to ignore the terminal agent while the session's GUI agent
+    # (hyprpolkitagent) is registered, so the prompt opens as a window.
+    # Dropping that one argument lets the terminal agent answer the request
+    # instead; systemd only starts it when there is a controlling terminal, so
+    # GUI-launched prompts still go to hyprpolkitagent. pkexec in a terminal is
+    # handled by the patch in modules/core/users.nix.
     (writeShellScriptBin "pkttyagent" ''
       args=()
       for arg in "$@"; do
