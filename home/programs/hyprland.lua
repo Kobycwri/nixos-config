@@ -317,9 +317,11 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true 
 hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
 
 -- Switch which player the plain media keys control. playerctld keeps the
--- order; shift/unshift move to the next/previous controllable player.
-hl.bind(mainMod .. " + XF86AudioNext", hl.dsp.exec_cmd("playerctld shift"), { locked = true })
-hl.bind(mainMod .. " + XF86AudioPrev", hl.dsp.exec_cmd("playerctld unshift"), { locked = true })
+-- order; shift/unshift move to the next/previous controllable player. The
+-- script names the new player (and starts a stopped playerctld) so the key
+-- gives feedback instead of looking dead when only one player is running.
+hl.bind(mainMod .. " + XF86AudioNext", hl.dsp.exec_cmd("$HOME/.scripts/player-shift.sh shift"), { locked = true })
+hl.bind(mainMod .. " + XF86AudioPrev", hl.dsp.exec_cmd("$HOME/.scripts/player-shift.sh unshift"), { locked = true })
 
 -- Noctalia UI & Hardware Controls
 hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"))
@@ -328,26 +330,29 @@ hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(ipc .. "settings-toggle"))
 hl.bind("ALT + Tab", hl.dsp.exec_cmd(ipc .. "window-switcher hold"))
 hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd(ipc .. "window-switcher hold reverse"))
 
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(ipc .. "volume-up"))
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(ipc .. "volume-down"))
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd(ipc .. "volume-mute"))
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(ipc .. "brightness-up"))
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(ipc .. "brightness-down"))
+-- Volume and brightness stay available on the lock screen and repeat while
+-- held. Mute is locked but not repeating, or holding it would toggle rapidly.
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(ipc .. "volume-up"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(ipc .. "volume-down"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd(ipc .. "volume-mute"), { locked = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(ipc .. "brightness-up"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(ipc .. "brightness-down"), { locked = true, repeating = true })
 
+-- Microphone mute and gain follow the push-to-talk rule: not `locked`, so a
+-- passer-by cannot unmute the microphone on the lock screen.
 hl.bind(
 	mainMod .. " + XF86AudioMute",
-	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
-	{ locked = true }
+	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
 )
 hl.bind(
 	mainMod .. " + XF86AudioRaiseVolume",
 	hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%+"),
-	{ locked = true, repeating = true }
+	{ repeating = true }
 )
 hl.bind(
 	mainMod .. " + XF86AudioLowerVolume",
 	hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-"),
-	{ locked = true, repeating = true }
+	{ repeating = true }
 )
 
 hl.bind(

@@ -134,8 +134,15 @@
   };
 
   # Keep the MPRIS daemon resident so media keys target the last-active player
-  # instead of re-selecting one on every press.
+  # instead of re-selecting one on every press. playerctl 2.4.1 can crash while
+  # a player appears or vanishes during enumeration, and the home-manager unit
+  # has no restart policy, so a crash left SUPER+media dead until the next
+  # login.
   services.playerctld.enable = true;
+  systemd.user.services.playerctld.Service = {
+    Restart = "on-failure";
+    RestartSec = "2s";
+  };
 
   # Launcher for theclicker-toggle.sh from home/scripts, so the autoclicker is
   # started from the app launcher rather than a Hyprland keybind.
