@@ -53,6 +53,13 @@
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # SLSsteam hooks the Steam client and is loaded through LD_AUDIT by the
+    # gaming module. It compiles locally with no cache, so it follows the root
+    # nixpkgs like the other small builds.
+    sls-steam = {
+      url = "github:AceSLS/SLSsteam";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = {
