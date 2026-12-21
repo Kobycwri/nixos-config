@@ -7,6 +7,7 @@
   ...
 }: {
   imports = [
+    ./amethyst.nix
     ./browsers.nix
     ./coding.nix
     ./hyprland.nix

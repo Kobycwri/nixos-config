@@ -98,6 +98,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages (including `yapfast` with a local patch that shows notifications for messages in other conversations while its window is in front), standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
 | `home/programs/default.nix` | program group header (imports the sibling modules); desktop apps, foot settings and its systemd server (started with the Hyprland session; keybinds use `footclient`), bat/yazi/lazygit, `fd`/`ripgrep` for yazi search, the `yazi-directory` desktop entry (`footclient -e yazi %f`) that opens a folder from `xdg-open` in Yazi inside a foot window, yazi's built-in archive preview via `_7zz-rar`, `ouch-rar` for archive work, mpv, MangoHud config (VRAM, RAM, GPU/CPU temperatures and power, GPU clocks, GameMode status), autoclicker entry, MPRIS daemon (`playerctld`, restarted on failure; SUPER+media uses `player-shift.sh`, whose notification is replaced on each press and shows the playing track's art), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps terminal prompts from systemd tools (run0, the sudo shim, systemctl, ...) in the terminal |
+| `home/programs/amethyst.nix` | Amethyst Mod Manager (`amethyst-mod-manager` from nixpkgs) plus the managed `amethystmodmanager-nxm.desktop` handler and `x-scheme-handler/nxm` default, so Nexus Mods "Mod Manager Download" links open Amethyst; settings live in `~/.config/AmethystModManager`, mods default to `~/Games/Amethyst` |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `unzip <archive> [dest]` wraps `7zz` with path completion and creates `dest`; `freebuff-music` to launch `freebuff` with the music directories shared |
 | `home/programs/hyprland.nix` | loads `hyprland.lua` (XWayland cursor/Xresources setup, keybinds, rules and autostart; animations, shadows and blur are off and update/donation popups are disabled for a lighter session), filling in the stylix cursor path and size and importing `GDK_SCALE` and `PROTON_ENABLE_WAYLAND` into systemd for apps Noctalia launches as user services |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit); readline text shortcuts, apps launched as systemd user services, tinted notification icons shown above fullscreen windows, shell animations and popup/panel shadows off, clipboard image action opens swappy |
@@ -346,6 +347,15 @@ install -m600 /dev/null ~/.config/mpdscribble/lastfm-password
 llm sec                     # Foundation-Sec-8B-Reasoning, interactive chat
 llm qwen                    # Qwen3.5-9B, interactive chat
 llm serve qwen              # llama-server, OpenAI-compatible on 127.0.0.1:8080
+
+# Amethyst Mod Manager. First start creates ~/.config/AmethystModManager;
+# connect Nexus in Settings > Connections > Nexus (Login via SSO), add the game,
+# then deploy a profile. Nexus "Mod Manager Download" opens the nxm:// handler.
+amethyst-mod-manager
+amethyst-mod-manager-cli list-games
+amethyst-mod-manager-cli list-profiles <game>
+amethyst-mod-manager-cli deploy <game> <profile>
+amethyst-mod-manager-cli launch <game> --profile <profile>
 
 # Format, or fail if a file is not formatted (Nix and shell)
 nix fmt
