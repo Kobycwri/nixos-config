@@ -6,22 +6,21 @@
 # flake.lock: updating either input is what moves Proton. This host keeps the
 # x86-64-v3 CachyOS build; the generic build is only a fallback so the profile
 # still evaluates on CPUs without AVX2.
-{pkgs, ...}: let
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}: let
   protonCachyos = pkgs.proton-cachyos-bin_x86_64_v3 or pkgs.proton-cachyos-bin;
-in {
-  home.file = {
-    ".local/share/Steam/compatibilitytools.d/Proton-CachyOS".source =
-      protonCachyos.steamcompattool;
 
-    ".local/share/Steam/compatibilitytools.d/Proton-GE".source =
-      pkgs.proton-ge-bin.steamcompattool;
-  };
-
-  # SLSsteam loads this file on Steam start. Keep it in the repo as a store
-  # symlink so the settings live with the rest of the gaming config; SLSsteam
-  # skips creating its own config when the file already exists. The content is
-  # upstream's default res/config.yaml with the Bannerlord AppIds filled in.
-  xdg.configFile."SLSsteam/config.yaml".text = ''
+  # SLSsteam loads this file on Steam start and skips creating its own config
+  # when the file already exists. It is seeded as a regular file instead of a
+  # store symlink because ACCELA edits AdditionalApps in place to add games it
+  # installs. The content is upstream's default res/config.yaml with the
+  # Bannerlord AppIds filled in; changes here only apply when the file is
+  # absent. API is turned on by ACCELA itself when it manages the config.
+  slsSteamConfig = pkgs.writeText "SLSsteam-config.yaml" ''
     #Example AppIds Config for those not familiar with YAML:
     #AppIds:
     #  - 440
@@ -193,4 +192,48 @@ in {
     #Logs all calls to Steamworks (this makes the logfile huge! Only useful for debugging/analyzing
     ExtendedLogging: no
   '';
+
+  # ACCELA reads this through QSettings and rewrites it on exit, so it must be
+  # a regular file too. These are the [General] keys enter-the-wired seeds.
+  accelaConfig = pkgs.writeText "ACCELA.conf" ''
+    [General]
+    auto_skip_single_choice=true
+    library_mode=true
+    max_downloads=16
+    sls_config_management=true
+    slssteam_mode=true
+    use_steamless=true
+  '';
+in {
+  home = {
+    file = {
+      ".local/share/Steam/compatibilitytools.d/Proton-CachyOS".source =
+        protonCachyos.steamcompattool;
+
+      ".local/share/Steam/compatibilitytools.d/Proton-GE".source =
+        pkgs.proton-ge-bin.steamcompattool;
+    };
+
+    # Seed both configs as regular files so ACCELA can edit them in place. The
+    # SLSsteam file used to be a home-manager store symlink: drop that symlink
+    # once so ACCELA and the user keep their changes across switches.
+    activation.seed-slssteam-config = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      configFile="${config.xdg.configHome}/SLSsteam/config.yaml"
+      if [ -L "$configFile" ]; then
+        case "$(${pkgs.coreutils}/bin/readlink "$configFile")" in
+          /nix/store/*) ${pkgs.coreutils}/bin/rm -f "$configFile" ;;
+        esac
+      fi
+      if [ ! -e "$configFile" ]; then
+        ${pkgs.coreutils}/bin/install -Dm644 ${slsSteamConfig} "$configFile"
+      fi
+    '';
+
+    activation.seed-accela-config = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      configFile="${config.xdg.configHome}/Tachibana Labs/ACCELA.conf"
+      if [ ! -e "$configFile" ]; then
+        ${pkgs.coreutils}/bin/install -Dm644 ${accelaConfig} "$configFile"
+      fi
+    '';
+  };
 }

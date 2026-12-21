@@ -1,5 +1,6 @@
-# Gaming stack: Steam, gamescope and the launcher front-ends
-# (Heroic, Prism, faugus-launcher, Quadra, nightcap). Proton builds are linked
+# Gaming stack: Steam, gamescope and the launcher front-ends (ACCELA for
+# Steam library installs, Heroic, Prism, faugus-launcher for non-Steam games,
+# Quadra, nightcap). Proton builds are linked
 # into Steam's compatibilitytools.d by home/programs/steam.nix; autoclicker.nix
 # adds the device access theclicker needs; SLSsteam is loaded into Steam's
 # environment with LD_AUDIT.
@@ -37,6 +38,9 @@ in {
     prismlauncher
     heroic
     faugusLauncher
+    # ACCELA downloads Steam depots and registers the games in the Steam
+    # library through SLSsteam; faugus-launcher stays for non-Steam games.
+    inputs.enter-the-wired.packages.${system}.default
     # No Wine or winetricks: Proton (through Steam, Heroic and faugus-launcher)
     # is the only way Windows games run here. Re-add both if a plain Wine prefix
     # is ever needed; winetricks drives Wine and is useless without it.

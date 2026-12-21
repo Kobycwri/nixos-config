@@ -120,6 +120,26 @@
         "type": "github"
       }
     },
+    "enter-the-wired": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1788549955,
+        "narHash": "sha256-teirfWOAEPuI+S0qx4cKJY7hEhT7vaknFJwSem5opww=",
+        "owner": "ciscosweater",
+        "repo": "enter-the-wired",
+        "rev": "3cba346164cbb232da60dffe56f132cbeb13bcf6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ciscosweater",
+        "repo": "enter-the-wired",
+        "type": "github"
+      }
+    },
     "firefox-gnome-theme": {
       "flake": false,
       "locked": {
@@ -476,6 +496,7 @@
     "root": {
       "inputs": {
         "chaotic": "chaotic",
+        "enter-the-wired": "enter-the-wired",
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "nightcap": "nightcap",

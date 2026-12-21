@@ -91,7 +91,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/desktop/themes.nix` | NixOS-only theming: extra font packages, console font, default Xcursor fallback theme |
 | `modules/desktop/hyprland.nix` | compositor, XWayland, xdg portals |
 | `modules/hardware/nvidia.nix` | NVIDIA driver, modesetting, `hardware.graphics` |
-| `modules/gaming/default.nix` | Steam (with SLSsteam loaded via `LD_AUDIT` and the Catppuccin cursor theme in its FHS; SLSsteam reads its managed config from `~/.config/SLSsteam/config.yaml`), gamescope (with the `enableWsi` Vulkan WSI layer), GameMode (`renice` 10 and the performance CPU governor while a game runs), launchers (no Wine: Proton only), `PROTON_ENABLE_WAYLAND=1` in the session so Proton-CachyOS and Proton-GE use Wine's Wayland driver while XWayland stays for X11-only apps, the `ntsync` kernel module loaded at boot so Proton-CachyOS and Proton-GE use NTSync by default (disable per launch with `PROTON_NO_NTSYNC=1`), with `faugus-launcher` patched so its List window is resizable and its pages fit on Hyprland |
+| `modules/gaming/default.nix` | Steam (with SLSsteam loaded via `LD_AUDIT` and the Catppuccin cursor theme in its FHS; SLSsteam reads its seeded config from `~/.config/SLSsteam/config.yaml`), ACCELA (from `enter-the-wired`: downloads Steam depots and registers the games in the Steam library through SLSsteam; `faugus-launcher` stays for non-Steam games), gamescope (with the `enableWsi` Vulkan WSI layer), GameMode (`renice` 10 and the performance CPU governor while a game runs), launchers (no Wine: Proton only), `PROTON_ENABLE_WAYLAND=1` in the session so Proton-CachyOS and Proton-GE use Wine's Wayland driver while XWayland stays for X11-only apps, the `ntsync` kernel module loaded at boot so Proton-CachyOS and Proton-GE use NTSync by default (disable per launch with `PROTON_NO_NTSYNC=1`), with `faugus-launcher` patched so its List window is resizable and its pages fit on Hyprland |
 | `modules/gaming/autoclicker.nix` | uinput enable and `uaccess` for theclicker's synthetic clicks |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
@@ -105,7 +105,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `home/programs/coding.nix` | Zed plus its language servers and terminal tools; `zeditor --wait` as the default CLI editor |
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium; `yazi-directory.desktop` as the default handler for directories; the managed `mimeapps.list` replaces an app-rewritten file, so a switch cannot stop on a `*.backup` collision |
-| `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d`; managed SLSsteam default config (`~/.config/SLSsteam/config.yaml`) with Mount & Blade II: Bannerlord and its add-ons |
+| `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d`; seeded regular-file copies of the SLSsteam config (`~/.config/SLSsteam/config.yaml`, with Mount & Blade II: Bannerlord and its add-ons) and ACCELA's `[General]` settings (`~/.config/Tachibana Labs/ACCELA.conf`) so ACCELA can update them in place |
 | `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint (the AcoustID key is read from `~/.config/beets/acoustid-key`, outside the store) and fetches cover art into `~/Music`, `music-retag` to clean and fingerprint-match what an earlier import left untagged (it keeps item IDs and backs up the beets database before writing), and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue, and a local patch that makes `listenbrainz-mpd` count a restart after pause as a new listen, matching `mpdscribble` |
 
 The packages this repository builds from source on this machine
@@ -136,17 +136,20 @@ Everything else follows the root `nixpkgs`: `home-manager`, `stylix`,
 `llm-agents`, `nix-index-database`, and also `quadra` (which compiles
 locally either way), `nightcap` (which ships the release AppImage, so nothing
 compiles), `nightcap-android` (a small source build that is cheap to
-rebuild, and whose own pin added no paths the system did not already have) and
-`sls-steam` (a small local build that hooks Steam, loaded via `LD_AUDIT`).
+rebuild, and whose own pin added no paths the system did not already have),
+`sls-steam` (a small local build that hooks Steam, loaded via `LD_AUDIT`) and
+`enter-the-wired` (an AppImage wrapper for ACCELA, so nothing compiles).
 `chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
 both `nightcap` editions (`nightcap` is the Mac client, `nightcap-android` the
-Android one, installed as `mocktail` so the two coexist), `sls-steam`, `yapfast`,
-`llm-agents` and `nix-index-database` are packages and modules that are absent
-from or older in nixpkgs. Removing an input means removing its consumer as well.
+Android one, installed as `mocktail` so the two coexist), `sls-steam`,
+`enter-the-wired`, `yapfast`, `llm-agents` and `nix-index-database` are
+packages and modules that are absent from or older in nixpkgs. Removing an
+input means removing its consumer as well.
 
 Because of that split, update selectively: `nix flake update nixpkgs` bumps the
 root package set and everything that follows it, which now includes `quadra`,
-`nightcap`, `nightcap-android` and `sls-steam`. `chaotic` and `yapfast` only
+`nightcap`, `nightcap-android`, `sls-steam` and `enter-the-wired`. `chaotic`
+and `yapfast` only
 move when named. A bare `nix flake update` updates everything at once, which defeats the
 pins.
 
@@ -356,6 +359,13 @@ amethyst-mod-manager-cli list-games
 amethyst-mod-manager-cli list-profiles <game>
 amethyst-mod-manager-cli deploy <game> <profile>
 amethyst-mod-manager-cli launch <game> --profile <profile>
+
+# Steam games: install them with ACCELA, which adds them to the Steam library
+# through SLSsteam (restart Steam after an install). It needs a
+# Hubcap/Morrenus API key (hubcapmanifest.com, Settings > Integrations) to
+# search and download, or manifest ZIPs for drag and drop. Use faugus-launcher
+# only for non-Steam games.
+accela
 
 # Format, or fail if a file is not formatted (Nix and shell)
 nix fmt
