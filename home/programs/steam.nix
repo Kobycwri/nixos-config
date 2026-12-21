@@ -20,7 +20,8 @@ in {
   # SLSsteam loads this file on Steam start. Keep it in the repo as a store
   # symlink so the settings live with the rest of the gaming config; SLSsteam
   # skips creating its own config when the file already exists. The content is
-  # upstream's default res/config.yaml with the Bannerlord AppIds filled in.
+  # upstream's default res/config.yaml; add AppIds under AdditionalApps when
+  # needed.
   xdg.configFile."SLSsteam/config.yaml".text = ''
     #Example AppIds Config for those not familiar with YAML:
     #AppIds:
@@ -62,21 +63,10 @@ in {
     #AppIds on this list will automatically get added to your AppIds setting aswell, but only for the initial check.
     #It will get ignored in exclusion checks for the parent AppId
     AdditionalApps:
-      - 261550   # Mount & Blade II: Bannerlord
-      - 1393600  # Mount & Blade II: Bannerlord - Modding Kit
-      - 1863440  # Mount & Blade II: Bannerlord - Dedicated Server
-      - 2194520  # Mount & Blade II: Bannerlord Soundtrack (Mount & Blade II: Bannerlord Original Soundtrack)
-      - 2240110  # Mount & Blade II: Bannerlord - Digital Companion
-      - 2927200  # Mount & Blade II: Bannerlord - War Sails
-      - 4456490  # Mount & Blade II: Bannerlord - War Sails Modding Kit
 
     #Extra Data for Dlcs belonging to a specific AppId. Only needed
     #when the App you're playing is hit by Steams 64 DLC limit
     DlcData:
-      261550:
-        2240110: "Mount & Blade II: Bannerlord - Digital Companion"
-        2927200: "Mount & Blade II: Bannerlord - War Sails"
-        4456490: "Mount & Blade II: Bannerlord - War Sails Modding Kit"
 
     #Used to retrieve ProductInfo from Steam servers for some games
     AppTokens:
