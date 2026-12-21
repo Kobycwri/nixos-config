@@ -24,6 +24,9 @@
     swappy
     theclicker
     librewolf
+    # Main GUI file manager: drag files to other apps, browse/extract archives,
+    # preview images and documents. Yazi stays installed for terminal work.
+    luciole
     # Interactive tools for this user only; they used to be in
     # environment.systemPackages, which put them in every user's PATH.
     fastfetch
@@ -98,6 +101,7 @@
     };
     # Themed command-line extras; Stylix writes their colour themes.
     bat.enable = true;
+    # Kept for terminal work; luciole is the default GUI file manager.
     yazi = {
       enable = true;
       enableNushellIntegration = true;
@@ -148,8 +152,8 @@
   xdg.desktopEntries = {
     # xdg-open ignores Terminal=true and runs yazi directly, which exits
     # without a terminal (faugus's "Open game location" did nothing). This
-    # handler opens Yazi in a foot window; browsers.nix makes it the default
-    # for directories.
+    # handler opens Yazi in a foot window and stays available as a fallback;
+    # browsers.nix makes Luciole the default for directories.
     "yazi-directory" = {
       name = "Yazi (directory)";
       comment = "Open a directory in Yazi";

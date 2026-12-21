@@ -18,6 +18,10 @@ _: {
     NIXOS_OZONE_WL = "1";
   };
 
+  # Luciole uses GVfs for Trash and SFTP/SMB/WebDAV mounts. The module also
+  # enables FUSE and udisks2, which its mount handling relies on.
+  services.gvfs.enable = true;
+
   # XWayland stays at its default (enabled), since games and a few tools still
   # need it; nothing here overrides it.
 

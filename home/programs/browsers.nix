@@ -1,7 +1,6 @@
 # Browsers: LibreWolf for normal use, Chromium installed alongside it for the
 # sites that need a Chromium engine. The MIME defaults below make LibreWolf
-# open links from other applications and send directories to Yazi in a foot
-# window.
+# open links from other applications and send directories to Luciole.
 _: {
   programs.chromium = {
     enable = true;
@@ -26,9 +25,10 @@ _: {
       # stays reachable from the app menu.
       "x-scheme-handler/roblox" = "io.github.CoderDayton.nightcap-mac.desktop";
       "x-scheme-handler/roblox-player" = "io.github.CoderDayton.nightcap-mac.desktop";
-      # Folders (faugus's "Open game location") open in Yazi in a foot window;
-      # the handler entry lives in home/programs/default.nix.
-      "inode/directory" = "yazi-directory.desktop";
+      # Folders (faugus's "Open game location") open in Luciole; the desktop
+      # entry comes from the luciole package. Yazi's foot-window handler
+      # (home/programs/default.nix) stays as an explicit fallback.
+      "inode/directory" = "dev.noctalia.luciole.desktop";
     };
   };
 
