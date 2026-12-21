@@ -225,7 +225,7 @@ end)
 -- Apps & Session
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("footclient"))
 hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("librewolf"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("footclient -e yazi"))
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("luciole"))
 hl.bind(mainMod .. " + BackSpace", hl.dsp.window.close())
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exit())
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
