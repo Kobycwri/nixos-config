@@ -89,6 +89,10 @@ in {
     # two can be installed and run side by side.
     inputs.nightcap.packages.${system}.default
     (localBuild pkgs inputs.nightcap-android.packages.${system}.default)
+    # osu!lazer from the release AppImage. The source build (`osu-lazer`) has
+    # no score submission and no multiplayer; this one wraps the official
+    # binary, which has both. Unfree, already allowed in modules/core/default.nix.
+    osu-lazer-bin
   ];
 
   hardware.graphics.enable32Bit = true;
