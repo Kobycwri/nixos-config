@@ -142,6 +142,71 @@ for var in \
 done
 expect_pass 'wrapper: installs the seccomp filter' grep -q -- '--seccomp 9' modules/agents/freebuff-box.sh
 expect_fail 'wrapper: no --new-session argument' grep -qE '^[[:space:]]*--new-session([[:space:]]|$)' modules/agents/freebuff-box.sh
+expect_pass 'wrapper: starts the notification watcher' grep -q 'freebuff_notify_watch' modules/agents/freebuff-box.sh
+expect_pass 'wrapper: sets the sandbox hostname' grep -q -- '--hostname' modules/agents/freebuff-box.sh
+expect_pass 'agents: splices the notification watcher' grep -q 'freebuff-notify.sh' modules/agents/default.nix
+
+# The notification watcher (modules/agents/freebuff-notify.sh): its line match
+# and a stub-driven run. Only new lines of this sandbox's hostname may notify.
+# shellcheck source=modules/agents/freebuff-notify.sh
+. modules/agents/freebuff-notify.sh
+
+finish_line='{"level":"DEBUG","timestamp":"2026-12-22T18:38:31.742Z","pid":2,"hostname":"freebuff-123","userId":"u","userEmail":"e","data":{"outputType":"lastMessage","messageCount":2},"msg":"Main prompt finished"}'
+expect_pass 'notify: finished turn matches' freebuff_turn_finished "$finish_line" freebuff-123
+expect_fail 'notify: other hostname does not match' freebuff_turn_finished "$finish_line" freebuff-124
+expect_fail 'notify: another message does not match' freebuff_turn_finished '{"hostname":"freebuff-123","msg":"End agent base3 step 2"}' freebuff-123
+expect_fail 'notify: escaped text in data does not match' freebuff_turn_finished '{"hostname":"freebuff-123","data":{"text":"\"msg\":\"Main prompt finished\""},"msg":"other"}' freebuff-123
+
+notify_work="$work/notify"
+mkdir -p "$notify_work/bin" "$notify_work/state/projects/demo/chats/old" "$notify_work/state/projects/demo/chats/new"
+cat >"$notify_work/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$NOTIFY_STUB_LOG"
+STUB
+chmod +x "$notify_work/bin/notify-send"
+old_log="$notify_work/state/projects/demo/chats/old/log.jsonl"
+printf '%s\n' "$finish_line" >"$old_log"
+notify_count() {
+	if [ -f "$notify_work/log" ]; then
+		wc -l <"$notify_work/log" | tr -d ' '
+	else
+		echo 0
+	fi
+}
+
+sleep 30 &
+notify_root=$!
+NOTIFY_STUB_LOG="$notify_work/log" PATH="$notify_work/bin:$PATH" FREEBUFF_NOTIFY_INTERVAL=0.05 \
+	freebuff_notify_watch "$notify_root" "$notify_work/state" demo freebuff-123 &
+notify_watcher=$!
+# Let the watcher snapshot the existing log before appending anything.
+sleep 0.2
+printf '%s\n' '{"hostname":"freebuff-123","msg":"[send-message] Sending message"}' >>"$old_log"
+printf '%s\n' "${finish_line/freebuff-123/freebuff-999}" >>"$old_log"
+sleep 0.2
+check 'notify: nothing for other lines or hostnames' '0' "$(notify_count)"
+# The pre-existing finished turn in old_log must not notify; the appended one
+# must, and so must the first line of a chat log created after the start.
+printf '%s\n' "$finish_line" >>"$old_log"
+printf '%s\n' "$finish_line" >"$notify_work/state/projects/demo/chats/new/log.jsonl"
+sleep 0.3
+check 'notify: one notification per finished turn of this sandbox' '2' "$(notify_count)"
+expect_pass 'notify: names the finished turn in the body' grep -qF 'Model finished generating' "$notify_work/log"
+kill "$notify_root" 2>/dev/null || true
+wait "$notify_root" 2>/dev/null || true
+notify_gone=running
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+	if ! kill -0 "$notify_watcher" 2>/dev/null; then
+		notify_gone=gone
+		break
+	fi
+	sleep 0.1
+done
+if [ "$notify_gone" != gone ]; then
+	kill "$notify_watcher" 2>/dev/null || true
+fi
+wait "$notify_watcher" 2>/dev/null || true
+check 'notify: watcher exits when the sandbox ends' 'gone' "$notify_gone"
 
 for syscall in fsopen fsconfig fsmount fspick open_tree move_mount mount_setattr; do
 	expect_pass "seccomp: denies $syscall" grep -q "\"$syscall\"" modules/agents/seccomp-filter.c

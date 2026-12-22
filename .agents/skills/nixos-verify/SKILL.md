@@ -85,9 +85,9 @@ is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
   own `nixpkgs`; never fails.
 - `./scripts/test-scripts.sh` — plain-bash tests for the logic and static lists
   that have no Nix check: the tag cleaners, `png_complete`, the sandbox share
-  parser, the wrapper's unsetenv list, the seccomp denies and the per-agent
-  worktree helper. The `scripts` stage of `check.sh` runs it; it can also be run
-  alone after touching those.
+  parser, the turn-finished notification watcher, the wrapper's unsetenv list,
+  the seccomp denies and the per-agent worktree helper. The `scripts` stage of
+  `check.sh` runs it; it can also be run alone after touching those.
 - `./scripts/agent-worktree.sh new|list|remove <name>` — per-agent git worktrees
   under `.worktrees/`, branch `agent/<name>`; the `nixos-worktree` skill covers
   the workflow.
