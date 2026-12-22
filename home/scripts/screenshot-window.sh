@@ -7,7 +7,9 @@
 # png_complete rejects that rather than reporting a broken image as saved.
 # The path grimblast prints is dropped. mktemp also keeps the name unique when
 # two shots fire in the same second. Both outcomes are reported with
-# notify-send, otherwise a keybind gives no feedback at all.
+# notify-send, otherwise a keybind gives no feedback at all. The old clipboard is
+# cleared before the capture starts so a quick paste while grimblast is busy
+# cannot send the previous screenshot.
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
 # shellcheck source=home/scripts/screenshot-common.sh
 . "$script_dir/screenshot-common.sh"
@@ -15,6 +17,8 @@ script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
 mkdir -p "$screenshot_dir" || exit 1
 file=$(mktemp "$screenshot_dir/$(date +%Y-%m-%d-%H%M%S)-XXXX.png") || exit 1
 trap 'rm -f "$file"' EXIT
+
+screenshot_clear_clipboard
 
 rc=0
 grimblast copysave active "$file" >/dev/null || rc=$?

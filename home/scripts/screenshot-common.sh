@@ -17,6 +17,14 @@ png_complete() {
 		[ "$(tail -c 8 "$1" 2>/dev/null | od -An -tx1 | tr -d ' \n')" = "49454e44ae426082" ]
 }
 
+# Drop the old clipboard contents once a capture has started. grim's encode and
+# wl-copy's temp-file write can take a while under load, so without this a
+# quick paste sends the previous screenshot. A failed clear is non-fatal: the
+# final wl-copy still replaces the clipboard or reports the failure there.
+screenshot_clear_clipboard() {
+	wl-copy --clear >/dev/null 2>&1 || true
+}
+
 # notify-send is non-fatal everywhere: the file is already saved by the time a
 # notification is attempted.
 screenshot_failed() {

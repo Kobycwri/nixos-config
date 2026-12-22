@@ -180,8 +180,10 @@ and refuses to run if it is missing or malformed.
   for its own run) and `chmod +x` it (the store keeps the source mode;
   `scripts/check.sh` fails without it), then reference it by absolute path.
   `screenshot-common.sh` is sourced by the three screenshot scripts and
-  `gsr-common.sh` by the two
-  replay-buffer scripts, rather than run directly.   `screenshot-region.sh` execs wayfreeze and hands the capture to
+  `gsr-common.sh` by the two replay-buffer scripts, rather than run directly.
+  `screenshot-common.sh` also clears the clipboard once a capture starts, so a
+  paste before the new image is copied cannot send the previous screenshot.
+  `screenshot-region.sh` execs wayfreeze and hands the capture to
   `screenshot-region-body.sh`, which the after-freeze shell sources: a
   single-quoted `--after-freeze-cmd` is opaque to `sh -n` and shellcheck, a
   separate file is not. `music-common.sh` holds the tag cleaners for
