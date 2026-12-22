@@ -94,6 +94,27 @@ expect_fail 'png: truncated file' png_complete "$work/truncated.png"
 expect_fail 'png: non-PNG file' png_complete "$work/text.png"
 expect_fail 'png: missing file' png_complete "$work/missing.png"
 
+# The clipboard clear is one wl-copy call and must not fail a capture when
+# wl-copy reports an error; stub it so no compositor is needed.
+mkdir -p "$work/screenshot-bin"
+cat >"$work/screenshot-bin/wl-copy" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$SCREENSHOT_STUB_LOG"
+exit "${WL_COPY_RC:-0}"
+STUB
+chmod +x "$work/screenshot-bin/wl-copy"
+: >"$work/wl-copy.log"
+SCREENSHOT_STUB_LOG="$work/wl-copy.log"
+export SCREENSHOT_STUB_LOG
+PATH="$work/screenshot-bin:$PATH"
+export PATH
+screenshot_clear_clipboard
+check 'screenshot: clears the clipboard' '--clear' "$(cat "$work/wl-copy.log")"
+WL_COPY_RC=1
+export WL_COPY_RC
+expect_pass 'screenshot: clear failure is non-fatal' screenshot_clear_clipboard
+unset WL_COPY_RC
+
 # shellcheck source=modules/agents/freebuff-share.sh
 . modules/agents/freebuff-share.sh
 
