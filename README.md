@@ -306,14 +306,16 @@ gracefully when it tries to write such a file is untested, which is why the
 whole directory is writable here.
 
 Each sandbox gets its own hostname (`freebuff-<pid>`), which Freebuff writes
-on every chat log line. A host-side watcher (`modules/agents/freebuff-notify.sh`)
-follows the project's chat logs in the shared `~/.config/manicode/projects/`
-state and sends a desktop notification when a new line from this sandbox says
-`Main prompt finished`, so a finished turn does not leave the user waiting
-while the session hour runs. It runs outside bwrap because the sandbox has no
-session bus; it reads only the logs, starts from each log's size at launch so
-older turns (including a resumed chat's history) never notify, and exits when
-the sandbox does.
+on every chat log line. The wrapper also maps it to loopback in the sandbox's
+`/etc/hosts`, because Freebuff's startup fingerprint runs `hostname -f` and
+would otherwise wait on a DNS timeout for about 4 s. A host-side watcher
+(`modules/agents/freebuff-notify.sh`) follows the project's chat logs in the
+shared `~/.config/manicode/projects/` state and sends a desktop notification
+when a new line from this sandbox says `Main prompt finished`, so a finished
+turn does not leave the user waiting while the session hour runs. It runs
+outside bwrap because the sandbox has no session bus; it reads only the logs,
+starts from each log's size at launch so older turns (including a resumed
+chat's history) never notify, and exits when the sandbox does.
 
 Two further caveats: the project directory is genuinely writable, so a hook,
 Makefile or script the agent leaves there runs unsandboxed the next time you
