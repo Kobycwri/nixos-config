@@ -125,6 +125,21 @@ shares=()
 share_args=()
 parse_shares "${FREEBUFF_BOX_SHARE:-}" "${host_home}" "${sandbox_home}" "${freebuff_state}" || exit 2
 
+# Freebuff's startup fingerprint runs `hostname -f`, and glibc resolves the
+# sandbox hostname through /etc/hosts. A per-run name without an entry falls
+# through to DNS and stalls startup for about 4 s, so each run gets its own
+# hosts file with its name mapped to loopback. Old ones are removed here when
+# their wrapper pid is gone, and the live one goes away with the sandbox.
+readonly sandbox_hosts="${sandbox_home}/.xdg-runtime/hosts.$$"
+for stale_hosts in "${sandbox_home}/.xdg-runtime"/hosts.*; do
+	[ -f "${stale_hosts}" ] || continue
+	kill -0 "${stale_hosts##*.}" 2>/dev/null || rm -f -- "${stale_hosts}"
+done
+{
+	cat /etc/hosts
+	printf '127.0.0.2 %s\n' "${freebuff_hostname}"
+} >"${sandbox_hosts}"
+
 # --new-session is deliberately not passed. It calls setsid() and drops the
 # controlling terminal, so the kernel never sends SIGWINCH: a full-screen TUI
 # such as freebuff keeps its launch size after the terminal is resized. The
@@ -137,6 +152,7 @@ args=(
 	--hostname "${freebuff_hostname}"
 	--cap-drop ALL
 	--ro-bind / /
+	--ro-bind "${sandbox_hosts}" /etc/hosts
 	# /run holds the host system bus socket, so it is replaced rather than bound:
 	# a tmpfs there alone would also break DNS and setuid tools, so the handful of
 	# NixOS paths that are safe to read are bound back in below.

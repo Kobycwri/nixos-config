@@ -165,6 +165,8 @@ expect_pass 'wrapper: installs the seccomp filter' grep -q -- '--seccomp 9' modu
 expect_fail 'wrapper: no --new-session argument' grep -qE '^[[:space:]]*--new-session([[:space:]]|$)' modules/agents/freebuff-box.sh
 expect_pass 'wrapper: starts the notification watcher' grep -q 'freebuff_notify_watch' modules/agents/freebuff-box.sh
 expect_pass 'wrapper: sets the sandbox hostname' grep -q -- '--hostname' modules/agents/freebuff-box.sh
+expect_pass 'wrapper: adds the sandbox hostname to hosts' grep -qF '127.0.0.2 %s' modules/agents/freebuff-box.sh
+expect_pass 'wrapper: binds the per-run hosts file' grep -q -- '--ro-bind .* /etc/hosts' modules/agents/freebuff-box.sh
 expect_pass 'agents: splices the notification watcher' grep -q 'freebuff-notify.sh' modules/agents/default.nix
 
 # The notification watcher (modules/agents/freebuff-notify.sh): its line match
