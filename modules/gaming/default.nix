@@ -25,9 +25,11 @@
 
   # SLSsteam (the sls-steam input) hooks the Steam client. The upstream NixOS
   # instructions load it into the Steam FHS with LD_AUDIT, pointing at the
-  # SLSsteam.so the package installs at its store root. It compiles locally, so
-  # it gets the same build opt-in as the other local packages; upstream's
-  # Makefile hardcodes g++ and its linker flags, so the mold flag is unused.
+  # SLSsteam.so the package installs at its store root; home/programs/steam.nix
+  # links the same binary at ~/.local/share/SLSsteam/SLSsteam.so so ASSella can
+  # detect it. It compiles locally, so it gets the same build opt-in as the
+  # other local packages; upstream's Makefile hardcodes g++ and its linker
+  # flags, so the mold flag is unused.
   slsSteam = localBuild pkgs inputs.sls-steam.packages.${system}.sls-steam;
 
   # ASSella, the maintained fork of ACCELA, has no flake or nixpkgs package.

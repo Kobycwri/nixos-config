@@ -10,9 +10,19 @@
   config,
   lib,
   pkgs,
+  inputs,
+  localBuild,
   ...
 }: let
+  system = pkgs.stdenv.hostPlatform.system;
   protonCachyos = pkgs.proton-cachyos-bin_x86_64_v3 or pkgs.proton-cachyos-bin;
+
+  # The same SLSsteam derivation modules/gaming/default.nix loads into Steam
+  # through LD_AUDIT. ASSella does not read that environment variable: it only
+  # detects SLSsteam at ~/.local/share/SLSsteam/SLSsteam.so and offers the
+  # Headcrab installer (unsupported on NixOS) when the file is missing. A link
+  # to the store binary makes ASSella detect it and treat it as Nix-managed.
+  slsSteam = localBuild pkgs inputs.sls-steam.packages.${system}.sls-steam;
 
   # ASSella keeps ACCELA's Tachibana Labs/ACCELA.conf settings path, reads it
   # through QSettings and rewrites it on exit, so it must be a regular file.
@@ -29,6 +39,8 @@
 in {
   home = {
     file = {
+      ".local/share/SLSsteam/SLSsteam.so".source = "${slsSteam}/SLSsteam.so";
+
       ".local/share/Steam/compatibilitytools.d/Proton-CachyOS".source =
         protonCachyos.steamcompattool;
 
