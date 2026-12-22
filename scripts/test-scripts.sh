@@ -115,6 +115,17 @@ export WL_COPY_RC
 expect_pass 'screenshot: clear failure is non-fatal' screenshot_clear_clipboard
 unset WL_COPY_RC
 
+# The region body must grab raw pixels while wayfreeze holds the frame, drop
+# the overlay, and only then encode the PNG; otherwise the whole screen stays
+# frozen for the compression. Keep the order checked statically because the
+# script needs a compositor and wayfreeze to run.
+region_body=home/scripts/screenshot-region-body.sh
+grim_line=$(sed -n '/grim -g .* -t ppm /=' "$region_body")
+kill_line=$(sed -n '/kill .*WAYFREEZE_PID/=' "$region_body")
+encode_line=$(sed -n '/pnmtopng -compression/=' "$region_body")
+check 'screenshot-region: raw capture before unfreeze' '1' "$([ "$grim_line" -lt "$kill_line" ] && echo 1 || echo 0)"
+check 'screenshot-region: unfreeze before PNG encode' '1' "$([ "$kill_line" -lt "$encode_line" ] && echo 1 || echo 0)"
+
 # shellcheck source=modules/agents/freebuff-share.sh
 . modules/agents/freebuff-share.sh
 
