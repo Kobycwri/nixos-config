@@ -5,6 +5,10 @@
 # grimblast writes straight to the path it is given and creates the file before
 # grabbing, so closing the window mid-capture leaves a truncated PNG behind.
 # png_complete rejects that rather than reporting a broken image as saved.
+# grimblast copysave is not used: it runs wl-copy before the file can be
+# checked, so a failed grab puts an empty 0-byte image/png on the clipboard.
+# `grimblast save` only writes the file; the image is copied here after it
+# passes png_complete, so a failed capture leaves the clipboard cleared.
 # The path grimblast prints is dropped. mktemp also keeps the name unique when
 # two shots fire in the same second. Both outcomes are reported with
 # notify-send, otherwise a keybind gives no feedback at all. The old clipboard is
@@ -21,12 +25,14 @@ trap 'rm -f "$file"' EXIT
 screenshot_clear_clipboard
 
 rc=0
-grimblast copysave active "$file" >/dev/null || rc=$?
+grimblast save active "$file" >/dev/null || rc=$?
 
-if ! png_complete "$file"; then
+if [ "$rc" -ne 0 ] || ! png_complete "$file"; then
 	screenshot_failed "grimblast produced no image (no focused window?)"
 	exit 1
 fi
 trap - EXIT
 
+rc=0
+wl-copy -t image/png <"$file" || rc=$?
 screenshot_saved "$file" "$rc"

@@ -183,6 +183,9 @@ and refuses to run if it is missing or malformed.
   `gsr-common.sh` by the two replay-buffer scripts, rather than run directly.
   `screenshot-common.sh` also clears the clipboard once a capture starts, so a
   paste before the new image is copied cannot send the previous screenshot.
+  Each script validates the PNG before copying; the window script runs
+  `grimblast save` and copies the file with `wl-copy` itself, so a failed
+  capture leaves the clipboard cleared instead of copying an empty image.
   `screenshot-region.sh` execs wayfreeze and hands the capture to
   `screenshot-region-body.sh`, which the after-freeze shell sources: a
   single-quoted `--after-freeze-cmd` is opaque to `sh -n` and shellcheck, a

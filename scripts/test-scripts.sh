@@ -126,6 +126,36 @@ encode_line=$(sed -n '/pnmtopng -compression/=' "$region_body")
 check 'screenshot-region: raw capture before unfreeze' '1' "$([ "$grim_line" -lt "$kill_line" ] && echo 1 || echo 0)"
 check 'screenshot-region: unfreeze before PNG encode' '1' "$([ "$kill_line" -lt "$encode_line" ] && echo 1 || echo 0)"
 
+# The window script must not let grimblast copy before the PNG is validated:
+# grimblast copysave pipes grim into wl-copy, so a failed grab replaces the
+# clipboard with an empty 0-byte image/png. Stub grimblast and wl-copy.
+cat >"$work/screenshot-bin/grimblast" <<'STUB'
+#!/usr/bin/env bash
+if [ "${GRIMBLAST_FAIL:-0}" = 1 ]; then
+	exit 1
+fi
+cp "$VALID_PNG" "$3"
+STUB
+cat >"$work/screenshot-bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+exit 0
+STUB
+chmod +x "$work/screenshot-bin/grimblast" "$work/screenshot-bin/notify-send"
+VALID_PNG="$work/valid.png"
+export VALID_PNG
+mkdir -p "$work/window-home"
+: >"$work/wl-copy.log"
+win_rc=0
+env HOME="$work/window-home" GRIMBLAST_FAIL=1 sh home/scripts/screenshot-window.sh >/dev/null 2>&1 || win_rc=$?
+check 'screenshot-window: failed capture exits 1' '1' "$win_rc"
+check 'screenshot-window: failed capture leaves clipboard cleared' '--clear' "$(cat "$work/wl-copy.log")"
+: >"$work/wl-copy.log"
+win_rc=0
+env HOME="$work/window-home" sh home/scripts/screenshot-window.sh >/dev/null 2>&1 || win_rc=$?
+check 'screenshot-window: valid capture exits 0' '0' "$win_rc"
+check 'screenshot-window: valid capture clears the clipboard' '--clear' "$(sed -n 1p "$work/wl-copy.log")"
+check 'screenshot-window: valid capture copies the PNG' '-t image/png' "$(sed -n 2p "$work/wl-copy.log")"
+
 # shellcheck source=modules/agents/freebuff-share.sh
 . modules/agents/freebuff-share.sh
 
