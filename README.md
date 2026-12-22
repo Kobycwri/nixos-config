@@ -67,7 +67,7 @@ scripts/measure.sh     union closure size of packages, for sizing a removal
 scripts/nix-eval.sh    nix eval that can see untracked files
 scripts/pty-run.sh     run an interactive program with a pty, for checking it
 scripts/post-switch.sh read-only smoke test of the state a switch should produce (host only)
-scripts/test-scripts.sh  pure-logic, stub-driven music flows and static-list tests (tag cleaners, PNG, shares, worktree helper; run by check.sh)
+scripts/test-scripts.sh  pure-logic, stub-driven music flows and static-list tests (tag cleaners, PNG, shares, notify watcher, worktree helper; run by check.sh)
 scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 .githooks/pre-commit   fast lint of staged files (opt in per clone)
 .github/workflows/     CI: the fast half of check.sh on every push and PR
@@ -95,7 +95,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/gaming/autoclicker.nix` | uinput enable and `uaccess` for theclicker's synthetic clicks |
 | `modules/services/gc.nix` | weekly `nix-collect-garbage --delete-older-than 30d` |
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
-| `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, nix-index-database, nix tooling |
+| `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, the host-side notification watcher (`freebuff-notify.sh`), nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages (including `yapfast` with a local patch that shows notifications for messages in other conversations while its window is in front), standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
 | `home/programs/default.nix` | program group header (imports the sibling modules); desktop apps, foot settings and its systemd server (started with the Hyprland session; keybinds use `footclient`), Luciole (default GUI file manager: archives, previews and drag-out to other apps) with yazi/lazygit kept for terminal use, `fd`/`ripgrep` for yazi search, the `yazi-directory` desktop entry (`footclient -e yazi %f`) as a fallback that opens a folder from `xdg-open` in Yazi inside a foot window, yazi's built-in archive preview via `_7zz-rar`, `ouch-rar` for archive work, mpv, MangoHud config (VRAM, RAM, GPU/CPU temperatures and power, GPU clocks, GameMode status), autoclicker entry, MPRIS daemon (`playerctld`, restarted on failure; SUPER+media uses `player-shift.sh`, whose notification is replaced on each press and shows the playing track's art), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps terminal prompts from systemd tools (run0, the sudo shim, systemctl, ...) in the terminal |
 | `home/programs/amethyst.nix` | Amethyst Mod Manager (`amethyst-mod-manager` from nixpkgs) plus the managed `amethystmodmanager-nxm.desktop` handler and `x-scheme-handler/nxm` default, so Nexus Mods "Mod Manager Download" links open Amethyst; settings live in `~/.config/AmethystModManager`, mods default to `~/Games/Amethyst` |
@@ -303,6 +303,16 @@ immune (`device-key.json`, `trusted-agent-dirs.json`). Whether freebuff degrades
 gracefully when it tries to write such a file is untested, which is why the
 whole directory is writable here.
 
+Each sandbox gets its own hostname (`freebuff-<pid>`), which Freebuff writes
+on every chat log line. A host-side watcher (`modules/agents/freebuff-notify.sh`)
+follows the project's chat logs in the shared `~/.config/manicode/projects/`
+state and sends a desktop notification when a new line from this sandbox says
+`Main prompt finished`, so a finished turn does not leave the user waiting
+while the session hour runs. It runs outside bwrap because the sandbox has no
+session bus; it reads only the logs, starts from each log's size at launch so
+older turns (including a resumed chat's history) never notify, and exits when
+the sandbox does.
+
 Two further caveats: the project directory is genuinely writable, so a hook,
 Makefile or script the agent leaves there runs unsandboxed the next time you
 invoke it from the host; and `--share-net` keeps the network, which the agent
@@ -411,7 +421,7 @@ nix run .#check             # from inside the repository
 
 # Pure logic, stub-driven music script flows and the sandbox wrapper's static
 # lists: tag cleaners, fetch/retag/blissify-sync behaviour, PNG completeness,
-# share parsing, unsetenv/seccomp (also run by check.sh)
+# share parsing, the notification watcher, unsetenv/seccomp (also run by check.sh)
 ./scripts/test-scripts.sh
 
 # README/skill drift (advisory) and installed-sandbox assertions (host only)

@@ -16,6 +16,11 @@
 # sandboxed run resumes the same chats and remembers MCP trust already granted,
 # and anything granted inside the sandbox is there on the host afterwards.
 #
+# A host-side watcher (freebuff-notify.sh) follows this run's chat log there and
+# sends a desktop notification when a model finishes a turn. The sandbox has no
+# session bus, so the watcher runs outside bwrap; the sandbox's own hostname
+# (--hostname below) marks which log lines belong to this run.
+#
 # A run that needs data outside the project can opt in for that launch:
 # FREEBUFF_BOX_SHARE holds whitespace-separated absolute paths (newlines are
 # whitespace too; a path containing a space cannot be expressed), each bound
@@ -45,6 +50,11 @@ readonly project_dir
 readonly freebuff_bin="@freebuff@"
 readonly seccomp_filter="@seccomp_filter@"
 readonly sandbox_home="${XDG_DATA_HOME:-${host_home}/.local/share}/freebuff-sandbox-home"
+# Freebuff writes the hostname on every chat log line, so a per-run hostname
+# lets the notifier tell this sandbox's lines from another pane's.
+readonly freebuff_hostname="freebuff-$$"
+project_name=$(basename -- "${project_dir}")
+readonly project_name
 
 # The share parser, refusal rules and masked-root list live in
 # freebuff-share.sh so scripts/test-scripts.sh and scripts/check-sandbox.sh
@@ -52,6 +62,7 @@ readonly sandbox_home="${XDG_DATA_HOME:-${host_home}/.local/share}/freebuff-sand
 # build time rather than sourced, because the wrapper's shellcheck check cannot
 # follow a store path and would fail the build.
 @share_lib@
+@notify_lib@
 
 if [ "${project_dir}" = "/" ] || [ "${project_dir}" = "${host_home}" ]; then
 	printf '[freebuff-box] refusing to run in %s\n' "${project_dir}" >&2
@@ -123,6 +134,7 @@ args=(
 	--die-with-parent
 	--unshare-all
 	--share-net
+	--hostname "${freebuff_hostname}"
 	--cap-drop ALL
 	--ro-bind / /
 	# /run holds the host system bus socket, so it is replaced rather than bound:
@@ -188,6 +200,11 @@ printf '[freebuff-box] Sandboxed to: %s\n' "${project_dir}" >&2
 for share in "${shares[@]}"; do
 	printf '[freebuff-box] also read-write: %s\n' "${share}" >&2
 done
+
+# Started before exec so the watcher snapshots the logs before Freebuff writes
+# anything, and detached from the terminal. It runs on the host (notify-send
+# needs the session bus) and exits when bwrap does.
+freebuff_notify_watch "$$" "${freebuff_state}" "${project_name}" "${freebuff_hostname}" </dev/null >/dev/null 2>&1 &
 
 # The fd has to survive exec: bwrap reads the BPF program from it and installs
 # the filter in the child, after the mounts are in place.

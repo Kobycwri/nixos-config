@@ -33,19 +33,21 @@
   };
 
   # The sandboxed front end. The binary and the filter are interpolated rather
-  # than looked up on PATH, so the wrapper works in any shell, and the share
-  # parser is spliced in from freebuff-share.sh. What it keeps and what it
-  # hides is documented in freebuff-box.sh itself.
+  # than looked up on PATH, so the wrapper works in any shell, the share parser
+  # is spliced in from freebuff-share.sh and the turn-finished notifier from
+  # freebuff-notify.sh. What it keeps and what it hides is documented in
+  # freebuff-box.sh itself.
   freebuff-box = pkgs.writeShellApplication {
     name = "freebuff-box";
-    runtimeInputs = [pkgs.bubblewrap pkgs.coreutils pkgs.git];
+    runtimeInputs = [pkgs.bubblewrap pkgs.coreutils pkgs.findutils pkgs.git pkgs.libnotify];
     text =
       builtins.replaceStrings
-      ["@freebuff@" "@seccomp_filter@" "@share_lib@"]
+      ["@freebuff@" "@seccomp_filter@" "@share_lib@" "@notify_lib@"]
       [
         "${freebuff}/bin/freebuff"
         "${freebuff-seccomp-filter}/filter.bpf"
         (builtins.readFile ./freebuff-share.sh)
+        (builtins.readFile ./freebuff-notify.sh)
       ]
       (builtins.readFile ./freebuff-box.sh);
   };
