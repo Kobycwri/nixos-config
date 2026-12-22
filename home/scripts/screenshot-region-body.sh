@@ -10,12 +10,13 @@
 # are in hand) instead captures the live screen a few milliseconds later, which
 # is wrong as soon as anything in the region is moving or repainting.
 #
-# The price of capturing first is that the freeze lasts through the PNG encode,
-# and grim spends nearly all of its time encoding: ~380 ms for a 3840x2160
-# region at the default level 6 against ~275 ms at level 1. The default level is
-# kept for smaller files; put -l 1 back if the longer freeze is a problem.
-# Unfreezing mid-encode would need a raw grab plus a converter, and none is
-# installed.
+# The freeze must not last through the PNG encode: grim spends nearly all of its
+# time compressing (hundreds of milliseconds for a full 3840x2160 region, more
+# under load). grim writes an uncompressed PPM into the runtime directory
+# instead, so the grab finishes quickly, and the overlay is dismissed before
+# pnmtopng compresses the PPM into the final PNG and wl-copy copies it. The PPM
+# is temporary and lives on tmpfs, not in the screenshot folder, so the frozen
+# step does not wait on the disk.
 #
 # The file is created by mktemp, which keeps the name unique when two shots fire
 # in the same second, and it is removed again if grim fails or the file is
@@ -36,27 +37,40 @@ GEOM=$(XCURSOR_SIZE=36 slurp) || GEOM=
 
 mkdir -p "$screenshot_dir" || exit 1
 FILE=$(mktemp "$screenshot_dir/$(date +%Y-%m-%d-%H%M%S)-XXXX.png") || exit 1
+RAW=$(mktemp "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/screenshot-XXXXXX.ppm") || {
+	rm -f "$FILE"
+	exit 1
+}
 
 screenshot_clear_clipboard
 
 CAPTURED=0
-if grim -g "$GEOM" -t png - >"$FILE" && png_complete "$FILE"; then
+if grim -g "$GEOM" -t ppm - >"$RAW" && [ -s "$RAW" ]; then
 	CAPTURED=1
 fi
 
 # The pixels are in hand, so release the overlay before the slower steps: the
-# clipboard copy and the notification belong on a live screen, and their extra
-# time should not be spent frozen. The trap is dropped with it, so a shot taken
-# right after this one cannot unfreeze it.
+# PNG encode, clipboard copy and notification belong on a live screen. The trap
+# is dropped with it, so a shot taken right after this one cannot unfreeze it.
 kill "$WAYFREEZE_PID" 2>/dev/null || pkill -x wayfreeze || true
 trap - EXIT
+# From here the overlay is gone; clean up the raw file if this shell is
+# interrupted before the PNG is encoded.
+trap 'rm -f "$RAW"' EXIT
 
-if [ "$CAPTURED" = 1 ]; then
-	rc=0
-	wl-copy -t image/png <"$FILE" || rc=$?
-	screenshot_saved "$FILE" "$rc"
-else
-	rm -f "$FILE"
+if [ "$CAPTURED" = 0 ]; then
+	rm -f "$RAW" "$FILE"
 	screenshot_failed "grim produced no image"
 	exit 1
 fi
+
+if ! pnmtopng -compression 6 "$RAW" >"$FILE" || ! png_complete "$FILE"; then
+	rm -f "$RAW" "$FILE"
+	screenshot_failed "could not encode the screenshot"
+	exit 1
+fi
+rm -f "$RAW"
+
+rc=0
+wl-copy -t image/png <"$FILE" || rc=$?
+screenshot_saved "$FILE" "$rc"

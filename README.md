@@ -186,7 +186,10 @@ and refuses to run if it is missing or malformed.
   `screenshot-region.sh` execs wayfreeze and hands the capture to
   `screenshot-region-body.sh`, which the after-freeze shell sources: a
   single-quoted `--after-freeze-cmd` is opaque to `sh -n` and shellcheck, a
-  separate file is not. `music-common.sh` holds the tag cleaners for
+  separate file is not. The region body grabs the selected region as raw PPM
+  while wayfreeze holds the frame, dismisses the overlay, then runs `pnmtopng`
+  (from `netpbm`) to encode the PNG and copy it, so the screen is not frozen
+  for the compression. `music-common.sh` holds the tag cleaners for
   `music-retag.sh` (and the tests). `scripts/check.sh` also fails
   when a `$HOME/.scripts/*.sh` path named in `hyprland.lua` has no matching
   file, since a renamed script would leave a keybind that silently does

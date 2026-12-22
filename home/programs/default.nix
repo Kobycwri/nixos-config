@@ -69,6 +69,9 @@
     grimblast
     slurp
     wayfreeze
+    # pnmtopng encodes the region script's raw PPM after wayfreeze is dismissed,
+    # so PNG compression no longer runs while the screen is frozen.
+    netpbm
     # Hyprland's Lua config merges ~/.Xresources into Xwayland and sets the X11
     # root cursor (cursor theme and size for Steam) on start and config reload.
     xrdb
