@@ -55,5 +55,23 @@ in {
         ${pkgs.coreutils}/bin/install -Dm644 ${accelaConfig} "$configFile"
       fi
     '';
+
+    # The old ACCELA AppImage shipped steam_headers.db read-only (0444), and
+    # both ACCELA and ASSella copy or move it with copy2/move, which keeps that
+    # mode in ~/.local/share/ACCELA. Every cache write then fails with
+    # "attempt to write a readonly database". Make the user-owned copy and its
+    # db/ directory writable, both at the legacy root path (before ASSella's
+    # first-run move) and at the new db/ path.
+    activation.fix-accela-db-permissions = lib.hm.dag.entryAfter ["writeBoundary"] ''
+      accelaData="${config.xdg.dataHome}/ACCELA"
+      for dbFile in "$accelaData/steam_headers.db" "$accelaData/db/steam_headers.db"; do
+        if [ -e "$dbFile" ]; then
+          ${pkgs.coreutils}/bin/chmod u+rw "$dbFile"
+        fi
+      done
+      if [ -d "$accelaData/db" ]; then
+        ${pkgs.coreutils}/bin/chmod u+rwx "$accelaData/db"
+      fi
+    '';
   };
 }
