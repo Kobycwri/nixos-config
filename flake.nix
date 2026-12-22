@@ -60,12 +60,6 @@
       url = "github:AceSLS/SLSsteam";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # ACCELA, the Steam depot downloader from Enter the Wired. It packages an
-    # AppImage, so it follows the root nixpkgs like nightcap.
-    enter-the-wired = {
-      url = "github:ciscosweater/enter-the-wired";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
   };
 
   outputs = {

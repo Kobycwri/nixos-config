@@ -16,10 +16,10 @@
 
   # SLSsteam loads this file on Steam start and skips creating its own config
   # when the file already exists. It is seeded as a regular file instead of a
-  # store symlink because ACCELA edits AdditionalApps in place to add games it
+  # store symlink because ASSella edits AdditionalApps in place to add games it
   # installs. The content is upstream's default res/config.yaml; add AppIds
   # under AdditionalApps when needed. Changes here only apply when the file is
-  # absent. API is turned on by ACCELA itself when it manages the config.
+  # absent. API is turned on by ASSella itself when it manages the config.
   slsSteamConfig = pkgs.writeText "SLSsteam-config.yaml" ''
     #Example AppIds Config for those not familiar with YAML:
     #AppIds:
@@ -182,8 +182,9 @@
     ExtendedLogging: no
   '';
 
-  # ACCELA reads this through QSettings and rewrites it on exit, so it must be
-  # a regular file too. These are the [General] keys enter-the-wired seeds.
+  # ASSella keeps ACCELA's Tachibana Labs/ACCELA.conf settings path, reads it
+  # through QSettings and rewrites it on exit, so it must be a regular file
+  # too. These are the [General] keys the old enter-the-wired package seeded.
   accelaConfig = pkgs.writeText "ACCELA.conf" ''
     [General]
     auto_skip_single_choice=true
@@ -203,9 +204,9 @@ in {
         pkgs.proton-ge-bin.steamcompattool;
     };
 
-    # Seed both configs as regular files so ACCELA can edit them in place. The
+    # Seed both configs as regular files so ASSella can edit them in place. The
     # SLSsteam file used to be a home-manager store symlink: drop that symlink
-    # once so ACCELA and the user keep their changes across switches.
+    # once so ASSella and the user keep their changes across switches.
     activation.seed-slssteam-config = lib.hm.dag.entryAfter ["writeBoundary"] ''
       configFile="${config.xdg.configHome}/SLSsteam/config.yaml"
       if [ -L "$configFile" ]; then

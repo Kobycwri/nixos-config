@@ -1,4 +1,4 @@
-# Gaming stack: Steam, gamescope and the launcher front-ends (ACCELA for
+# Gaming stack: Steam, gamescope and the launcher front-ends (ASSella for
 # Steam library installs, Heroic, Prism, faugus-launcher for non-Steam games,
 # Quadra, nightcap). Proton builds are linked
 # into Steam's compatibilitytools.d by home/programs/steam.nix; autoclicker.nix
@@ -29,6 +29,42 @@
   # it gets the same build opt-in as the other local packages; upstream's
   # Makefile hardcodes g++ and its linker flags, so the mold flag is unused.
   slsSteam = localBuild pkgs inputs.sls-steam.packages.${system}.sls-steam;
+
+  # ASSella, the maintained fork of ACCELA, has no flake or nixpkgs package.
+  # Fetch its pinned release AppImage and wrap it in an FHS like the old
+  # enter-the-wired ACCELA package. The AppImage carries its own Python/Qt
+  # runtime; xcb-util-cursor and zstd are the libraries Qt needs from outside.
+  assella = let
+    pname = "assella";
+    version = "3.2.1";
+    src = pkgs.fetchurl {
+      url = "https://github.com/niwia/ASSella/releases/download/v${version}/ASSella.AppImage";
+      hash = "sha256-4PcIR72i6c7cuK20U6UcQVtCXaSLU9giYz8eoDvtl3I=";
+    };
+    appimageContents = pkgs.appimageTools.extract {inherit pname version src;};
+  in
+    pkgs.appimageTools.wrapType2 {
+      inherit pname version src;
+      extraPkgs = p:
+        with p; [
+          xcb-util-cursor
+          zstd
+        ];
+      extraInstallCommands = ''
+        install -m 444 -D "${appimageContents}/assella.png" "$out/share/icons/hicolor/256x256/apps/assella.png"
+        install -m 444 -D "${appimageContents}/assella.svg" "$out/share/icons/hicolor/scalable/apps/assella.svg"
+        install -m 444 -D "${appimageContents}/assella.desktop" "$out/share/applications/assella.desktop"
+        substituteInPlace "$out/share/applications/assella.desktop" \
+          --replace-fail 'Exec=AppRun %U' 'Exec=assella %U'
+      '';
+      meta = with lib; {
+        description = "Steam game and depot management suite (fork of ACCELA)";
+        homepage = "https://github.com/niwia/ASSella";
+        license = licenses.gpl3Only;
+        platforms = ["x86_64-linux"];
+        mainProgram = "assella";
+      };
+    };
 in {
   imports = [
     ./autoclicker.nix
@@ -38,9 +74,9 @@ in {
     prismlauncher
     heroic
     faugusLauncher
-    # ACCELA downloads Steam depots and registers the games in the Steam
+    # ASSella downloads Steam depots and registers the games in the Steam
     # library through SLSsteam; faugus-launcher stays for non-Steam games.
-    inputs.enter-the-wired.packages.${system}.default
+    assella
     # No Wine or winetricks: Proton (through Steam, Heroic and faugus-launcher)
     # is the only way Windows games run here. Re-add both if a plain Wine prefix
     # is ever needed; winetricks drives Wine and is useless without it.
