@@ -94,12 +94,15 @@ expect_fail 'png: truncated file' png_complete "$work/truncated.png"
 expect_fail 'png: non-PNG file' png_complete "$work/text.png"
 expect_fail 'png: missing file' png_complete "$work/missing.png"
 
-# The clipboard clear is one wl-copy call and must not fail a capture when
-# wl-copy reports an error; stub it so no compositor is needed.
+# The clipboard clear is one wl-copy call that writes empty text, not
+# `wl-copy --clear`: a null selection makes Noctalia's clipboard service
+# restore the previous clipboard. It must not fail a capture when wl-copy
+# reports an error; stub it so no compositor is needed. The stub logs the
+# arguments and the number of bytes on stdin.
 mkdir -p "$work/screenshot-bin"
 cat >"$work/screenshot-bin/wl-copy" <<'STUB'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >>"$SCREENSHOT_STUB_LOG"
+printf '%s|%s\n' "$*" "$(wc -c | tr -d ' ')" >>"$SCREENSHOT_STUB_LOG"
 exit "${WL_COPY_RC:-0}"
 STUB
 chmod +x "$work/screenshot-bin/wl-copy"
@@ -109,11 +112,14 @@ export SCREENSHOT_STUB_LOG
 PATH="$work/screenshot-bin:$PATH"
 export PATH
 screenshot_clear_clipboard
-check 'screenshot: clears the clipboard' '--clear' "$(cat "$work/wl-copy.log")"
+check 'screenshot: clears the clipboard to empty text' '-t text/plain|0' "$(cat "$work/wl-copy.log")"
 WL_COPY_RC=1
 export WL_COPY_RC
 expect_pass 'screenshot: clear failure is non-fatal' screenshot_clear_clipboard
 unset WL_COPY_RC
+for shot in screenshot-full.sh screenshot-region-body.sh screenshot-window.sh; do
+	expect_pass "screenshot: $shot clears the clipboard first" grep -qF screenshot_clear_clipboard "home/scripts/$shot"
+done
 
 # The region body must grab raw pixels while wayfreeze holds the frame, drop
 # the overlay, and only then encode the PNG; otherwise the whole screen stays
@@ -148,13 +154,14 @@ mkdir -p "$work/window-home"
 win_rc=0
 env HOME="$work/window-home" GRIMBLAST_FAIL=1 sh home/scripts/screenshot-window.sh >/dev/null 2>&1 || win_rc=$?
 check 'screenshot-window: failed capture exits 1' '1' "$win_rc"
-check 'screenshot-window: failed capture leaves clipboard cleared' '--clear' "$(cat "$work/wl-copy.log")"
+check 'screenshot-window: failed capture leaves no image on the clipboard' '-t text/plain|0' "$(cat "$work/wl-copy.log")"
 : >"$work/wl-copy.log"
 win_rc=0
 env HOME="$work/window-home" sh home/scripts/screenshot-window.sh >/dev/null 2>&1 || win_rc=$?
 check 'screenshot-window: valid capture exits 0' '0' "$win_rc"
-check 'screenshot-window: valid capture clears the clipboard' '--clear' "$(sed -n 1p "$work/wl-copy.log")"
-check 'screenshot-window: valid capture copies the PNG' '-t image/png' "$(sed -n 2p "$work/wl-copy.log")"
+check 'screenshot-window: valid capture clears the clipboard to empty text' '-t text/plain|0' "$(sed -n 1p "$work/wl-copy.log")"
+png_bytes=$(wc -c <"$VALID_PNG" | tr -d ' ')
+check 'screenshot-window: valid capture copies the PNG' "-t image/png|$png_bytes" "$(sed -n 2p "$work/wl-copy.log")"
 
 # The address toggle goes through a networkd drop-in and re-runs itself with
 # run0; stub ip, networkctl, id and run0 so the flow runs without root or a

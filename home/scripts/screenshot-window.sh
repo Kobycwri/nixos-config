@@ -1,19 +1,10 @@
 #!/bin/sh
-# Capture the focused window with grimblast, save it and copy it.
+# Capture the focused window, save it to ~/Pictures/Screenshots and copy it.
 # Bound to SUPER+Print in home/programs/hyprland.lua.
 #
-# grimblast writes straight to the path it is given and creates the file before
-# grabbing, so closing the window mid-capture leaves a truncated PNG behind.
-# png_complete rejects that rather than reporting a broken image as saved.
-# grimblast copysave is not used: it runs wl-copy before the file can be
-# checked, so a failed grab puts an empty 0-byte image/png on the clipboard.
-# `grimblast save` only writes the file; the image is copied here after it
-# passes png_complete, so a failed capture leaves the clipboard cleared.
-# The path grimblast prints is dropped. mktemp also keeps the name unique when
-# two shots fire in the same second. Both outcomes are reported with
-# notify-send, otherwise a keybind gives no feedback at all. The old clipboard is
-# cleared before the capture starts so a quick paste while grimblast is busy
-# cannot send the previous screenshot.
+# `grimblast save` writes the file without touching the clipboard; the PNG is
+# checked and copied here. grimblast copysave would copy before the check, so a
+# failed grab would leave an empty image/png on the clipboard.
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
 # shellcheck source=home/scripts/screenshot-common.sh
 . "$script_dir/screenshot-common.sh"
