@@ -41,19 +41,6 @@
       mkdir -p $out/lib
       gcc -O3 -shared -fPIC $NIX_CFLAGS_LINK -o $out/lib/netsock.so $src/steamclient_audit.c -ldl
     '');
-
-  # ASSella keeps ACCELA's Tachibana Labs/ACCELA.conf settings path, reads it
-  # through QSettings and rewrites it on exit, so it must be a regular file.
-  # These are the [General] keys the old enter-the-wired package seeded.
-  accelaConfig = pkgs.writeText "ACCELA.conf" ''
-    [General]
-    auto_skip_single_choice=true
-    library_mode=true
-    max_downloads=16
-    sls_config_management=true
-    slssteam_mode=true
-    use_steamless=true
-  '';
 in {
   home = {
     file = {
@@ -72,14 +59,6 @@ in {
       install-netsock = lib.hm.dag.entryAfter ["writeBoundary"] ''
         ${pkgs.coreutils}/bin/install -Dm644 ${netsock}/lib/netsock.so \
           "${config.xdg.configHome}/SLSsteam/tools/netsock/netsock.so"
-      '';
-
-      # Seed ASSella's config as a regular file so ASSella can edit it in place.
-      seed-accela-config = lib.hm.dag.entryAfter ["writeBoundary"] ''
-        configFile="${config.xdg.configHome}/Tachibana Labs/ACCELA.conf"
-        if [ ! -e "$configFile" ]; then
-          ${pkgs.coreutils}/bin/install -Dm644 ${accelaConfig} "$configFile"
-        fi
       '';
 
       # The old ACCELA AppImage shipped steam_headers.db read-only (0444), and
