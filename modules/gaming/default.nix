@@ -14,15 +14,6 @@
 }: let
   system = pkgs.stdenv.hostPlatform.system;
 
-  # faugus-launcher's List window is fixed at 430x610 (upstream #998) and its
-  # page-fitting check treats Hyprland's forced maximized state as real, so
-  # Settings and dialog pages stay clipped (#1161). The patch makes List mode
-  # resizable, opens it at the width of its pages, and lets pages fit on
-  # Hyprland, so SUPER + right click can resize it.
-  faugusLauncher = pkgs.faugus-launcher.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [./faugus-launcher-hyprland-resize.patch];
-  });
-
   # SLSsteam (the sls-steam input) hooks the Steam client. The upstream NixOS
   # instructions load it into the Steam FHS with LD_AUDIT, pointing at the
   # SLSsteam.so the package installs at its store root; home/programs/steam.nix
@@ -75,7 +66,7 @@ in {
   environment.systemPackages = with pkgs; [
     prismlauncher
     heroic
-    faugusLauncher
+    faugus-launcher
     # ASSella downloads Steam depots and registers the games in the Steam
     # library through SLSsteam; faugus-launcher stays for non-Steam games.
     assella
