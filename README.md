@@ -226,9 +226,11 @@ Inside the sandbox `/home` is an empty tmpfs, `/mnt`, `/media`, `/tmp`,
 `/var/tmp`, `/srv` and `/root` are empty, and `/` is read-only. `/run` is a
 fresh tmpfs, so no session bus, keyring or wayland socket is reachable (that
 also covers `/run/user` and `/run/media`); only `/run/current-system`,
-`/run/booted-system`, `/run/opengl-driver`, `/run/wrappers`, `/run/nscd` and
+`/run/booted-system`, `/run/opengl-driver`, `/run/wrappers` and
 `/run/systemd/resolve` are bound back read-only, which is what keeps DNS and
-the store-linked tools working. `/nix` stays readable so
+the store-linked tools working. The host nscd socket is not bound: glibc's
+files lookup would ask it and get the host `/etc/hosts` instead of the
+sandbox's per-run entry. `/nix` stays readable so
 `nix develop` and direnv work, and the nix daemon socket is left reachable for
 the same reason: masking it would break every `nix` command inside. The
 clipboard, `pkexec` and anything else that needs the session bus are therefore
@@ -314,7 +316,10 @@ whole directory is writable here.
 Each sandbox gets its own hostname (`freebuff-<pid>`), which Freebuff writes
 on every chat log line. The wrapper also maps it to loopback in the sandbox's
 `/etc/hosts`, because Freebuff's startup fingerprint runs `hostname -f` and
-would otherwise wait on a DNS timeout for about 4 s. A host-side watcher
+would otherwise wait on a DNS timeout for about 4 s. NixOS makes `/etc/hosts`
+a symlink into the store and bubblewrap refuses to mount on a symlink
+destination, so the wrapper resolves it with `readlink -f` and binds the
+per-run file over that target. A host-side watcher
 (`modules/agents/freebuff-notify.sh`) follows the project's chat logs in the
 shared `~/.config/manicode/projects/` state and sends a desktop notification
 when a new line from this sandbox says `Main prompt finished`, so a finished
