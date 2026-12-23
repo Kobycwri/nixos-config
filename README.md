@@ -181,11 +181,15 @@ and refuses to run if it is missing or malformed.
   `scripts/check.sh` fails without it), then reference it by absolute path.
   `screenshot-common.sh` is sourced by the three screenshot scripts and
   `gsr-common.sh` by the two replay-buffer scripts, rather than run directly.
-  `screenshot-common.sh` also clears the clipboard once a capture starts, so a
-  paste before the new image is copied cannot send the previous screenshot.
-  Each script validates the PNG before copying; the window script runs
-  `grimblast save` and copies the file with `wl-copy` itself, so a failed
-  capture leaves the clipboard cleared instead of copying an empty image.
+  `screenshot-common.sh` replaces the clipboard with empty text once a capture
+  starts, so a paste before the new image is copied cannot send the previous
+  screenshot. `wl-copy --clear` is not used: it sets a null selection, which
+  Noctalia's clipboard service treats as a closed source and restores the
+  previous clipboard (the old screenshot) from its backup; a live empty-text
+  selection is never restored. Each script validates the PNG before copying;
+  the window script runs `grimblast save` and copies the file with `wl-copy`
+  itself, so a failed capture leaves no image on the clipboard instead of
+  copying an empty one.
   `screenshot-region.sh` execs wayfreeze and hands the capture to
   `screenshot-region-body.sh`, which the after-freeze shell sources: a
   single-quoted `--after-freeze-cmd` is opaque to `sh -n` and shellcheck, a
