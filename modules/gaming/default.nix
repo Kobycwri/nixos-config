@@ -142,9 +142,24 @@ in {
     # already raises the game's priority; gamescope keeps its rendering work.
     # enableWsi adds gamescope-wsi (32- and 64-bit) to the Vulkan layer stack,
     # so Vulkan games present directly to gamescope, including on NVIDIA.
+    # Default to a 1080p internal image integer-scaled to the 4K panel in
+    # fullscreen; a launch can override the size or scale flags, but -f stays on.
     gamescope = {
       enable = true;
       enableWsi = true;
+      args = [
+        "-w"
+        "1920"
+        "-h"
+        "1080"
+        "-W"
+        "3840"
+        "-H"
+        "2160"
+        "-S"
+        "integer"
+        "-f"
+      ];
     };
   };
 }
