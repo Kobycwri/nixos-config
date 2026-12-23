@@ -286,14 +286,6 @@ hl.bind("ALT + Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-full.sh"))
 hl.bind(mainMod .. " + F9", hl.dsp.exec_cmd("$HOME/.scripts/gsr-toggle.sh"))
 hl.bind(mainMod .. " + F10", hl.dsp.exec_cmd("$HOME/.scripts/gsr-clip.sh"))
 
--- Push to Talk (Mouse 4 / BTN_SIDE)
--- Deliberately not `locked`: a stray click on the lock screen must not unmute
--- the microphone. Press to unmute:
-hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 0"))
-
--- Release to mute:
-hl.bind("mouse:275", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1"), { release = true })
-
 -- Keyboard equivalent of the push-to-talk toggle. Not `locked` either, so a
 -- passer-by cannot unmute the microphone on the lock screen.
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
