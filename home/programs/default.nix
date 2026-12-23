@@ -177,5 +177,17 @@
       # home-manager has no `keywords` option for desktop entries.
       settings.Keywords = "click;autoclicker;mouse;";
     };
+    # Launcher for ip-toggle.sh from home/scripts, so the wired address can be
+    # switched between 192.168.0.136 and 192.168.0.201 from the app launcher.
+    "ip-toggle" = {
+      name = "Toggle Wired IP";
+      comment = "Switch enp34s0 between 192.168.0.136 and 192.168.0.201";
+      exec = "${config.home.homeDirectory}/.scripts/ip-toggle.sh";
+      icon = "network-wired";
+      terminal = false;
+      categories = ["Network"];
+      # home-manager has no `keywords` option for desktop entries.
+      settings.Keywords = "ip;address;network;toggle;136;201;";
+    };
   };
 }
