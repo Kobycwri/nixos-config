@@ -270,17 +270,60 @@
         ]
       },
       "locked": {
-        "lastModified": 1797319809,
-        "narHash": "sha256-T/W6s4fheYYbXMl5tEBDze285vLfC+EenwV7xyW8bRU=",
+        "lastModified": 1797947730,
+        "narHash": "sha256-k43TF/UcOVGea9bDjoanhevvhwjc2xe+JACCdN8cMys=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "e2161c597c8ffcb518c28dd47bbd16db28a7cc9c",
+        "rev": "2bceff1495c3d01fd16f646361c7916b4c1a577c",
         "type": "github"
       },
       "original": {
         "owner": "nix-community",
         "repo": "home-manager",
         "type": "github"
+      }
+    },
+    "latest-release": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797898600,
+        "narHash": "sha256-FmW1nOwMItxjd17Mp/suiu0NKmiO6QlJ5aUZLwy1a0o=",
+        "owner": "QuadraHQ",
+        "repo": "quadra",
+        "rev": "f8e8d407125dd64ded74bf791e63c092bc3b595a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "QuadraHQ",
+        "ref": "v0.55.1",
+        "repo": "quadra",
+        "type": "github"
+      }
+    },
+    "latest-release-aarch64-linux": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797898723,
+        "narHash": "sha256-S3YG7LJl8M74jateupzV3XHikKcFatBlWl+KZwhSquM=",
+        "type": "tarball",
+        "url": "https://github.com/QuadraHQ/quadra/releases/download/v0.55.1/Quadra-v0.55.1-aarch64.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/QuadraHQ/quadra/releases/download/v0.55.1/Quadra-v0.55.1-aarch64.tar.gz"
+      }
+    },
+    "latest-release-x86_64-linux": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797898710,
+        "narHash": "sha256-mSQAHbgUqKD47OdfrSFMp5DAb9lF5KdL2+joLTJ5FdA=",
+        "type": "tarball",
+        "url": "https://github.com/QuadraHQ/quadra/releases/download/v0.55.1/Quadra-v0.55.1-x86_64.tar.gz"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://github.com/QuadraHQ/quadra/releases/download/v0.55.1/Quadra-v0.55.1-x86_64.tar.gz"
       }
     },
     "llm-agents": {
@@ -293,11 +336,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1797362893,
-        "narHash": "sha256-4PTm5sxeBOQnF+FVGhxXBoV5OS1r1HYoye6KP6k0gVA=",
+        "lastModified": 1798005845,
+        "narHash": "sha256-rIsZCNtX69UwUtzWCSPoAKdZxHiAnJx0MHiueylEz7o=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "04992abe532bba89573bb40f8c08d975729928f9",
+        "rev": "e5e483bbf77175d7f71e3e656021c6644bd2f774",
         "type": "github"
       },
       "original": {
@@ -313,11 +356,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797817513,
-        "narHash": "sha256-aiRYg/nzFl3pTsARVfsEo2Kp7KGuCdm19FpCKbFUSzU=",
+        "lastModified": 1797995528,
+        "narHash": "sha256-yJyJ4ypuuAodL3x6mJSrqF5aZk63GZ1p38TIaTboHJw=",
         "owner": "CoderDayton",
         "repo": "nightcap-mac",
-        "rev": "6fa6314500658fd01620b2e86a99933427912189",
+        "rev": "68ff1481868ea957ca8a69f7742793d9415ad7a8",
         "type": "github"
       },
       "original": {
@@ -334,11 +377,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798004575,
-        "narHash": "sha256-udzt54nf5TGWTsjRbvNTyPmKch42qYlNkrtAJwxr3tI=",
+        "lastModified": 1798033347,
+        "narHash": "sha256-sksvt2oMQAMd2vTDsgS/kBih5I+5GcNYJxDcSFCDtTQ=",
         "owner": "CoderDayton",
         "repo": "nightcap",
-        "rev": "b101546f3f92127c85c834c1ce956e5fa3856934",
+        "rev": "f2558c176140a91b5d2a55ba8e9363e1e013669b",
         "type": "github"
       },
       "original": {
@@ -354,11 +397,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797180189,
-        "narHash": "sha256-hhm/mu8BU4J3NYffSz8I7B/NChaKE8M5kbU0f/xFMGY=",
+        "lastModified": 1797756384,
+        "narHash": "sha256-Bv8nKtl0ILD7Eat593E3jH4DOqHkiimDMb+G9YbQN5A=",
         "owner": "nix-community",
         "repo": "nix-index-database",
-        "rev": "994c41041a6b4f1e58d01fe07f69a881553678e7",
+        "rev": "4894db370ace3c3b695b176365a012301beff053",
         "type": "github"
       },
       "original": {
@@ -397,11 +440,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1797189117,
-        "narHash": "sha256-vrZ57D6py3H5lm1PIVOoIsn2MKetRMkXCz/YKuyb19A=",
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "39b5f66b5e5b20ccd09f8bb68dfb44126068fe94",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
         "type": "github"
       },
       "original": {
@@ -455,16 +498,19 @@
     "quadra": {
       "inputs": {
         "flake-utils": "flake-utils",
+        "latest-release": "latest-release",
+        "latest-release-aarch64-linux": "latest-release-aarch64-linux",
+        "latest-release-x86_64-linux": "latest-release-x86_64-linux",
         "nixpkgs": [
           "nixpkgs"
         ]
       },
       "locked": {
-        "lastModified": 1797342177,
-        "narHash": "sha256-pYFO9hiFwkT++5zvITBxSzk+wJZ78X8xYzbFrlR61ZM=",
+        "lastModified": 1797898961,
+        "narHash": "sha256-hYgtLURGfTKaS1wxhYiebVI4WG6C58OL7ET7l07jQLY=",
         "owner": "QuadraHQ",
         "repo": "quadra",
-        "rev": "51ab9caafef2519d673ee219fee4695107644e31",
+        "rev": "6b661b47a17aa27c038952e4d0eb186cb81abf8b",
         "type": "github"
       },
       "original": {
@@ -516,11 +562,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797770947,
-        "narHash": "sha256-SrF0mUamy9rjg4B4Al6w1f2LbKOyHY9DF+IFUG0pEXI=",
+        "lastModified": 1798017138,
+        "narHash": "sha256-YcbmEiujGBW+42uT8Ue2nO2pQxTsheO1f07/kyoN7yw=",
         "owner": "AceSLS",
         "repo": "SLSsteam",
-        "rev": "ab6ea9dc015c53dfe1860d19c1b69468a9ebed62",
+        "rev": "8794b5221d9144130e1e9c190affc44c3e7e1ed2",
         "type": "github"
       },
       "original": {
