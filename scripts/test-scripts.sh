@@ -156,6 +156,65 @@ check 'screenshot-window: valid capture exits 0' '0' "$win_rc"
 check 'screenshot-window: valid capture clears the clipboard' '--clear' "$(sed -n 1p "$work/wl-copy.log")"
 check 'screenshot-window: valid capture copies the PNG' '-t image/png' "$(sed -n 2p "$work/wl-copy.log")"
 
+# The address toggle goes through a networkd drop-in and re-runs itself with
+# run0; stub ip, networkctl, id and run0 so the flow runs without root or a
+# network. The drop-in path is redirected into $work.
+mkdir -p "$work/ip-bin" "$work/ip-state"
+cat >"$work/ip-bin/id" <<'STUB'
+#!/usr/bin/env bash
+echo 1000
+STUB
+cat >"$work/ip-bin/ip" <<'STUB'
+#!/usr/bin/env bash
+printf '2: enp34s0    inet %s scope global enp34s0\\       valid_lft forever preferred_lft forever\n' "$(cat "$IP_STUB_STATE")"
+STUB
+cat >"$work/ip-bin/networkctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$IP_STUB_NET_LOG"
+if [ "${1:-}" = reconfigure ]; then
+	addr=$(sed -n 's/^Address=\([^[:space:]]*\)$/\1/p' "$IP_TOGGLE_DROPIN" | tail -n 1)
+	printf '%s\n' "$addr" >"$IP_STUB_STATE"
+fi
+STUB
+cat >"$work/ip-bin/run0" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$IP_STUB_RUN0_LOG"
+if [ "${1#--setenv=}" != "$1" ]; then
+	export "${1#--setenv=}"
+	shift
+fi
+exec "$@"
+STUB
+chmod +x "$work/ip-bin/id" "$work/ip-bin/ip" "$work/ip-bin/networkctl" "$work/ip-bin/run0"
+IP_STUB_STATE="$work/ip-state/addr"
+IP_STUB_NET_LOG="$work/ip-state/networkctl.log"
+IP_STUB_RUN0_LOG="$work/ip-state/run0.log"
+IP_TOGGLE_DROPIN="$work/ip-state/10-enp34s0.network.d/99-ip-toggle.conf"
+export IP_STUB_STATE IP_STUB_NET_LOG IP_STUB_RUN0_LOG IP_TOGGLE_DROPIN
+: >"$IP_STUB_NET_LOG"
+: >"$IP_STUB_RUN0_LOG"
+printf '192.168.0.136/22\n' >"$IP_STUB_STATE"
+ip_rc=0
+ip_out=$(PATH="$work/ip-bin:$PATH" sh home/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
+check 'ip-toggle: 136 to 201 exits 0' '0' "$ip_rc"
+check 'ip-toggle: reports the new address' 'enp34s0: 192.168.0.136/22 -> 192.168.0.201/22' "$ip_out"
+check 'ip-toggle: link now has 201' '192.168.0.201/22' "$(cat "$IP_STUB_STATE")"
+check 'ip-toggle: drop-in resets and sets the address' 'Address=|Address=192.168.0.201/22' "$(grep '^Address=' "$IP_TOGGLE_DROPIN" | paste -sd'|' -)"
+check 'ip-toggle: reloads networkd before reconfiguring' 'reload|reconfigure enp34s0' "$(paste -sd'|' - <"$IP_STUB_NET_LOG")"
+expect_pass 'ip-toggle: elevates with run0' grep -qF -- '--setenv=IP_TOGGLE_ELEVATED=1' "$IP_STUB_RUN0_LOG"
+ip_rc=0
+ip_out=$(PATH="$work/ip-bin:$PATH" sh home/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
+check 'ip-toggle: 201 to 136 exits 0' '0' "$ip_rc"
+check 'ip-toggle: reports the old address again' 'enp34s0: 192.168.0.201/22 -> 192.168.0.136/22' "$ip_out"
+check 'ip-toggle: link back on 136' '192.168.0.136/22' "$(cat "$IP_STUB_STATE")"
+printf '10.0.0.5/24\n' >"$IP_STUB_STATE"
+: >"$IP_STUB_NET_LOG"
+ip_rc=0
+ip_out=$(PATH="$work/ip-bin:$PATH" sh home/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
+check 'ip-toggle: unknown address exits 1' '1' "$ip_rc"
+expect_pass 'ip-toggle: unknown address names both addresses' grep -qF '192.168.0.136/22' <<<"$ip_out"
+check 'ip-toggle: unknown address leaves networkd alone' '' "$(cat "$IP_STUB_NET_LOG")"
+
 # shellcheck source=modules/agents/freebuff-share.sh
 . modules/agents/freebuff-share.sh
 

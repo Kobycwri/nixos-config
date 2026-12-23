@@ -192,14 +192,19 @@ and refuses to run if it is missing or malformed.
   separate file is not. The region body grabs the selected region as raw PPM
   while wayfreeze holds the frame, dismisses the overlay, then runs `pnmtopng`
   (from `netpbm`) to encode the PNG and copy it, so the screen is not frozen
-  for the compression. `music-common.sh` holds the tag cleaners for
+  for the compression. `ip-toggle.sh` switches `enp34s0` between its two
+  static addresses (`192.168.0.136/22` and `192.168.0.201/22`) in the running
+  system: it writes a drop-in under `/run/systemd/network` and reloads it with
+  `networkctl`, re-running itself with `run0` for root. The choice lasts until
+  reboot, after which `hosts/nixos/network.nix` applies again.
+  `music-common.sh` holds the tag cleaners for
   `music-retag.sh` (and the tests). `scripts/check.sh` also fails
   when a `$HOME/.scripts/*.sh` path named in `hyprland.lua` has no matching
   file, since a renamed script would leave a keybind that silently does
   nothing. It also fails when the monitor in `hyprland.lua` and `gsr_monitor` in
   `gsr-common.sh` disagree, since the recorder would otherwise only report that
   when F9 is pressed. The directory currently holds `blissify-sync.sh`,
-  `gsr-clip.sh`, `gsr-common.sh`, `gsr-toggle.sh`, `llm.sh`,
+  `gsr-clip.sh`, `gsr-common.sh`, `gsr-toggle.sh`, `ip-toggle.sh`, `llm.sh`,
   `music-common.sh`, `music-fetch.sh`, `music-retag.sh`, `player-shift.sh`,
   `screenshot-common.sh`, `screenshot-full.sh`, `screenshot-region-body.sh`,
   `screenshot-region.sh`, `screenshot-window.sh` and
