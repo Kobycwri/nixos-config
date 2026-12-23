@@ -97,7 +97,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `modules/services/keyrings.nix` | GNOME Keyring via PAM |
 | `modules/agents/default.nix` | the sandboxed `freebuff` wrapper, `freebuff-raw`, `freebuff-box`, the host-side notification watcher (`freebuff-notify.sh`), nix-index-database, nix tooling |
 | `home/common.nix` | `stateVersion`, shared packages (including `yapfast` with a local patch that shows notifications for messages in other conversations while its window is in front), standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
-| `home/programs/default.nix` | program group header (imports the sibling modules); desktop apps, foot settings and its systemd server (started with the Hyprland session; keybinds use `footclient`), Luciole (default GUI file manager: archives, previews and drag-out to other apps) with yazi/lazygit kept for terminal use, `fd`/`ripgrep` for yazi search, the `yazi-directory` desktop entry (`footclient -e yazi %f`) as a fallback that opens a folder from `xdg-open` in Yazi inside a foot window, yazi's built-in archive preview via `_7zz-rar`, `ouch-rar` for archive work, mpv, MangoHud config (VRAM, RAM, GPU/CPU temperatures and power, GPU clocks, GameMode status), autoclicker entry, MPRIS daemon (`playerctld`, restarted on failure; SUPER+media uses `player-shift.sh`, whose notification is replaced on each press and shows the playing track's art), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps terminal prompts from systemd tools (run0, the sudo shim, systemctl, ...) in the terminal |
+| `home/programs/default.nix` | program group header (imports the sibling modules); desktop apps, foot settings and its systemd server (started with the Hyprland session; keybinds use `footclient`), Luciole (default GUI file manager: archives, previews and drag-out to other apps) with yazi/lazygit kept for terminal use, `fd`/`ripgrep` for yazi search, the `yazi-directory` desktop entry (`footclient -e yazi %f`) as a fallback that opens a folder from `xdg-open` in Yazi inside a foot window, yazi's built-in archive preview via `_7zz-rar`, `ouch-rar` for archive work, mpv, MangoHud config (VRAM, RAM, GPU/CPU temperatures and power, GPU clocks, GameMode status), autoclicker entry, the `ip-toggle` desktop entry that runs `ip-toggle.sh` from the app launcher, MPRIS daemon (`playerctld`, restarted on failure; SUPER+media uses `player-shift.sh`, whose notification is replaced on each press and shows the playing track's art), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps terminal prompts from systemd tools (run0, the sudo shim, systemctl, ...) in the terminal |
 | `home/programs/amethyst.nix` | Amethyst Mod Manager (`amethyst-mod-manager` from nixpkgs) plus the managed `amethystmodmanager-nxm.desktop` handler and `x-scheme-handler/nxm` default, so Nexus Mods "Mod Manager Download" links open Amethyst; settings live in `~/.config/AmethystModManager`, mods default to `~/Games/Amethyst` |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `unzip <archive> [dest]` wraps `7zz` with path completion and creates `dest`; `freebuff-music` to launch `freebuff` with the music directories shared |
 | `home/programs/hyprland.nix` | loads `hyprland.lua` (XWayland cursor/Xresources setup, keybinds, rules and autostart; animations, shadows and blur are off and update/donation popups are disabled for a lighter session), filling in the stylix cursor path and size and importing `GDK_SCALE` and `PROTON_ENABLE_WAYLAND` into systemd for apps Noctalia launches as user services |
@@ -192,14 +192,21 @@ and refuses to run if it is missing or malformed.
   separate file is not. The region body grabs the selected region as raw PPM
   while wayfreeze holds the frame, dismisses the overlay, then runs `pnmtopng`
   (from `netpbm`) to encode the PNG and copy it, so the screen is not frozen
-  for the compression. `music-common.sh` holds the tag cleaners for
+  for the compression. `ip-toggle.sh` switches `enp34s0` between its two
+  static addresses (`192.168.0.136/22` and `192.168.0.201/22`) in the running
+  system: it writes a drop-in under `/run/systemd/network` and reloads it with
+  `networkctl`, re-running itself with `run0` for root. The `ip-toggle`
+  desktop entry in `home/programs/default.nix` runs it from the app launcher.
+  The choice lasts until reboot, after which `hosts/nixos/network.nix` applies
+  again.
+  `music-common.sh` holds the tag cleaners for
   `music-retag.sh` (and the tests). `scripts/check.sh` also fails
   when a `$HOME/.scripts/*.sh` path named in `hyprland.lua` has no matching
   file, since a renamed script would leave a keybind that silently does
   nothing. It also fails when the monitor in `hyprland.lua` and `gsr_monitor` in
   `gsr-common.sh` disagree, since the recorder would otherwise only report that
   when F9 is pressed. The directory currently holds `blissify-sync.sh`,
-  `gsr-clip.sh`, `gsr-common.sh`, `gsr-toggle.sh`, `llm.sh`,
+  `gsr-clip.sh`, `gsr-common.sh`, `gsr-toggle.sh`, `ip-toggle.sh`, `llm.sh`,
   `music-common.sh`, `music-fetch.sh`, `music-retag.sh`, `player-shift.sh`,
   `screenshot-common.sh`, `screenshot-full.sh`, `screenshot-region-body.sh`,
   `screenshot-region.sh`, `screenshot-window.sh` and
