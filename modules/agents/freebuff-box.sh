@@ -139,6 +139,11 @@ done
 	cat /etc/hosts
 	printf '127.0.0.2 %s\n' "${freebuff_hostname}"
 } >"${sandbox_hosts}"
+# NixOS makes /etc/hosts a symlink into the store, and bubblewrap refuses to
+# mount on a symlink destination. Bind the per-run file over the resolved
+# target instead; /etc/hosts still follows its symlinks to that file.
+hosts_target=$(readlink -f /etc/hosts)
+readonly hosts_target
 
 # --new-session is deliberately not passed. It calls setsid() and drops the
 # controlling terminal, so the kernel never sends SIGWINCH: a full-screen TUI
@@ -152,7 +157,7 @@ args=(
 	--hostname "${freebuff_hostname}"
 	--cap-drop ALL
 	--ro-bind / /
-	--ro-bind "${sandbox_hosts}" /etc/hosts
+	--ro-bind "${sandbox_hosts}" "${hosts_target}"
 	# /run holds the host system bus socket, so it is replaced rather than bound:
 	# a tmpfs there alone would also break DNS and setuid tools, so the handful of
 	# NixOS paths that are safe to read are bound back in below.
@@ -166,7 +171,9 @@ args=(
 # /run/media need no entry of their own now: the tmpfs on /run has already
 # removed them. Two of these are symlinks into /nix/store; /nix is bound too, so
 # they resolve inside the sandbox whether bwrap binds the link or its target.
-for exposed in /run/current-system /run/booted-system /run/opengl-driver /run/wrappers /run/nscd /run/systemd/resolve; do
+# /run/nscd is deliberately not bound: glibc's files lookup would ask the host
+# nscd and get the host /etc/hosts, hiding the per-run hostname entry.
+for exposed in /run/current-system /run/booted-system /run/opengl-driver /run/wrappers /run/systemd/resolve; do
 	if [ -e "${exposed}" ]; then
 		args+=(--ro-bind "${exposed}" "${exposed}")
 	fi

@@ -207,7 +207,9 @@ expect_fail 'wrapper: no --new-session argument' grep -qE '^[[:space:]]*--new-se
 expect_pass 'wrapper: starts the notification watcher' grep -q 'freebuff_notify_watch' modules/agents/freebuff-box.sh
 expect_pass 'wrapper: sets the sandbox hostname' grep -q -- '--hostname' modules/agents/freebuff-box.sh
 expect_pass 'wrapper: adds the sandbox hostname to hosts' grep -qF '127.0.0.2 %s' modules/agents/freebuff-box.sh
-expect_pass 'wrapper: binds the per-run hosts file' grep -q -- '--ro-bind .* /etc/hosts' modules/agents/freebuff-box.sh
+expect_pass 'wrapper: resolves the /etc/hosts symlink' grep -qF 'readlink -f /etc/hosts' modules/agents/freebuff-box.sh
+expect_pass 'wrapper: binds the resolved hosts target' grep -qF -- "--ro-bind \"\${sandbox_hosts}\" \"\${hosts_target}\"" modules/agents/freebuff-box.sh
+expect_fail 'wrapper: does not expose the host nscd socket' grep -qE 'for exposed in .*/run/nscd' modules/agents/freebuff-box.sh
 expect_pass 'agents: splices the notification watcher' grep -q 'freebuff-notify.sh' modules/agents/default.nix
 
 # The notification watcher (modules/agents/freebuff-notify.sh): its line match
