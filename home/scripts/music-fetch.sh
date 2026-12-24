@@ -145,9 +145,16 @@ fi
 
 # The import moved the new files into ~/Music. Make them visible to the
 # similarity keybind now; a failure here (for example before the first
-# blissify init) must not turn a successful fetch into an error.
+# blissify init) must not turn a successful fetch into an error. The analysis
+# database is in ~/.config/bliss-rs, which the agent sandbox does not see
+# unless it is shared; skip the update when it is missing and let the timer
+# handle the first scan instead of letting blissify fail on the absent config.
+blissify_config="${XDG_CONFIG_HOME:-$HOME/.config}/bliss-rs/config.json"
+blissify_db="${XDG_CONFIG_HOME:-$HOME/.config}/bliss-rs/songs.db"
 if command -v blissify >/dev/null 2>&1; then
-	if ! blissify update; then
+	if [ ! -f "$blissify_config" ] || [ ! -f "$blissify_db" ]; then
+		echo "music-fetch: blissify database is not available; the blissify timer will analyze the new files" >&2
+	elif ! blissify update; then
 		echo "music-fetch: blissify update failed; the blissify timer will retry" >&2
 	fi
 fi

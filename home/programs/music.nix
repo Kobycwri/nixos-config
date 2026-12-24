@@ -48,6 +48,16 @@
       mainProgram = "blissify";
     };
   });
+
+  # blissify warns on every call when MPD_HOST/MPD_PORT are unset, before
+  # falling back to 127.0.0.1:6600. One wrapper keeps that default explicit
+  # for the timer, the rmpc keybind, shells and music-fetch; a value already
+  # set in the environment still wins.
+  blissifyCli = pkgs.writeShellScriptBin "blissify" ''
+    export MPD_HOST="''${MPD_HOST:-127.0.0.1}"
+    export MPD_PORT="''${MPD_PORT:-6600}"
+    exec "${blissify}/bin/blissify" "$@"
+  '';
 in {
   services = {
     mpd = {
@@ -117,7 +127,7 @@ in {
     # music-retag's AcoustID pass is a stdlib Python script; coding.nix also
     # puts python3 in the profile, but the music tooling should not depend on it.
     pkgs.python3
-    blissify
+    blissifyCli
     (pkgs.writeShellScriptBin "music-fetch" ''
       exec "${scriptsDir}/music-fetch.sh" "$@"
     '')
@@ -185,13 +195,9 @@ in {
           ExecStart = "${config.home.homeDirectory}/.scripts/blissify-sync.sh";
           # The script is also runnable by hand, so it falls back to PATH; systemd
           # units do not inherit the login shell's PATH, hence the absolute path.
-          # blissify reads MPD_HOST/MPD_PORT itself; setting them avoids a
-          # default-value warning in the journal on every daily run.
-          Environment = [
-            "BLISSIFY=${blissify}/bin/blissify"
-            "MPD_HOST=127.0.0.1"
-            "MPD_PORT=6600"
-          ];
+          # The path is the wrapper from home.packages, which supplies the
+          # MPD_HOST/MPD_PORT defaults like it does for rmpc and music-fetch.
+          Environment = ["BLISSIFY=${blissifyCli}/bin/blissify"];
         };
       };
     };
@@ -221,7 +227,7 @@ in {
         keybinds: (
             global: {
                 "S": ExternalCommand(
-                    command: ["${blissify}/bin/blissify", "playlist", "30"],
+                    command: ["${blissifyCli}/bin/blissify", "playlist", "30"],
                     // rmpc takes this as Option, and RON does not wrap a bare
                     // string in Some on its own; 0.11 fails to load without it.
                     description: Some("Queue songs similar to the current one"),

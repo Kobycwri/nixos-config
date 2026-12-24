@@ -77,6 +77,9 @@ check 'music-retag: rejects extra arguments' '2' "$(
 # exec a directory copy that holds both.
 expect_pass 'music-retag wrapper execs the scripts directory' grep -qF "exec \"\${scriptsDir}/music-retag.sh\"" home/programs/music.nix
 expect_pass 'music-fetch wrapper execs the scripts directory' grep -qF "exec \"\${scriptsDir}/music-fetch.sh\"" home/programs/music.nix
+expect_pass 'music: blissify wrapper sets MPD_HOST default' grep -qF 'MPD_HOST:-127.0.0.1' home/programs/music.nix
+expect_pass 'music: blissify wrapper sets MPD_PORT default' grep -qF 'MPD_PORT:-6600' home/programs/music.nix
+expect_pass 'music: rmpc uses the wrapped blissify' grep -qF "\${blissifyCli}/bin/blissify" home/programs/music.nix
 
 # shellcheck source=home/scripts/screenshot-common.sh
 . home/scripts/screenshot-common.sh
@@ -501,6 +504,17 @@ expect_pass 'music-fetch: yt-dlp writes to the run directory' grep -qE '^yt-dlp 
 check 'music-fetch: mbsync syncs only the new item' 'mbsync -M id:4' "$(grep '^mbsync ' "$music_work/log" || true)"
 expect_pass 'music-fetch: old staging file stays' test -f "$music_work/downloads/ytmusic/old.opus"
 check 'music-fetch: staging has no run directory left' '0' "$(find "$music_work/downloads/ytmusic" -maxdepth 1 -name 'run.*' | wc -l | tr -d ' ')"
+expect_fail 'music-fetch: skips blissify without its database' grep -q '^blissify ' "$music_work/log"
+
+mkdir -p "$music_work/config/bliss-rs"
+: >"$music_work/config/bliss-rs/config.json"
+: >"$music_work/config/bliss-rs/songs.db"
+music_reset
+fetch_rc=0
+env "${music_env[@]}" bash home/scripts/music-fetch.sh 'https://example.com/song' >/dev/null 2>&1 || fetch_rc=$?
+check 'music-fetch: fetch with a blissify database exits 0' '0' "$fetch_rc"
+check 'music-fetch: initialized database runs blissify update' 'blissify update' "$(grep '^blissify ' "$music_work/log" || true)"
+rm -rf "$music_work/config/bliss-rs"
 
 music_reset
 printf 'old' >"$music_work/downloads/ytmusic/old.opus"

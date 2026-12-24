@@ -106,7 +106,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `home/programs/llm.nix` | `llama-cpp-cuda` and the `llm` launcher (`home/scripts/llm.sh`): GGUF presets from `~/Models`, CUDA offload sized by `--fit` |
 | `home/programs/browsers.nix` | LibreWolf (default handler) and Chromium; `dev.noctalia.luciole.desktop` as the default handler for directories; the managed `mimeapps.list` replaces an app-rewritten file, so a switch cannot stop on a `*.backup` collision |
 | `home/programs/steam.nix` | Proton-CachyOS and Proton-GE in `compatibilitytools.d`; the `~/.local/share/SLSsteam/SLSsteam.so` symlink to the same notification-patched store binary that ASSella looks for (it does not read Steam's `LD_AUDIT`, and treats a path under `/nix/store` as Nix-managed instead of offering Headcrab); the `steamnetsock-patch` library (built from a pinned source revision) installed at `~/.config/SLSsteam/tools/netsock/netsock.so` on each switch, where ASSella's Netsock launch option loads it (Headcrab installs the same file; this profile replaces Headcrab); no declarative ACCELA config (ASSella manages its own settings); an activation step that makes the old read-only ACCELA `steam_headers.db` writable (legacy root path and `~/.local/share/ACCELA/db/steam_headers.db`) so ASSella cache writes do not fail with a readonly database error |
-| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint (the AcoustID key is read from `~/.config/beets/acoustid-key`, outside the store) and fetches cover art into `~/Music`, `music-retag` to clean and fingerprint-match what an earlier import left untagged (it keeps item IDs and backs up the beets database before writing), and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue, and a local patch that makes `listenbrainz-mpd` count a restart after pause as a new listen, matching `mpdscribble` |
+| `home/programs/music.nix` | MPD + rmpc local library, `mpd-mpris` for media keys, `listenbrainz-mpd` and `mpdscribble` scrobbling (token and Last.fm password read from files under `~/.config`, outside the store), `yt-dlp` through the `music-fetch` wrapper, a beets config that matches downloads to MusicBrainz by fingerprint (the AcoustID key is read from `~/.config/beets/acoustid-key`, outside the store) and fetches cover art into `~/Music`, `music-retag` to clean and fingerprint-match what an earlier import left untagged (it keeps item IDs and backs up the beets database before writing), and locally packaged `blissify` with a daily analysis timer for the rmpc `S` similar-song queue (a wrapper exports the `MPD_HOST`/`MPD_PORT` defaults so the timer, keybind and shell calls do not warn, and `music-fetch` skips the update when the analysis database is not present), and a local patch that makes `listenbrainz-mpd` count a restart after pause as a new listen, matching `mpdscribble` |
 
 The packages this repository builds from source on this machine
 (`llama-cpp-cuda`, `blissify`, the patched `listenbrainz-mpd`, `quadra`,
@@ -313,8 +313,10 @@ within reach. Retagging the music library is the current example
 (`$HOME/Music`, `$HOME/.local/share/beets` for the database and
 `$HOME/.config/beets` for the config); the `music-fetch`/`music-retag` wrappers
 exec a store copy of the scripts directory (so `music-common.sh` sits beside
-`music-retag.sh`), and `~/.scripts` does not need sharing. Unset the
-variable and launch again to take the access away. In nushell,
+`music-retag.sh`), and `~/.scripts` does not need sharing.
+`$HOME/.config/bliss-rs` is not shared by that recipe, so `music-fetch` skips
+its `blissify update` inside the sandbox and the host timer analyzes new files.
+Unset the variable and launch again to take the access away. In nushell,
 `freebuff-music` (`home/programs/nushell.nix`) sets that same list for one
 launch.
 

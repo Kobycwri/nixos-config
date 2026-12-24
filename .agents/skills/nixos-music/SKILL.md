@@ -54,7 +54,13 @@ staging, imports only that directory, snapshots the item IDs, and runs
 `beet mbsync` only on the new IDs; `music-retag` syncs only the items it
 targeted. Both pass `-M`, so a sync never moves files.
 `blissify-sync.sh` initializes when `config.json` or `songs.db` is missing and
-otherwise updates; the timer unit sets `MPD_HOST`/`MPD_PORT` for blissify.
+otherwise updates. The installed `blissify` is a wrapper that exports the
+`MPD_HOST=127.0.0.1` and `MPD_PORT=6600` defaults for the timer, the rmpc
+keybind, shells and `music-fetch`; upstream still reads those variables and
+warns when they are unset. `music-fetch` runs `blissify update` only when
+`~/.config/bliss-rs/config.json` and `songs.db` exist, so it skips cleanly
+inside the sandbox (that directory is not shared) and the host timer analyzes
+the new files.
 
 ## From the agent sandbox
 
@@ -101,6 +107,9 @@ same list for one launch.
   2.6.0 treats it as a resume and drops the second play; the flake patches it
   with mpdscribble's repeated-song heuristic. If the patch is removed, Last.fm
   will count the restart and ListenBrainz will not.
+- **blissify 0.6.2 still connects through `MPD_HOST`/`MPD_PORT`.** Its new
+  `tuned` distance metric is selected with `blissify playlist --distance tuned
+  30`; the rmpc `S` keybind keeps the default euclidean distance.
 
 ## After a change
 
