@@ -20,8 +20,12 @@
   # links the same binary at ~/.local/share/SLSsteam/SLSsteam.so so ASSella can
   # detect it. It compiles locally, so it gets the same build opt-in as the
   # other local packages; upstream's Makefile hardcodes g++ and its linker
-  # flags, so the mold flag is unused.
-  slsSteam = localBuild pkgs inputs.sls-steam.packages.${system}.sls-steam;
+  # flags, so the mold flag is unused. The notifications patch disables the
+  # SLSsteam and plugin desktop notifications without touching the config.yaml
+  # ASSella manages.
+  slsSteam = localBuild pkgs (inputs.sls-steam.packages.${system}.sls-steam.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [./sls-steam-no-notifications.patch];
+  }));
 
   # ASSella, the maintained fork of ACCELA, has no flake or nixpkgs package.
   # Fetch its pinned release AppImage and wrap it in an FHS like the old
