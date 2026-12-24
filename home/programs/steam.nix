@@ -22,7 +22,9 @@
   # detects SLSsteam at ~/.local/share/SLSsteam/SLSsteam.so and offers the
   # Headcrab installer (unsupported on NixOS) when the file is missing. A link
   # to the store binary makes ASSella detect it and treat it as Nix-managed.
-  slsSteam = localBuild pkgs inputs.sls-steam.packages.${system}.sls-steam;
+  slsSteam = localBuild pkgs (inputs.sls-steam.packages.${system}.sls-steam.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [../../modules/gaming/sls-steam-no-notifications.patch];
+  }));
 
   # Headcrab's installer downloads the steamnetsock-patch library to this path
   # as part of its SLSsteam install; this profile replaces Headcrab, and

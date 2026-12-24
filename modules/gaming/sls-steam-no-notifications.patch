@@ -1,0 +1,21 @@
+--- a/src/log.cpp
++++ b/src/log.cpp
+@@ -65,17 +65,7 @@
+ 
+ bool CLog::shouldNotify(const LogLevelFlags_t flags)
+ {
+-	const unsigned int configLevels = g_config.logLevels.copy();
+-	if ((flags & k_ELogLevelNotifyLong) && (configLevels & k_ELogLevelNotifyLong))
+-	{
+-		return true;
+-	}
+-
+-	if ((flags & k_ELogLevelNotifyShort) && (configLevels & k_ELogLevelNotifyShort))
+-	{
+-		return true;
+-	}
+-
++	(void) flags;
+ 	return false;
+ }
+ 
