@@ -173,14 +173,19 @@ echo 1000
 STUB
 cat >"$work/ip-bin/ip" <<'STUB'
 #!/usr/bin/env bash
-printf '2: enp34s0    inet %s scope global enp34s0\\       valid_lft forever preferred_lft forever\n' "$(cat "$IP_STUB_STATE")"
+while read -r addr; do
+	[ -n "$addr" ] || continue
+	printf '2: enp34s0    inet %s scope global enp34s0\\       valid_lft forever preferred_lft forever\n' "$addr"
+done <"$IP_STUB_STATE"
 STUB
 cat >"$work/ip-bin/networkctl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$IP_STUB_NET_LOG"
 if [ "${1:-}" = reconfigure ]; then
-	addr=$(sed -n 's/^Address=\([^[:space:]]*\)$/\1/p' "$IP_TOGGLE_DROPIN" | tail -n 1)
-	printf '%s\n' "$addr" >"$IP_STUB_STATE"
+	sed -n 's/^Address=\([^[:space:]]*\)$/\1/p' "$IP_TOGGLE_DROPIN" |
+		grep -v '^$' |
+		grep -Fxv "${IP_STUB_REFUSE:-}" >"$IP_STUB_STATE" || true
+	printf 'state=%s\n' "$(paste -sd, "$IP_STUB_STATE")" >>"$IP_STUB_NET_LOG"
 fi
 STUB
 cat >"$work/ip-bin/run0" <<'STUB'
@@ -207,13 +212,30 @@ check 'ip-toggle: 136 to 201 exits 0' '0' "$ip_rc"
 check 'ip-toggle: reports the new address' 'enp34s0: 192.168.0.136/22 -> 192.168.0.201/22' "$ip_out"
 check 'ip-toggle: link now has 201' '192.168.0.201/22' "$(cat "$IP_STUB_STATE")"
 check 'ip-toggle: drop-in resets and sets the address' 'Address=|Address=192.168.0.201/22' "$(grep '^Address=' "$IP_TOGGLE_DROPIN" | paste -sd'|' -)"
-check 'ip-toggle: reloads networkd before reconfiguring' 'reload|reconfigure enp34s0' "$(paste -sd'|' - <"$IP_STUB_NET_LOG")"
+check 'ip-toggle: drop-in is readable by networkd' '644' "$(stat -c '%a' "$IP_TOGGLE_DROPIN")"
+check 'ip-toggle: drop-in directory is readable by networkd' '755' "$(stat -c '%a' "${IP_TOGGLE_DROPIN%/*}")"
+check 'ip-toggle: adds 201 before dropping 136' \
+	'reload|reconfigure enp34s0|state=192.168.0.136/22,192.168.0.201/22|reload|reconfigure enp34s0|state=192.168.0.201/22' \
+	"$(paste -sd'|' - <"$IP_STUB_NET_LOG")"
 expect_pass 'ip-toggle: elevates with run0' grep -qF -- '--setenv=IP_TOGGLE_ELEVATED=1' "$IP_STUB_RUN0_LOG"
 ip_rc=0
 ip_out=$(PATH="$work/ip-bin:$PATH" sh home/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
 check 'ip-toggle: 201 to 136 exits 0' '0' "$ip_rc"
 check 'ip-toggle: reports the old address again' 'enp34s0: 192.168.0.201/22 -> 192.168.0.136/22' "$ip_out"
 check 'ip-toggle: link back on 136' '192.168.0.136/22' "$(cat "$IP_STUB_STATE")"
+
+# If networkd refuses the new address, the script must put the old address back
+# rather than leave the link with no address. IP_TOGGLE_TRIES keeps the wait short.
+printf '192.168.0.136/22\n' >"$IP_STUB_STATE"
+: >"$IP_STUB_NET_LOG"
+ip_rc=0
+ip_out=$(PATH="$work/ip-bin:$PATH" IP_STUB_REFUSE=192.168.0.201/22 IP_TOGGLE_TRIES=3 sh home/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
+check 'ip-toggle: refused address exits 1' '1' "$ip_rc"
+check 'ip-toggle: refused address keeps the old address' '192.168.0.136/22' "$(cat "$IP_STUB_STATE")"
+check 'ip-toggle: refused address restores the old drop-in' 'Address=|Address=192.168.0.136/22' "$(grep '^Address=' "$IP_TOGGLE_DROPIN" | paste -sd'|' -)"
+expect_pass 'ip-toggle: refused address is reported' grep -qF 'could not add 192.168.0.201/22' <<<"$ip_out"
+expect_fail 'ip-toggle: never leaves the link without an address' grep -qx 'state=' "$IP_STUB_NET_LOG"
+
 printf '10.0.0.5/24\n' >"$IP_STUB_STATE"
 : >"$IP_STUB_NET_LOG"
 ip_rc=0

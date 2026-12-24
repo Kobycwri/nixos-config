@@ -198,8 +198,13 @@ and refuses to run if it is missing or malformed.
   (from `netpbm`) to encode the PNG and copy it, so the screen is not frozen
   for the compression. `ip-toggle.sh` switches `enp34s0` between its two
   static addresses (`192.168.0.136/22` and `192.168.0.201/22`) in the running
-  system: it writes a drop-in under `/run/systemd/network` and reloads it with
-  `networkctl`, re-running itself with `run0` for root. The `ip-toggle`
+  system: it writes a world-readable drop-in under `/run/systemd/network`
+  (networkd runs as the unprivileged `systemd-network` user, so an unreadable
+  drop-in makes it unmanage the link and drop the address) and reloads it
+  with `networkctl`, re-running itself with `run0` for root. It adds the new
+  address while the old one stays, removes the old one only after the new one
+  is up, and restores the old address if the switch fails, so a failure does
+  not leave the link with no IPv4 address. The `ip-toggle`
   desktop entry in `home/programs/default.nix` runs it from the app launcher.
   The choice lasts until reboot, after which `hosts/nixos/network.nix` applies
   again.
