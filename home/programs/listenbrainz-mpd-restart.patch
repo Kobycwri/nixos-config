@@ -1,24 +1,24 @@
 --- a/src/main.rs
 +++ b/src/main.rs
-@@ -166,6 +166,9 @@
+@@ -168,6 +168,9 @@
      /// `true` if a listen record for the current song has already been
      /// submitted.
      listen_submitted: bool,
 +    /// The last known playback position of the current song. Used to detect
 +    /// the same song being restarted from the beginning.
 +    last_elapsed: Option<Duration>,
+     /// `true` if a "Now Playing" event has been submitted for the current song.
+     now_playing_submitted: bool,
      /// Counter for completed listens
-     completed_listens: u64,
- }
-@@ -199,6 +202,7 @@
-         listen_required,
+@@ -204,6 +207,7 @@
          listen_finished: Box::pin(sleep(listen_required)),
          listen_submitted: false,
+         now_playing_submitted: false,
 +        last_elapsed: status.elapsed,
          completed_listens: 0,
      };
  
-@@ -284,32 +288,43 @@
+@@ -291,9 +295,10 @@
  ) -> Result<()> {
      let (new_status, new_song) = get_status_and_song(mpd_client).await?;
      let new_play_state = new_status.state;
@@ -27,18 +27,28 @@
  
 -    if same_song && state.play_state == new_play_state {
 +    if same_song && old_play_state == new_play_state {
-         // Apply a heuristic to guess when a single track is being played on repeat.
+         // Apply a heuristic to guess when a single track is being played on
+         // repeat.
          if is_same_track_on_repeat(&new_status) && state.listen_submitted {
-             trace!("same track is being played on repeat");
-             start_new_listen(new_song.as_ref(), state, &new_play_state, http_actor);
+@@ -305,6 +310,16 @@
+                 &new_play_state,
+                 &http_actor,
+             );
 +        } else if new_play_state == PlayState::Playing && is_restart(&new_status, state) {
 +            // The same song was seeked back to the beginning while playing.
 +            trace!("same track was restarted");
-+            start_new_listen(new_song.as_ref(), state, &new_play_state, http_actor);
-         } else {
-             // Nothing relevant changed. This happens when player options like shuffling are
-             // changed.
-             trace!("nothing changed");
++            start_new_listen(
++                new_song.as_ref(),
++                new_status.duration,
++                state,
++                &new_play_state,
++                &http_actor,
++            );
+         } else if state.song_duration.is_none()
+             && new_status.duration.is_some()
+             && !state.listen_submitted
+@@ -337,19 +352,31 @@
+             state.now_playing_submitted = true;
          }
      } else if same_song {
 -        if state.play_state != PlayState::Playing && new_play_state == PlayState::Playing {
@@ -51,7 +61,13 @@
 +            if is_restart(&new_status, state) {
 +                // The same song was seeked back to the beginning while paused.
 +                trace!("same track was restarted");
-+                start_new_listen(new_song.as_ref(), state, &new_play_state, http_actor);
++                start_new_listen(
++                    new_song.as_ref(),
++                    new_status.duration,
++                    state,
++                    &new_play_state,
++                    &http_actor,
++                );
 +            } else {
 +                // Resumed from pause, update the listen start time
 +                trace!("resumed from pause or stop");
@@ -59,18 +75,18 @@
 +                state.listen_finished = Box::pin(sleep(state.listen_required));
 +            }
 +        } else if old_play_state == PlayState::Playing && new_play_state == PlayState::Paused {
-             // Paused playing, subtract the elapsed time from the required listen
-             // duration
+             // Paused playing, subtract the elapsed time from the required
+             // listen duration
              let played = state.listen_started.elapsed();
              let remaining = state.listen_required.saturating_sub(played);
              trace!(?played, ?remaining, "paused");
              state.listen_required = remaining;
 -        } else if state.play_state != PlayState::Stopped && new_play_state == PlayState::Stopped {
 +        } else if old_play_state != PlayState::Stopped && new_play_state == PlayState::Stopped {
-             // Stopped playing entirely. If the playback starts again with the same
-             // song, count it as a new listen
+             // Stopped playing entirely. If the playback starts again with the
+             // same song, count it as a new listen
              trace!("stopped");
-@@ -324,6 +339,17 @@
+@@ -370,6 +397,17 @@
      state.play_state = new_play_state;
      state.song = new_song;
  
@@ -88,7 +104,7 @@
      Ok(())
  }
  
-@@ -480,6 +506,23 @@
+@@ -531,6 +569,23 @@
      a.id == b.id && a.position == b.position && a.song.url == b.song.url
  }
  

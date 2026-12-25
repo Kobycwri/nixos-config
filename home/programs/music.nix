@@ -58,6 +58,19 @@
     export MPD_PORT="''${MPD_PORT:-6600}"
     exec "${blissify}/bin/blissify" "$@"
   '';
+
+  # discogs-client 2.10's setup.py names its distribution
+  # python3-discogs_client, but the nixpkgs pin still sets pname to
+  # discogs-client. pythonMetadataCheckPhase then fails and beets' discogs
+  # plugin cannot build (nixpkgs#607333). Apply the upstream master fix
+  # (NixOS/nixpkgs#607330) here until nixos-unstable carries it.
+  beetsPackage = pkgs.python3Packages.toPythonApplication (
+    pkgs.python3Packages.beets.override {
+      discogs-client = pkgs.python3Packages.discogs-client.overrideAttrs {
+        pname = "python3-discogs-client";
+      };
+    }
+  );
 in {
   services = {
     mpd = {
@@ -83,7 +96,7 @@ in {
 
     listenbrainz-mpd = {
       enable = true;
-      # 2.6.0 treats a seek back to the start after a pause as a resume, so the
+      # It treats a seek back to the start after a pause as a resume, so the
       # second play is never submitted while mpdscribble scrobbles it. The
       # patch adds mpdscribble's repeated-song heuristic; drop it once upstream
       # handles restarts.
@@ -151,6 +164,7 @@ in {
   # move is what puts the files under ~/Music at all.
   programs.beets = {
     enable = true;
+    package = beetsPackage;
     settings = {
       directory = "${config.home.homeDirectory}/Music";
       library = "${config.home.homeDirectory}/.local/share/beets/library.db";
