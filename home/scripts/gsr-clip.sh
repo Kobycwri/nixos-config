@@ -6,7 +6,8 @@
 # gsr-cli waits for the save to finish and prints the path it wrote, so the
 # notification names the file that is on disk rather than the one requested.
 # That wait is the reason the keybind can be pressed repeatedly: each save is
-# complete by the time this script returns.
+# complete by the time this script returns. The notification's "Play in mpv"
+# action starts mpv on the saved file.
 set -eu
 
 script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd) || exit 1
@@ -34,4 +35,13 @@ if ! out=$(gsr-cli -ipc "$gsr_socket" save-replay "$gsr_clip_seconds" 2>&1); the
 	exit 1
 fi
 
-gsr_notify -i video-x-generic "Clip saved" "$(basename -- "$out") — last ${gsr_clip_seconds}s"
+# -A implies --wait, so notify-send stays until the notification closes and
+# prints the chosen action key (empty when dismissed). A notification server
+# without action support, or a failed notify-send, is non-fatal: the clip is
+# already on disk.
+action=$(notify-send -a "Screen Recorder" -i video-x-generic \
+	-A "play=Play in mpv" \
+	"Clip saved" "$(basename -- "$out") — last ${gsr_clip_seconds}s" 2>/dev/null) || action=""
+if [ "$action" = "play" ]; then
+	setsid mpv "$out" >/dev/null 2>&1 &
+fi

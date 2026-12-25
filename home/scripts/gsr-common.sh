@@ -23,9 +23,9 @@ gsr_socket="$XDG_RUNTIME_DIR/gsr.sock"
 # (Replay_<date>_<time>.mp4), so nothing here has to invent a name.
 gsr_dir="$HOME/Videos/Clips"
 
-# How much of the buffer SUPER+F10 saves. 30 s is long enough to cover the build
-# up to a play ("the last minute" is mostly waiting) and short enough to review,
-# and at the bitrate below it is roughly 45 MB.
+# How much of the buffer SUPER+F10 saves. The buffer itself is also 30 s (see
+# -r below), so F10 saves the whole buffer: long enough to cover the build up to
+# a play and short enough to review. At the bitrate below it is roughly 45 MB.
 gsr_clip_seconds=30
 
 # The output to record. Hyprland cannot read a shell variable, so
@@ -62,15 +62,16 @@ gsr_monitor="HDMI-A-1"
 #                  buffer: a busy scene cannot make the buffer's RAM use spike,
 #                  and nvenc pads an idle scene instead of starving it.
 #   -q 12000       in cbr mode this is kbit/s. 12 Mbit/s is a generous HEVC
-#                  budget at 1080p60, and it caps the buffer at ~90 MB for the
-#                  minute below.
+#                  budget at 1080p60, and it caps the 30 s buffer below at
+#                  ~45 MB.
 #   -cursor yes    the pointer is in the clip. Screen recordings of a game are
 #                  easier to follow with it, and `-cursor no` (or `-cursor
 #                  stealth`) is a one-word change if it ever gets in the way.
-#   -a default_output
-#                  the desktop mix, so game sound and a voice chat are both in
-#                  the clip. Add `-a default_input` to record the microphone
-#                  too; drop the option for a silent clip.
+#   -a "$gsr_audio"  all application audio except MPD, mixed with the default
+#                  microphone, so game sound and a voice chat are in the clip
+#                  but the music MPD plays is not; see gsr_audio below.
+#                  `gpu-screen-recorder --list-application-audio` prints the
+#                  names available in the session.
 #   -ac opus -ab 128
 #                  Opus at 128 kbit/s is transparent for game audio and voice
 #                  chat, and roughly 40% smaller than AAC at the bitrate that
@@ -79,14 +80,22 @@ gsr_monitor="HDMI-A-1"
 #                  and phones do not. Drop to `-ac aac -ab 160` if a clip ever
 #                  needs to open somewhere stubborn.
 
-#   -r 60          a minute of buffer. SUPER+F10 takes the last 30 s of it, and
-#                  a longer moment can still be saved by hand with
-#                  `gsr-cli -ipc "$XDG_RUNTIME_DIR/gsr.sock" save-replay 60`.
+#   -r 30          a 30 s replay buffer, the same length SUPER+F10 saves, so the
+#                  clip is the whole buffer; there is no longer 60 s of history
+#                  to save by hand. The encoded buffer stays in RAM.
 #   -c mp4         what phones, browsers, upload sites and editors expect. This
 #                  FFmpeg (9.x) records mp4 in hybrid fragmented mode, so a
 #                  killed recorder still leaves a playable file; a clean stop
 #                  converts it to a regular mp4.
-gsr_opts="-w $gsr_monitor -s 1920x1080 -f 60 -k hevc -bm cbr -q 12000 -cursor yes -a default_output -ac opus -ab 128 -r 60 -c mp4"
+#
+# Audio: every application except MPD, mixed with the default microphone. MPD's
+# PipeWire output sets its application name to "Music Player Daemon", which is
+# the name gpu-screen-recorder matches case-insensitively, so the music MPD
+# plays stays out of the clip. The `|` mixes both sources into one audio track.
+# This stays out of gsr_opts because the name has spaces and is passed as one
+# quoted argument in gsr-toggle.sh.
+gsr_audio="app-inverse:Music Player Daemon|default_input"
+gsr_opts="-w $gsr_monitor -s 1920x1080 -f 60 -k hevc -bm cbr -q 12000 -cursor yes -ac opus -ab 128 -r 30 -c mp4"
 
 # A keybind has no terminal, so state is reported with notify-send. It is
 # non-fatal everywhere: a missing notification must not fail a save that already

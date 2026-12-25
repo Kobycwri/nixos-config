@@ -56,11 +56,12 @@ fi
 # last line of that log is what a failed start reports.
 log="$XDG_RUNTIME_DIR/gsr.log"
 
-# gsr_opts is a list of flags to expand, not a single argument.
-# fd 9 is the lock, and the recorder must not inherit it: it would hold the
-# lock for as long as it runs, turning every later press into a no-op.
+# gsr_opts is a list of flags to expand, not a single argument. The audio
+# source has spaces in the application name, so it stays quoted as its own
+# argument. fd 9 is the lock, and the recorder must not inherit it: it would
+# hold the lock for as long as it runs, turning every later press into a no-op.
 # shellcheck disable=SC2086
-setsid gpu-screen-recorder $gsr_opts -o "$gsr_dir" -ipc "$gsr_socket" >"$log" 2>&1 9>&- &
+setsid gpu-screen-recorder $gsr_opts -a "$gsr_audio" -o "$gsr_dir" -ipc "$gsr_socket" >"$log" 2>&1 9>&- &
 
 # setsid may fork, so poll for the socket rather than trusting $!: the recorder
 # is only "started" once it is capturing, and a driver or device error shows up

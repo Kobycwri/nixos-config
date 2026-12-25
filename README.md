@@ -183,6 +183,11 @@ and refuses to run if it is missing or malformed.
   `scripts/check.sh` fails without it), then reference it by absolute path.
   `screenshot-common.sh` is sourced by the three screenshot scripts and
   `gsr-common.sh` by the two replay-buffer scripts, rather than run directly.
+  The replay buffer is 30 s of 1080p60 HEVC (`-r 30`, saved whole by
+  `gsr-clip.sh`), and it records every application's audio except MPD's
+  "Music Player Daemon" stream, mixed with the default microphone; the
+  saved-clip notification has a "Play in mpv" action. The capture settings and
+  their reasons live in `gsr-common.sh`.
   `screenshot-common.sh` replaces the clipboard with empty text once a capture
   starts, so a paste before the new image is copied cannot send the previous
   screenshot. `wl-copy --clear` is not used: it sets a null selection, which
