@@ -65,10 +65,10 @@
           layer = "overlay";
         };
 
-        # Show Hyprland's glyph names in a Nerd Font; equal pill sizes keep the
-        # icons from shifting. Details: docs/desktop.md.
+        # Show workspace numbers; equal pill sizes keep the pills from shifting.
+        # Details: docs/desktop.md.
         widget.workspaces = {
-          label_source = "name";
+          label_source = "id";
           max_label_chars = 6;
           font_family = "JetBrainsMono Nerd Font Mono";
           font_scale = 1.5;

@@ -94,7 +94,7 @@ hl.config({
 	},
 })
 
--- 3. Workspaces (persistent, with Nerd Font glyph names shown by Noctalia)
+-- 3. Workspaces (persistent, named with Nerd Font glyphs for Noctalia tooltips)
 local workspace_names = {
 	"", -- 1 web (globe)
 	"", -- 2 code (code)
