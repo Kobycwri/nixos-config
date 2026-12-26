@@ -93,7 +93,8 @@ the journal.
   It starts after MPD so login does not race the daemon. `ExecStart` is
   `~/.scripts/blissify-sync.sh`; systemd units do not inherit the login PATH,
   so the unit sets `BLISSIFY` to the wrapper; the script also runs by hand and
-  falls back to PATH. `OnStartupSec = 2min`, `Persistent = true`.
+  falls back to PATH. `OnStartupSec = 2min`, `Persistent = true`. The unit runs
+  at Nice 19 with idle I/O so a scan cannot slow a game or interactive work.
 - rmpc config: foot implements Sixel but not the Kitty graphics protocol, which
   rmpc tries first with the default method, so `album_art.method = Sixel`
   (max 700×700). `S` queues songs close to the current one with

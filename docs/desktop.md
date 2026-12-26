@@ -17,8 +17,10 @@ because its config uses them; Noctalia is a separate feature
 
 - PipeWire with ALSA (32-bit too) and the PulseAudio compatibility layer;
   `security.rtkit.enable = true`.
-- `92-low-latency`: lower the server quantum from 1024 to 512 samples
-  (~10.7 ms instead of ~21.3 ms at 48 kHz) for lower game audio latency.
+- `92-quantum`: the server quantum stays at PipeWire's default 1024 samples
+  (~21.3 ms at 48 kHz) to keep audio wakeups low. A game that needs lower
+  latency can request it per process (for example `PIPEWIRE_LATENCY=512/48000`
+  in its launch options).
 - `99-mic-denoise`: RNNoise (Xiph's noise suppressor) runs as a WirePlumber
   smart filter between apps that record from the default microphone and the
   hardware source, so the default input stays the physical mic. The
@@ -90,16 +92,16 @@ User side (the `home-manager.users.${config.primaryUser}` block in the same file
   so the profile uses the system compositor/portal instead of a second copy;
   `configType = "lua"` hands `hyprland.lua` to Hyprland as its whole config
   (read as an opaque string, hence the `lua` flake check).
-- `systemd.variables`: `GDK_SCALE` and `PROTON_ENABLE_WAYLAND` only reach apps
-  Hyprland spawns directly. Noctalia launches apps as systemd user services,
-  which see only variables imported at session start, so the list adds both
-  alongside home-manager's defaults.
+- `systemd.variables`: `PROTON_ENABLE_WAYLAND` only reaches apps Hyprland
+  spawns directly. Noctalia launches apps as systemd user services, which see
+  only variables imported at session start, so the list adds it alongside
+  home-manager's defaults.
 - `extraConfig`: replaces `@cursor_path@` and `@cursor_size@` in the Lua with
   the stylix cursor file and nominal size, so a theme change cannot leave
   `xsetroot` pointing at a stale path.
-- `hyprland.lua` sections: 1 output, 2 general config (XWayland scale,
-  animations, cursor), 3 workspaces, 4 autostart, 5 keybinds, 6 window/layer
-  rules. The one monitor name is also in `modules/desktop/scripts/gsr-common.sh`
+- `hyprland.lua` sections: 1 output, 2 general config (XWayland scaling,
+  disabled animations, cursor), 3 workspaces, 4 autostart, 5 keybinds,
+  6 window/layer rules. The one monitor name is also in `modules/desktop/scripts/gsr-common.sh`
   because a shell script cannot read a Lua local; `scripts/check.sh` fails if they
   disagree.
 

@@ -48,27 +48,16 @@ hl.config({
 		enable_hyprcursor = false,
 	},
 	decoration = {
-		rounding = 20,
-		rounding_power = 2,
-
-		-- Shadows and blur are off: both add extra GPU passes over the 4K
-		-- desktop and neither is visible on the solid panels and windows here.
+		-- No rounding, shadows or blur: each is an extra pass over the 4K
+		-- desktop and none is used here.
+		rounding = 0,
 		shadow = {
 			enabled = false,
-			range = 4,
-			render_power = 3,
 		},
-
 		blur = {
 			enabled = false,
-			xray = true,
-			size = 3,
-			passes = 1,
-			vibrancy = 0.1696,
 		},
 	},
-	-- Animations add redraws on every window, workspace and layer change.
-	-- The curves and rules in section 2b stay, so `true` turns them back on.
 	animations = {
 		enabled = false,
 	},
@@ -96,59 +85,14 @@ hl.config({
 		no_donation_nag = true,
 	},
 
-	-- XWayland cannot do fractional scaling, so at this output's scale = 1.5
-	-- X clients are drawn at 1x and upscaled by the compositor, which is what
-	-- makes them look soft. Zero scaling draws them 1:1 on real pixels
-	-- instead: sharp, but no longer sized by the monitor scale, so each
-	-- toolkit has to scale itself (section 2a).
+	-- XWayland cannot do fractional scaling: X11 clients draw at the logical
+	-- 2560x1440 and Hyprland upscales them to the 4K output. That is a little
+	-- soft, but much lighter for X11 apps such as Steam than drawing at full
+	-- 4K (zero scaling). Wayland apps scale natively.
 	xwayland = {
-		force_zero_scaling = true,
+		force_zero_scaling = false,
 	},
 })
-
--- 2a. XWayland toolkit scaling
--- GDK_SCALE is the only session-wide lever that is safe: GTK ignores it on
--- Wayland, and it is integer-only, so 2 is 33% over the compositor's 1.5
--- (1 would be 33% under). QT_SCALE_FACTOR is deliberately not set: Qt
--- multiplies it by the compositor scale, so a global 1.5 would render
--- Wayland-native Qt apps (Krita) at 2.25. An X11-only Qt app needs it in its
--- own desktop entry instead. modules/desktop/hyprland.nix adds GDK_SCALE to the
--- systemd import list too, so apps Noctalia starts as systemd user services
--- get it.
-hl.env("GDK_SCALE", "2")
-
--- 2b. Animations
--- Hyprland ships these as its default config (share/hypr/hyprland.lua in the
--- package); this file replaces that config wholesale, so the curves and rules
--- have to be declared here too or the animation tree has nothing to inherit.
--- They are disabled in section 2 for performance; keeping the declarations
--- means enabling them again is one flag. Values are upstream's, including the
--- ~194 ms fade for a workspace change, which is also the cheapest style to
--- render at 4K.
-hl.curve("easeOutQuint", {type = "bezier", points = {{0.23, 1}, {0.32, 1}}})
-hl.curve("easeInOutCubic", {type = "bezier", points = {{0.65, 0.05}, {0.36, 1}}})
-hl.curve("linear", {type = "bezier", points = {{0, 0}, {1, 1}}})
-hl.curve("almostLinear", {type = "bezier", points = {{0.5, 0.5}, {0.75, 1}}})
-hl.curve("quick", {type = "bezier", points = {{0.15, 0}, {0.1, 1}}})
-hl.curve("easy", {type = "spring", mass = 1, stiffness = 238.1191, damping = 24.21279333})
-
-hl.animation({leaf = "global", enabled = true, speed = 10, bezier = "default"})
-hl.animation({leaf = "border", enabled = true, speed = 5.39, bezier = "easeOutQuint"})
-hl.animation({leaf = "windows", enabled = true, speed = 4.79, spring = "easy"})
-hl.animation({leaf = "windowsIn", enabled = true, speed = 4.1, spring = "easy", style = "popin 87%"})
-hl.animation({leaf = "windowsOut", enabled = true, speed = 1.49, bezier = "linear", style = "popin 87%"})
-hl.animation({leaf = "fadeIn", enabled = true, speed = 1.73, bezier = "almostLinear"})
-hl.animation({leaf = "fadeOut", enabled = true, speed = 1.46, bezier = "almostLinear"})
-hl.animation({leaf = "fade", enabled = true, speed = 3.03, bezier = "quick"})
-hl.animation({leaf = "layers", enabled = true, speed = 3.81, bezier = "easeOutQuint"})
-hl.animation({leaf = "layersIn", enabled = true, speed = 4, bezier = "easeOutQuint", style = "fade"})
-hl.animation({leaf = "layersOut", enabled = true, speed = 1.5, bezier = "linear", style = "fade"})
-hl.animation({leaf = "fadeLayersIn", enabled = true, speed = 1.79, bezier = "almostLinear"})
-hl.animation({leaf = "fadeLayersOut", enabled = true, speed = 1.39, bezier = "almostLinear"})
-hl.animation({leaf = "workspaces", enabled = true, speed = 1.94, bezier = "almostLinear", style = "fade"})
-hl.animation({leaf = "workspacesIn", enabled = true, speed = 1.21, bezier = "almostLinear", style = "fade"})
-hl.animation({leaf = "workspacesOut", enabled = true, speed = 1.94, bezier = "almostLinear", style = "fade"})
-hl.animation({leaf = "zoomFactor", enabled = true, speed = 7, bezier = "quick"})
 
 -- 3. Workspaces (persistent, with Nerd Font glyph names shown by Noctalia)
 local workspace_names = {
@@ -455,32 +399,10 @@ hl.window_rule({
 	fullscreen_state = "0 0",
 })
 
--- Noctalia's layers open and close without the animation. Blur stays off for
--- them: each blurred toast makes the compositor redraw more work, which shows
--- up as a hitch over a fullscreen game even when the game's FPS is unchanged.
-local noctalia_layer = "^noctalia-(bar-.+|notification|dock|panel|attached-panel|osd|window-switcher)$"
-
-hl.layer_rule({
-	name = "noctalia-no-anim",
-	match = {
-		namespace = noctalia_layer,
-	},
-	no_anim = true,
-})
-
 -- Gamescope rule for low-latency integer scaling. `immediate` only takes
 -- effect with general.allow_tearing enabled above.
 hl.window_rule({
 	match = { class = "^gamescope$" },
 	fullscreen = true,
 	immediate = true, -- Enables tearing/immediate flips for zero input lag
-})
-
--- Fix screenshot animation issues
-hl.layer_rule({
-	name = "screenshot-no-anim",
-	match = {
-		namespace = "^(wayfreeze|selection)$",
-	},
-	no_anim = true,
 })

@@ -1,4 +1,4 @@
-# Boot: systemd-boot, CachyOS kernel, sysctls and the sched-ext scheduler.
+# Boot: systemd-boot, CachyOS kernel and sysctl tuning.
 # Background: docs/core.md
 {pkgs, ...}: {
   boot = {
@@ -35,12 +35,5 @@
       enabled = "madvise";
       defrag = "defer+madvise";
     };
-  };
-
-  # scx_flow ranks waking tasks (games, audio, compositor) ahead of long CPU
-  # work; the kernel falls back to its default if it stops.
-  services.scx-loader = {
-    enable = true;
-    config.default_sched = "scx_flow";
   };
 }

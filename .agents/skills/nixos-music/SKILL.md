@@ -60,7 +60,8 @@ keybind, shells and `music-fetch`; upstream still reads those variables and
 warns when they are unset. `music-fetch` runs `blissify update` only when
 `~/.config/bliss-rs/config.json` and `songs.db` exist, so it skips cleanly
 inside the sandbox (that directory is not shared) and the host timer analyzes
-the new files.
+the new files. The analysis unit runs at Nice 19 with idle I/O so a scan does
+not compete with games or interactive work.
 
 ## From the agent sandbox
 

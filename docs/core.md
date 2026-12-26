@@ -75,10 +75,6 @@ Background moved out of `modules/core/*.nix` and `modules/services/*.nix`.
   `always` inflates resident memory and compaction work. `hugetlb=1` in the
   session then marks malloc heap memory with `MADV_HUGEPAGE`, so only opt-in
   memory gets huge pages.
-- `services.scx-loader` with `scx_flow`: a sched-ext scheduler that ranks tasks
-  by a latency score, so short tasks that wake often (games, audio, compositor)
-  run ahead of long CPU work such as builds. The kernel falls back to its
-  default scheduler if `scx_flow` stops.
 
 ## Locale (`locale.nix`)
 

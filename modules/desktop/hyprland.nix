@@ -57,7 +57,6 @@
         "WAYLAND_DISPLAY"
         "XDG_CURRENT_DESKTOP"
         "XDG_SESSION_TYPE"
-        "GDK_SCALE"
         "PROTON_ENABLE_WAYLAND"
       ];
 

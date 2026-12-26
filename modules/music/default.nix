@@ -160,6 +160,10 @@
           };
           Service = {
             Type = "oneshot";
+            # Keep the library scan at the lowest CPU and I/O priority so it
+            # cannot slow a game or interactive work.
+            Nice = 19;
+            IOSchedulingClass = "idle";
             ExecStart = "${config.home.homeDirectory}/.scripts/blissify-sync.sh";
             # Use the wrapper from home.packages (MPD defaults, absolute path).
             Environment = ["BLISSIFY=${blissifyCli}/bin/blissify"];
