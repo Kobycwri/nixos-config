@@ -16,7 +16,6 @@ description: >
 ./scripts/check.sh --fast     # stop before the dry-build
 ./scripts/check.sh --strict   # also fail on evaluation warnings
 ./scripts/check.sh --ci       # --fast, cheap checks only (what CI runs)
-./scripts/check.sh --no-home  # local run without the standalone home profile
 ./scripts/check.sh --only monitor  # one stage, then stop
 ```
 
@@ -27,33 +26,30 @@ checks are visible. `--only` is for
 narrowing a failure, not for finishing a task: the default run is complete.
 
 CI runs `nix develop .#ci --command ./scripts/check.sh --ci --strict`; that is
-the invocation that reproduces a red build locally. While a heavy package in
-the home profile is unbuilt (llama.cpp/CUDA, yapfast), use the same
-`--ci --strict` as the iteration gate: the default local run builds
-`checks.home`, so an unrelated package change can occupy it for a long time.
-`--no-home` is the same trade for a local run that still needs the `lua` check.
+the invocation that reproduces a red build locally.
 
-The runner is weak, so
-`--ci` drops the two expensive checks (`home`: every package in the standalone
-profile; `lua`: a 1.2 GiB Hyprland closure) and `.#ci` is the light devShell, no
-nix-index, which is absent from cache.nixos.org. Both checks still run in a
-local `./scripts/check.sh`, so a green CI run never means a copy of the config
-that was never built was pushed. `nix run .#check` (flake `apps.check`) runs
-the full check without the devShell wrapper, but only from inside the
-repository: `check.sh` finds the tree with `git rev-parse --show-toplevel`.
+The runner is weak, so `--ci` drops the one expensive check (`lua`: a 1.2 GiB
+Hyprland closure) and `.#ci` is the light devShell, no nix-index, which is
+absent from cache.nixos.org. `lua` still runs in a local `./scripts/check.sh`,
+so a green CI run never means a copy of the config that was never built was
+pushed. `nix run .#check` (flake `apps.check`) runs the full check without the
+devShell wrapper, but only from inside the repository: `check.sh` finds the tree
+with `git rev-parse --show-toplevel`.
 
-It marks untracked `.nix`/`.sh`/`.lua`/`.yaml`/`.c` files intent-to-add first,
-because `nix eval` cannot see untracked files — a new module would otherwise
-"not exist" — and it removes the marks it created on exit, so the index is left
-as it was found. Content another agent staged for the same path while the run
-was going survives that cleanup; an older version removed the entry by path and
-threw such a staged change away. The non-Nix suffixes are there because Hyprland's Lua config, stylix's
-palette and the seccomp filter's C source are all read by path; `.sh` is there
-because `home/scripts/default.nix` lists that directory by path too, so an
-untracked script would silently vanish from the evaluated profile instead of
-erroring. The script stage also fails when a `$HOME/.scripts/*.sh` path named in
-`hyprland.lua` has no matching file in `home/scripts/`: the `lua` check proves
-the keybind compiles, not that the file it names exists.
+It marks untracked `.nix`/`.sh`/`.lua`/`.yaml`/`.c`/`.patch` files intent-to-add
+first, because `nix eval` cannot see untracked files — a new module would
+otherwise "not exist" — and it removes the marks it created on exit, so the
+index is left as it was found. Content another agent staged for the same path
+while the run was going survives that cleanup; an older version removed the
+entry by path and threw such a staged change away. The non-Nix suffixes are
+there because Hyprland's Lua config, stylix's palette, the seccomp filter's C
+source and module patches are all read by path; `.sh` is there because feature
+modules read their `scripts/` directories by path too, so an untracked script
+would silently vanish from the evaluated profile instead of erroring. The
+script stage also fails when a `$HOME/.scripts/*.sh` path named in
+`hyprland.lua` has no matching file under `modules/*/scripts/` or
+`hosts/*/scripts/`: the `lua` check proves the keybind compiles, not that the
+file it names exists.
 
 Use `--strict` when you are finishing a task: warnings are not cosmetic here.
 Dropping a "redundant" `networking.useNetworkd` once put networkd and dhcpcd on
@@ -67,13 +63,11 @@ is plain so it stays greppable. Do not add `|& nom --json` to a piped rerun.
 ## The pieces, if you need one alone
 
 - `alejandra --check .` — format. Fix with `alejandra <file>`.
-- `nix flake check --no-build` — evaluates every check and both profiles.
-- `nix build .#checks.<system>.{lint,shellcheck,shellformat,lua,workflows,home}`
-  — the fast checks. `home` is the standalone profile's activation package: it
-  builds for real (not just evaluates), because eval alone cannot catch a
-  derivation that fails after a double-applied overlay. That is why `--ci` drops
-  it and `lua` from this list, and why a local run keeps both. `<system>` comes
-  from `nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system`.
+- `nix flake check --no-build` — evaluates every check.
+- `nix build .#checks.<system>.{lint,shellcheck,shellformat,lua,workflows}`
+  — the fast checks. `lua` builds for real and needs the Hyprland closure, so
+  `--ci` drops it from this list; a local run keeps it. `<system>` comes from
+  `nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system`.
 - `./scripts/measure.sh <installable>…` — closure size of one package, or the
   union of several. Use the union when weighing a removal: shared paths are
   counted once, and that is the space actually released.
@@ -110,7 +104,7 @@ nix develop --command statix check <one path>   # statix takes a single TARGET
 ```
 
 The devShell is the single source for the lint tools the checks use, so they
-cannot drift. `nu` is not in it — it comes from `home/programs/nushell.nix`.
+cannot drift. `nu` is not in it — nushell comes from `modules/core/shell.nix`.
 
 ## One-off values and interactive programs
 

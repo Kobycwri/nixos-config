@@ -1,7 +1,6 @@
-# Theming: the palette, icons, cursors and fonts are in ./stylix.nix, which
-# the standalone home profile imports as well. What is left here is NixOS-only:
-# extra font packages, the console font (the TTY font, unrelated to the
-# Wayland session) and the system Xcursor fallback theme.
+# NixOS-only theming: the palette, icons, cursors and fonts are in
+# ./stylix.nix; here are extra font packages, the TTY console font and the
+# Xcursor fallback theme. Background: docs/desktop.md
 {
   config,
   pkgs,

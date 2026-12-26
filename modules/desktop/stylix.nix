@@ -1,24 +1,16 @@
-# The stylix settings themselves: one base16 palette (Rose Pine), Rose Pine
-# icons, Catppuccin Mocha Mauve cursors and fonts. This is a plain module
-# without any NixOS-only options, so both the system (through themes.nix) and
-# the standalone home profile in flake.nix import it: stylix defines the same
-# options in its NixOS and home modules, so importing one file keeps the two
-# from drifting apart.
-{pkgs, ...}: {
+# Stylix: Rose Pine palette (vendored), icons, cursors and fonts.
+# Background: docs/desktop.md
+{
+  config,
+  pkgs,
+  ...
+}: {
   stylix = {
     enable = true;
-    # stylix compares itself against the home-manager it sees; the flake pins
-    # home-manager independently of stylix's own pin, so the check fires on
-    # every evaluation even though the two are compatible.
+    # Flake pins home-manager independently of stylix's own pin.
     enableReleaseChecks = false;
     polarity = "dark";
-    # The palette is vendored next to this file rather than taken from
-    # pkgs.base16-schemes: `"${pkgs.base16-schemes}/..."` is a store-path string
-    # that base16.nix reads with `builtins.readFile`, so evaluating the palette
-    # has to realise a derivation (import-from-derivation). That works only
-    # where the package is already built; on a cold CI runner
-    # `nix flake check --no-build` refuses it. A path literal is read as plain
-    # source, with no build and no store lookup.
+    # Vendored palette: a path literal avoids import-from-derivation on CI.
     base16Scheme = ./rose-pine.yaml;
 
     cursor = {
@@ -34,10 +26,7 @@
       light = "rose-pine-dawn";
     };
 
-    # Stylix only auto-enables its Qt target when Home Manager is driven by
-    # NixOS (modules/qt/hm.nix: autoEnable = nixosConfig != null). Enable it
-    # here as well so the standalone home profile gets the same qt5ct/Kvantum
-    # setup as the system profile.
+    # Explicit so Qt theming does not depend on stylix auto-enable.
     targets.qt.enable = true;
 
     fonts = {
@@ -65,5 +54,16 @@
         desktop = 10;
       };
     };
+  };
+
+  home-manager.users.${config.primaryUser} = _: {
+    # Stylix's river target still defines the pre-rename
+    # wayland.windowManager.river.settings option, which current home-manager
+    # only provides as a renamed alias; river is not used here.
+    stylix.targets.river.enable = false;
+
+    # Keep stylix from stretching MangoHud's font; the gaming base uses real
+    # pixel sizes.
+    stylix.targets.mangohud.fonts.enable = false;
   };
 }

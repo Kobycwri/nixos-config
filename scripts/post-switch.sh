@@ -66,13 +66,14 @@ noctalia_running() {
 }
 
 echo "== login shell =="
-user_shell=$(getent passwd main | cut -d: -f7)
+login_user=$(id -un)
+user_shell=$(getent passwd "$login_user" | cut -d: -f7)
 if [ -z "$user_shell" ]; then
-	fail "user main has no passwd entry"
+	fail "user $login_user has no passwd entry"
 elif grep -qxF "$user_shell" /etc/shells; then
-	pass "main's login shell $user_shell is listed in /etc/shells"
+	pass "$login_user's login shell $user_shell is listed in /etc/shells"
 else
-	fail "main's login shell '$user_shell' is not in /etc/shells (chsh and polkit would refuse it)"
+	fail "$login_user's login shell '$user_shell' is not in /etc/shells (chsh and polkit would refuse it)"
 fi
 
 echo "== system units =="
@@ -106,7 +107,7 @@ if [ "$user_manager" -eq 0 ]; then
 	skip "media units" "no systemd user manager for this user"
 else
 	# The two scrobblers are deliberately inactive until their credential file
-	# exists (home/programs/music.nix makes systemd skip them), so a missing or
+	# exists (modules/music/default.nix makes systemd skip them), so a missing or
 	# empty file is a skip, not a failure. mpd, mpd-mpris, playerctld and the
 	# analysis timer have no such precondition and are expected to be up.
 	for unit in mpd mpd-mpris playerctld listenbrainz-mpd mpdscribble blissify-analyze.timer; do

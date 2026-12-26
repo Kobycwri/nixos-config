@@ -1,0 +1,112 @@
+# User and app notes
+
+Background moved out of the old `home/` profile and from the feature modules
+that hold user settings. The home-manager settings are no longer in a separate
+folder: each feature file owns its `home-manager.users.<primaryUser>` block.
+
+## How the user side fits together
+
+- `hosts/nixos/user.nix` sets `primaryUser = "main"` and the host user's
+  personal settings. Shared modules read `config.primaryUser`; they never write
+  the login name.
+- `modules/core/users.nix` declares the `primaryUser` option and creates the
+  NixOS account with that name (`wheel`, `gamemode`, nushell shell).
+- `modules/core/home.nix` is the base home-manager profile attached to that
+  user: XDG folders, `home.stateVersion`, backup files and the `pkttyagent`
+  wrapper.
+- `hosts/nixos/home-manager.nix` only enables home-manager (`useGlobalPkgs`,
+  `useUserPackages`, `extraSpecialArgs`).
+- Each feature module adds its own user settings to
+  `home-manager.users.${config.primaryUser}` and, when it has scripts, links
+  them into `~/.scripts`.
+
+To use another login on a new host, change `primaryUser` in
+`hosts/nixos/user.nix`; shared feature modules do not need editing.
+
+## Host user (`hosts/nixos/user.nix`)
+
+- `primaryUser = "main"`.
+- Last.fm scrobble account `Kobycwri` for mpdscribble. The username is public,
+  so it stays in the repo; the password file path is set by the music module
+  (`modules/music/default.nix`).
+- The host-specific wired-address toggle: `hosts/nixos/scripts/ip-toggle.sh` is
+  linked to `~/.scripts/ip-toggle.sh` and `xdg.desktopEntries.ip-toggle` adds
+  the app-launcher entry. Both belong to this machine's `enp34s0` addresses.
+
+## Base profile (`modules/core/home.nix`)
+
+- `xdg.userDirs.enable = true` and `createDirectories = true` write
+  `~/.config/user-dirs.dirs` with the standard XDG folders and create missing
+  ones (Desktop, Documents, Downloads, Music, Pictures, Projects, Public,
+  Templates, Videos); existing directories stay. `user-dirs.dirs.force = true`
+  replaces a file that predates these folders instead of stopping activation
+  with "would be clobbered".
+- `home.stateVersion = "26.05"`.
+- `home.backupFileExtension = "backup"`: move an existing real file to
+  `<name>.backup` before linking a managed file instead of aborting activation.
+  Apps such as Noctalia rewrite their config, so a switch can hit a collision.
+- The `pkttyagent` wrapper drops `--fallback` so systemd tools prompt in the
+  terminal (see `docs/core.md`).
+- `stylix.targets.river.enable = false` and the MangoHud font override live in
+  the user block of `modules/desktop/stylix.nix`.
+
+## Apps
+
+- **Browsers (`modules/apps/browsers.nix`)**: LibreWolf (default) and Chromium.
+  `xdg.mimeApps` sets `librewolf.desktop` for HTML/XHTML/http/https/about/
+  unknown and `xdg.configFile."mimeapps.list".force = true` so an app rewrite
+  cannot break a switch. The Roblox handlers live with Nightcap in
+  `modules/gaming/games.nix`; `inode/directory` opens Luciole from
+  `modules/desktop/session.nix`.
+- **Coding (`modules/apps/coding.nix`)**: Zed with every language server,
+  formatter and debugger supplied by Nix instead of downloaded at runtime.
+  `extraPackages` only reaches Zed's own PATH, so go, python3 and ruff are also
+  in `home.packages`. `defaultEditor = true` puts `zeditor --wait` in
+  `EDITOR`/`VISUAL`. Extensions (`nix`, `luau`, `lua`) are fetched from Zed's
+  marketplace on first launch and are not in `flake.lock`. Node is forced to
+  Nix's Node (`node.path`, `node.npm_path`). Nix formatter is alejandra; Luau
+  and Lua use stylua on save; `hl` is a global for both Lua servers.
+- **Graphics (`modules/apps/graphics.nix`)**: GIMP and Krita.
+- **CLI (`modules/apps/cli.nix`)**: fastfetch, nvtop, dust, fd, ripgrep (Yazi's
+  `/` and `?` search), ouch-rar (`7zz` backs Yazi's archive preview/extract),
+  android-tools, bat, lazygit and btop's config (`package = null`; btop comes
+  from the system as btop-cuda in `modules/core/default.nix`).
+- **yapfast (`modules/apps/yapfast.nix`)**: patched locally with
+  `yapfast-notifications.patch`. It gives no desktop notification while its
+  window is focused, so a message in another conversation only makes a sound;
+  the patch shows the notification unless that conversation is being read, as
+  the sound already does. It uses `localBuild` (mold + 32 KiB tcache; upstream
+  builds bundled AWS-LC with cmake).
+- **Desktop session tools** (`modules/desktop/session.nix`): foot, yazi,
+  luciole, Wayland helpers, screenshot/recorder scripts and playerctld; details
+  in `docs/desktop.md`.
+- **Music** (`modules/music/default.nix`) and **Amethyst**
+  (`modules/gaming/amethyst.nix`): see `docs/music.md` and `docs/gaming.md`.
+
+## Script linking
+
+Each feature links its own scripts into `~/.scripts/<name>` from its
+`home-manager.users.${config.primaryUser}` block:
+
+- `modules/desktop/session.nix`: the screenshot, game-recorder and
+  `player-shift.sh` scripts.
+- `modules/music/default.nix`: `blissify-sync.sh`, `music-common.sh`,
+  `music-fetch.sh`, `music-retag.sh`.
+- `modules/agents/llm.nix`: `llm.sh`.
+- `modules/gaming/autoclicker.nix`: `theclicker-toggle.sh`.
+- `hosts/nixos/user.nix`: `ip-toggle.sh`, which is host-specific.
+
+Add a script beside its feature's module, `git add` it (a flake only sees
+tracked files, so an untracked script silently disappears from the profile even
+though `check.sh` intent-adds it for its own run), `chmod +x` it (the store
+keeps the source mode; `scripts/check.sh` fails without it), link it from the
+module's `home.file`, then reference it by absolute path. `*-common.sh` helpers
+must be linked too: each script computes `script_dir` from `dirname "$0"`,
+which is `~/.scripts` for the profile link, and sources the helper from there.
+Non-`.sh` files and subdirectories are left alone.
+
+Hyprland calls scripts by absolute path (`$HOME/.scripts/*.sh`, see
+`modules/desktop/hyprland.lua`), so keep the names used there. Scripts must have
+the executable bit set: `scripts/check.sh` verifies it and that the shebang is
+`#!/bin/sh` or `#!/usr/bin/env bash`. See `docs/scripts.md` for what each
+script does.

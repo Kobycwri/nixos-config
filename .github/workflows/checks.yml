@@ -1,8 +1,8 @@
 # The cheap half of ./scripts/check.sh: script parsing, alejandra,
 # `nix flake check --no-build`, the lint/shellcheck/shellformat/workflows checks
 # and the evaluation-warning gate. A runner is a weak machine, so everything
-# expensive stays local: the dry-build (kernel and system), `home` (builds every
-# package in the standalone profile) and `lua` (a 1.2 GiB Hyprland closure).
+# expensive stays local: the dry-build (kernel and system) and `lua` (a
+# 1.2 GiB Hyprland closure).
 #
 # Everything runs through the flake's `ci` devShell, so CI uses exactly the
 # tools `flake.nix` names instead of whatever a runner image happens to ship.

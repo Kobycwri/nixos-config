@@ -29,26 +29,28 @@ nix eval --json .#nixosConfigurations.nixos.options.<option.path>.type.descripti
 
 ## Home Manager options
 
-They are not reachable under `config.home-manager.users…` in this flake. Evaluate
-the standalone profile instead (about 2 s):
-
-```bash
-nix eval --raw '.#homeConfigurations."main@nixos".options.<option.path>.description'
-```
-
-The single quotes are required: `"main@nixos"` is a quoted attribute name.
-
-When the MCP and the eval both come up empty, read the module itself:
+Home-manager is applied by the NixOS module: feature modules attach to
+`home-manager.users.<primaryUser>` (`hosts/nixos/user.nix` sets
+`primaryUser = "main"`), so the option definitions live in the pinned
+home-manager input, not in a standalone profile. When the MCP and the eval both
+come up empty, read the module itself:
 
 ```bash
 nix eval --raw --impure --expr '(builtins.getFlake "path:'"$PWD"'").inputs.home-manager.outPath'
-# then grep modules/programs/<name>.nix under that store path
+# then grep modules/programs/<name>.nix or modules/services/<name>.nix under that store path
+```
+
+To read a value this configuration sets, evaluate the home-manager submodule of
+the system:
+
+```bash
+nix eval --json '.#nixosConfigurations.nixos.config.home-manager.users.main.<path>'  # primaryUser of this host
 ```
 
 ## Packages and the binaries they provide
 
 ```bash
-nix-locate --minimal bin/<name>          # needs the prebuilt index (modules/agents/default.nix)
+nix-locate --minimal bin/<name>          # needs the prebuilt index (modules/agents/nix-index.nix)
 nix build --no-link --print-out-paths .#nixosConfigurations.nixos.pkgs.<package>
 ```
 

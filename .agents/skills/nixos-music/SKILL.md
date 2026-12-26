@@ -13,8 +13,8 @@ description: >
 
 - `~/Music` is the library: MPD's `musicDirectory`, beets' `directory`, and
   where `beet import` moves downloads.
-- beets' config is a store symlink from `home/programs/music.nix`; the database
-  is `~/.local/share/beets/library.db`.
+- beets' config is a store symlink from `modules/music/default.nix`; the
+  database is `~/.local/share/beets/library.db`.
 - Credentials live outside the store, mode 0600:
   `~/.config/beets/acoustid-key`,
   `~/.config/listenbrainz-mpd/token`,
@@ -24,8 +24,8 @@ description: >
   `blissify-analyze.timer`. The two scrobblers are skipped by systemd until
   their credential file exists and is non-empty; that is not a failed unit.
 - `music-fetch` and `music-retag` are wrappers that exec a store copy of
-  `home/scripts/`, so `music-common.sh` sits beside `music-retag.sh` and both
-  work inside `freebuff-box` without sharing `~/.scripts`.
+  `modules/music/scripts/`, so `music-common.sh` sits beside `music-retag.sh`
+  and both work inside `freebuff-box` without sharing `~/.scripts`.
 
 ## Commands
 
@@ -76,7 +76,7 @@ the AcoustID key. The wrappers pick up their store copies on their own, so
 `~/.scripts` is not shared. An entry equal to or containing `$HOME` is refused
 by the wrapper; name the specific directories.
 
-In nushell, `freebuff-music` (defined in `home/programs/nushell.nix`) sets the
+In nushell, `freebuff-music` (defined in `modules/core/shell.nix`) sets the
 same list for one launch.
 
 ## Operational lessons

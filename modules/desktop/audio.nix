@@ -1,6 +1,5 @@
-# PipeWire/WirePlumber for the session. Hardware-specific rules, such as the
-# C-Media USB DAC's soft mixer and hardware level, live in the host directory
-# (hosts/nixos/peripherals.nix), so this module stays valid on another machine.
+# PipeWire/WirePlumber for the session; host DAC rules live in hosts/nixos/peripherals.nix.
+# Background: docs/desktop.md
 {pkgs, ...}: {
   services.pipewire = {
     enable = true;
@@ -10,19 +9,13 @@
     };
     pulse.enable = true;
 
-    # Lower the server quantum from PipeWire's default 1024 to 512 samples
-    # (~10.7 ms at 48 kHz instead of ~21.3 ms), for lower game audio latency.
+    # 512-sample quantum (~10.7 ms at 48 kHz) for lower game audio latency.
     extraConfig.pipewire."92-low-latency" = {
       "context.properties"."default.clock.quantum" = 512;
     };
 
-    # RNNoise (Xiph's noise suppressor) runs as a WirePlumber smart filter
-    # between apps that record from the default microphone and the hardware
-    # source, so the default input stays the physical mic. The default-target
-    # filter follows whichever mic is default. The graph is mono (stereo mics
-    # are downmixed) and needs the 48 kHz rate (PipeWire's default). A higher
-    # VAD threshold mutes more noise but can cut quiet speech; the plugin author
-    # suggests 85-95. Apps that explicitly select a raw hardware mic bypass it.
+    # RNNoise suppression on the default mic (WirePlumber smart filter, mono at
+    # 48 kHz); VAD 85-95; raw hardware mics bypass it. Details: docs/desktop.md.
     extraConfig.pipewire."99-mic-denoise" = {
       "context.modules" = [
         {

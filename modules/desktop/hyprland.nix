@@ -1,45 +1,76 @@
-# System side of the Hyprland session: the compositor (XWayland included, as
-# the module defaults to it), the portal backends (screenshots, file pickers,
-# screen sharing) and the Wayland hint Electron/Chromium apps read. The user config is loaded by home-manager
-# (home/programs/hyprland.nix); the lock screen and idle timer are Noctalia's
-# (home/programs/noctalia.nix), which is why no lock/idle daemon is installed
-# here.
-_: {
-  programs.hyprland.enable = true;
+# Hyprland: compositor and portals on the system side, plus the user's session
+# config (Lua keybinds and rules in ./hyprland.lua). Pulls in the theme and
+# session tools its config expects. Background: docs/desktop.md
+{config, ...}: {
+  imports = [
+    ./themes.nix
+    ./session.nix
+  ];
 
-  # The polkit *daemon* is enabled by default; the GUI agent that answers its
-  # prompts is a per-session program and is installed by home-manager
-  # (home/programs/default.nix) and started from home/programs/hyprland.lua.
-  # Terminal commands keep their prompts in the terminal: systemd tools via the
-  # pkttyagent wrapper there and pkexec via the patched polkit package set in
-  # modules/core/users.nix.
+  programs.hyprland.enable = true;
 
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1";
   };
 
-  # Luciole uses GVfs for Trash and SFTP/SMB/WebDAV mounts. The module also
-  # enables FUSE and udisks2, which its mount handling relies on.
+  # Luciole uses GVfs for Trash and remote mounts (also enables FUSE/udisks2).
   services.gvfs.enable = true;
 
-  # XWayland stays at its default (enabled), since games and a few tools still
-  # need it; nothing here overrides it.
-
-  # The Hyprland and GNOME keyring modules provide the portal and its backends.
-  # Spell out the selection for each desktop instead of leaving portal choice
-  # to XDG_CURRENT_DESKTOP: Hyprland handles screenshots/screencast, but file
-  # pickers and everything else go to the GTK portal, which is the one that
-  # understands the desktop's GTK apps.
+  # Explicit portal choice: Hyprland for screenshots/screencast, GTK for file
+  # pickers. `common` covers processes started outside the compositor.
   xdg.portal.config = {
-    # Desktops without a per-desktop block fall back to `common`. Without it,
-    # a process that starts with XDG_CURRENT_DESKTOP unset (a systemd user
-    # unit, anything spawned outside the compositor) finds no configuration
-    # and xdg-desktop-portal logs "No portal configuration file found" before
-    # using the backends' own defaults.
     common.default = ["gtk"];
     hyprland = {
       default = ["hyprland" "gtk"];
       "org.freedesktop.impl.portal.FileChooser" = ["gtk"];
+    };
+  };
+
+  home-manager.users.${config.primaryUser} = {
+    config,
+    pkgs,
+    ...
+  }: {
+    # Hyprland creates hyprland-session.target; user units (Noctalia) must
+    # start after the compositor, not just after login.
+    wayland.systemd.target = "hyprland-session.target";
+
+    # The GUI polkit agent autostarted by hyprland.lua; the package only ships
+    # libexec/hyprpolkitagent, so a wrapper gives it a plain command.
+    home.packages = [
+      (pkgs.writeShellScriptBin "hyprpolkitagent" ''
+        exec ${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent
+      '')
+    ];
+
+    wayland.windowManager.hyprland = {
+      enable = true;
+      # Use the system's compositor and portal instead of a second copy.
+      package = null;
+      portalPackage = null;
+      configType = "lua";
+
+      # Variables for apps Noctalia launches as systemd user services.
+      systemd.variables = [
+        "DISPLAY"
+        "HYPRLAND_INSTANCE_SIGNATURE"
+        "WAYLAND_DISPLAY"
+        "XDG_CURRENT_DESKTOP"
+        "XDG_SESSION_TYPE"
+        "GDK_SCALE"
+        "PROTON_ENABLE_WAYLAND"
+      ];
+
+      # Fill the stylix cursor path and size into the Lua config so a theme
+      # change cannot leave xsetroot pointing at a missing file.
+      extraConfig =
+        builtins.replaceStrings
+        ["@cursor_path@" "@cursor_size@"]
+        [
+          "${config.home.homeDirectory}/.icons/${config.stylix.cursor.name}/cursors/left_ptr"
+          (toString config.stylix.cursor.size)
+        ]
+        (builtins.readFile ./hyprland.lua);
     };
   };
 }

@@ -4,7 +4,7 @@
 # Nix ignores untracked files, so a module written but not yet `git add`-ed does
 # not exist to the evaluator: every expression that reaches it fails with
 #
-#   error: Path 'home/programs/x.nix' in the repository "..." is not tracked by Git.
+#   error: Path 'modules/apps/x.nix' in the repository "..." is not tracked by Git.
 #
 # scripts/check.sh works around this for its own run, but it drops the
 # intent-to-add entries again on exit, so "check.sh passed, now eval the value
@@ -12,7 +12,7 @@
 # nix invocation and restores the index afterwards.
 #
 #   ./scripts/nix-eval.sh --raw .#nixosConfigurations.nixos.config.boot.loader.timeout
-#   ./scripts/nix-eval.sh --json .#homeConfigurations.\"main@nixos\".config.home.stateVersion
+#   ./scripts/nix-eval.sh --json '.#nixosConfigurations.nixos.config.home-manager.users.main.home.stateVersion'
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -25,10 +25,11 @@ cleanup() {
 trap cleanup EXIT
 
 # .lua, .yaml, .sh and .c files are included because
-# home/programs/hyprland.lua, modules/desktop/rose-pine.yaml,
-# home/scripts/*.sh and modules/agents/seccomp-filter.c are read by path, which
-# fails the same way as a .nix file. mark_untracked (scripts/untracked.sh,
-# shared with check.sh) carries the suffix list in one place.
+# modules/desktop/hyprland.lua, modules/desktop/rose-pine.yaml,
+# scripts under modules/*/scripts and hosts/*/scripts, and
+# modules/agents/seccomp-filter.c are read by path, which fails the same way as a
+# .nix file. mark_untracked (scripts/untracked.sh, shared with check.sh) carries
+# the suffix list in one place.
 # shellcheck source=scripts/untracked.sh
 source "$root/scripts/untracked.sh"
 # Same lock as check.sh: the mark is repo-wide index state, and a second run

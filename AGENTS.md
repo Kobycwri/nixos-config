@@ -1,8 +1,10 @@
 # NixOS Project Instructions
 
 ## Environment Notes
-- Flake target: `.#nixos` (`nixosConfigurations.nixos`), user `main`, standalone
-  home profile `homeConfigurations."main@nixos"`.
+- Flake target: `.#nixos` (`nixosConfigurations.nixos`). `hosts/nixos/default.nix`
+  is the host recipe; `hosts/nixos/user.nix` sets `primaryUser` (here `main`),
+  and feature modules attach user settings through
+  `home-manager.users.<primaryUser>`.
 - Your tool commands execute in `bash` (do not use `nushell` syntax unless
   explicitly invoking `nu -c`).
 
@@ -70,8 +72,9 @@ before improvising.
     a tree, and never read `~/.ssh`, `~/.gnupg` or the contents of a token or
     credential file.
 12. **Docs follow the code.** When a change alters behaviour, paths or a check,
-    update `README.md` and the skill that describes it in the same change: the
-    module table, the tool lists and the check flags are read as fact.
+    update `README.md`, `docs/` and the skill that describes it in the same
+    change: the module table, the tool lists and the check flags are read as
+    fact.
 13. **Allocators and linkers.** The session uses tuned glibc malloc
     (`GLIBC_TUNABLES`, with `hugetlb=1` for THP in madvise mode), and the Nix
     binary already links mimalloc. Do not add global allocator preloads,
@@ -90,6 +93,24 @@ before improvising.
     and run `LD_PRELOAD=<out>/lib/libjemalloc.so <command>`. Mimalloc is the
     lighter option (`pkgs.mimalloc`, `libmimalloc.so`). Never preload into
     privileged or setuid commands.
+14. **Comments.** In `.nix` files, keep only short "why" comments (1–3 lines)
+    next to the code. Long background, history, incident notes and upstream
+    links go in `docs/<topic>.md`, with `# Background: docs/<topic>.md` at the
+    top of the file. Do not add comments that only restate the code. Existing
+    script comments stay until a script is next touched.
+15. **No AI attribution.** Do not add "Generated with Codebuff" or any other AI
+    credit to replies, commit messages or files. No `Co-Authored-By: Codebuff`
+    trailer in commits.
+16. **Explain before editing.** Before you change files, tell the user in one
+    or two sentences what you will change and why.
+17. **One change per commit.** Each commit holds one logical change. When the
+    user asks for a commit, stage explicit paths only.
+18. **Recipe layout.** `hosts/nixos/default.nix` lists the selected features.
+    Shared features live in `modules/<area>/<feature>.nix` (or a small folder)
+    with system settings and, when needed, a
+    `home-manager.users.${config.primaryUser}` block; never write a user name
+    in a shared module. Host-only hardware, scripts and personal user settings
+    belong in `hosts/nixos/` (`user.nix` for the user).
 
 ## Several agents, separate worktrees
 More than one agent works in this repository, sometimes at the same time. Make

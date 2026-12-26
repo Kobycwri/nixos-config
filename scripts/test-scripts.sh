@@ -49,8 +49,8 @@ expect_fail() {
 	fi
 }
 
-# shellcheck source=home/scripts/music-common.sh
-. home/scripts/music-common.sh
+# shellcheck source=modules/music/scripts/music-common.sh
+. modules/music/scripts/music-common.sh
 
 check 'artist: channel suffix' 'Artist' "$(clean_artist 'Artist / Official Channel')"
 check 'artist: vevo suffix' 'Artist' "$(clean_artist 'Artist - VEVO')"
@@ -66,23 +66,23 @@ check 'title: artist credit tail' 'Song' "$(clean_title 'Song - Artist feat. X' 
 check 'title: corner-bracket decoration' 'パラノイド' "$(clean_title '【歌ってみた】 パラノイド 【kradness】' '')"
 check 'title: track number' 'Song' "$(clean_title '01. Song' '')"
 check 'title: second separator is kept' 'Touhou - EastNewSound - Song' "$(clean_title 'Touhou - EastNewSound - Song' 'Nirvana')"
-check 'music-retag: help lists dry-run' '1' "$(bash home/scripts/music-retag.sh --help | grep -c -- '-n, --dry-run, --list' || true)"
+check 'music-retag: help lists dry-run' '1' "$(bash modules/music/scripts/music-retag.sh --help | grep -c -- '-n, --dry-run, --list' || true)"
 check 'music-retag: rejects extra arguments' '2' "$(
-	bash home/scripts/music-retag.sh a b >/dev/null 2>&1
+	bash modules/music/scripts/music-retag.sh a b >/dev/null 2>&1
 	echo $?
 )"
 
 # A single-file Nix interpolation puts music-retag.sh alone in the store, where
 # it cannot source music-common.sh from its own directory; the wrappers must
 # exec a directory copy that holds both.
-expect_pass 'music-retag wrapper execs the scripts directory' grep -qF "exec \"\${scriptsDir}/music-retag.sh\"" home/programs/music.nix
-expect_pass 'music-fetch wrapper execs the scripts directory' grep -qF "exec \"\${scriptsDir}/music-fetch.sh\"" home/programs/music.nix
-expect_pass 'music: blissify wrapper sets MPD_HOST default' grep -qF 'MPD_HOST:-127.0.0.1' home/programs/music.nix
-expect_pass 'music: blissify wrapper sets MPD_PORT default' grep -qF 'MPD_PORT:-6600' home/programs/music.nix
-expect_pass 'music: rmpc uses the wrapped blissify' grep -qF "\${blissifyCli}/bin/blissify" home/programs/music.nix
+expect_pass 'music-retag wrapper execs the scripts directory' grep -qF "exec \"\${scriptsDir}/music-retag.sh\"" modules/music/default.nix
+expect_pass 'music-fetch wrapper execs the scripts directory' grep -qF "exec \"\${scriptsDir}/music-fetch.sh\"" modules/music/default.nix
+expect_pass 'music: blissify wrapper sets MPD_HOST default' grep -qF 'MPD_HOST:-127.0.0.1' modules/music/default.nix
+expect_pass 'music: blissify wrapper sets MPD_PORT default' grep -qF 'MPD_PORT:-6600' modules/music/default.nix
+expect_pass 'music: rmpc uses the wrapped blissify' grep -qF "\${blissifyCli}/bin/blissify" modules/music/default.nix
 
-# shellcheck source=home/scripts/screenshot-common.sh
-. home/scripts/screenshot-common.sh
+# shellcheck source=modules/desktop/scripts/screenshot-common.sh
+. modules/desktop/scripts/screenshot-common.sh
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -121,14 +121,14 @@ export WL_COPY_RC
 expect_pass 'screenshot: clear failure is non-fatal' screenshot_clear_clipboard
 unset WL_COPY_RC
 for shot in screenshot-full.sh screenshot-region-body.sh screenshot-window.sh; do
-	expect_pass "screenshot: $shot clears the clipboard first" grep -qF screenshot_clear_clipboard "home/scripts/$shot"
+	expect_pass "screenshot: $shot clears the clipboard first" grep -qF screenshot_clear_clipboard "modules/desktop/scripts/$shot"
 done
 
 # The region body must grab raw pixels while wayfreeze holds the frame, drop
 # the overlay, and only then encode the PNG; otherwise the whole screen stays
 # frozen for the compression. Keep the order checked statically because the
 # script needs a compositor and wayfreeze to run.
-region_body=home/scripts/screenshot-region-body.sh
+region_body=modules/desktop/scripts/screenshot-region-body.sh
 grim_line=$(sed -n '/grim -g .* -t ppm /=' "$region_body")
 kill_line=$(sed -n '/kill .*WAYFREEZE_PID/=' "$region_body")
 encode_line=$(sed -n '/pnmtopng -compression/=' "$region_body")
@@ -155,12 +155,12 @@ export VALID_PNG
 mkdir -p "$work/window-home"
 : >"$work/wl-copy.log"
 win_rc=0
-env HOME="$work/window-home" GRIMBLAST_FAIL=1 sh home/scripts/screenshot-window.sh >/dev/null 2>&1 || win_rc=$?
+env HOME="$work/window-home" GRIMBLAST_FAIL=1 sh modules/desktop/scripts/screenshot-window.sh >/dev/null 2>&1 || win_rc=$?
 check 'screenshot-window: failed capture exits 1' '1' "$win_rc"
 check 'screenshot-window: failed capture leaves no image on the clipboard' '-t text/plain|0' "$(cat "$work/wl-copy.log")"
 : >"$work/wl-copy.log"
 win_rc=0
-env HOME="$work/window-home" sh home/scripts/screenshot-window.sh >/dev/null 2>&1 || win_rc=$?
+env HOME="$work/window-home" sh modules/desktop/scripts/screenshot-window.sh >/dev/null 2>&1 || win_rc=$?
 check 'screenshot-window: valid capture exits 0' '0' "$win_rc"
 check 'screenshot-window: valid capture clears the clipboard to empty text' '-t text/plain|0' "$(sed -n 1p "$work/wl-copy.log")"
 png_bytes=$(wc -c <"$VALID_PNG" | tr -d ' ')
@@ -210,7 +210,7 @@ export IP_STUB_STATE IP_STUB_NET_LOG IP_STUB_RUN0_LOG IP_TOGGLE_DROPIN
 : >"$IP_STUB_RUN0_LOG"
 printf '192.168.0.136/22\n' >"$IP_STUB_STATE"
 ip_rc=0
-ip_out=$(PATH="$work/ip-bin:$PATH" sh home/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
+ip_out=$(PATH="$work/ip-bin:$PATH" sh hosts/nixos/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
 check 'ip-toggle: 136 to 201 exits 0' '0' "$ip_rc"
 check 'ip-toggle: reports the new address' 'enp34s0: 192.168.0.136/22 -> 192.168.0.201/22' "$ip_out"
 check 'ip-toggle: link now has 201' '192.168.0.201/22' "$(cat "$IP_STUB_STATE")"
@@ -222,7 +222,7 @@ check 'ip-toggle: adds 201 before dropping 136' \
 	"$(paste -sd'|' - <"$IP_STUB_NET_LOG")"
 expect_pass 'ip-toggle: elevates with run0' grep -qF -- '--setenv=IP_TOGGLE_ELEVATED=1' "$IP_STUB_RUN0_LOG"
 ip_rc=0
-ip_out=$(PATH="$work/ip-bin:$PATH" sh home/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
+ip_out=$(PATH="$work/ip-bin:$PATH" sh hosts/nixos/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
 check 'ip-toggle: 201 to 136 exits 0' '0' "$ip_rc"
 check 'ip-toggle: reports the old address again' 'enp34s0: 192.168.0.201/22 -> 192.168.0.136/22' "$ip_out"
 check 'ip-toggle: link back on 136' '192.168.0.136/22' "$(cat "$IP_STUB_STATE")"
@@ -232,7 +232,7 @@ check 'ip-toggle: link back on 136' '192.168.0.136/22' "$(cat "$IP_STUB_STATE")"
 printf '192.168.0.136/22\n' >"$IP_STUB_STATE"
 : >"$IP_STUB_NET_LOG"
 ip_rc=0
-ip_out=$(PATH="$work/ip-bin:$PATH" IP_STUB_REFUSE=192.168.0.201/22 IP_TOGGLE_TRIES=3 sh home/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
+ip_out=$(PATH="$work/ip-bin:$PATH" IP_STUB_REFUSE=192.168.0.201/22 IP_TOGGLE_TRIES=3 sh hosts/nixos/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
 check 'ip-toggle: refused address exits 1' '1' "$ip_rc"
 check 'ip-toggle: refused address keeps the old address' '192.168.0.136/22' "$(cat "$IP_STUB_STATE")"
 check 'ip-toggle: refused address restores the old drop-in' 'Address=|Address=192.168.0.136/22' "$(grep '^Address=' "$IP_TOGGLE_DROPIN" | paste -sd'|' -)"
@@ -242,7 +242,7 @@ expect_fail 'ip-toggle: never leaves the link without an address' grep -qx 'stat
 printf '10.0.0.5/24\n' >"$IP_STUB_STATE"
 : >"$IP_STUB_NET_LOG"
 ip_rc=0
-ip_out=$(PATH="$work/ip-bin:$PATH" sh home/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
+ip_out=$(PATH="$work/ip-bin:$PATH" sh hosts/nixos/scripts/ip-toggle.sh 2>&1) || ip_rc=$?
 check 'ip-toggle: unknown address exits 1' '1' "$ip_rc"
 expect_pass 'ip-toggle: unknown address names both addresses' grep -qF '192.168.0.136/22' <<<"$ip_out"
 check 'ip-toggle: unknown address leaves networkd alone' '' "$(cat "$IP_STUB_NET_LOG")"
@@ -301,7 +301,7 @@ expect_pass 'wrapper: adds the sandbox hostname to hosts' grep -qF '127.0.0.2 %s
 expect_pass 'wrapper: resolves the /etc/hosts symlink' grep -qF 'readlink -f /etc/hosts' modules/agents/freebuff-box.sh
 expect_pass 'wrapper: binds the resolved hosts target' grep -qF -- "--ro-bind \"\${sandbox_hosts}\" \"\${hosts_target}\"" modules/agents/freebuff-box.sh
 expect_fail 'wrapper: does not expose the host nscd socket' grep -qE 'for exposed in .*/run/nscd' modules/agents/freebuff-box.sh
-expect_pass 'agents: splices the notification watcher' grep -q 'freebuff-notify.sh' modules/agents/default.nix
+expect_pass 'agents: splices the notification watcher' grep -q 'freebuff-notify.sh' modules/agents/freebuff.nix
 
 # The notification watcher (modules/agents/freebuff-notify.sh): its line match
 # and a stub-driven run. Only new lines of this sandbox's hostname may notify.
@@ -482,22 +482,22 @@ music_reset() {
 }
 
 check 'music-fetch: --help exits 0' '0' "$(
-	env "${music_env[@]}" bash home/scripts/music-fetch.sh --help >/dev/null 2>&1
+	env "${music_env[@]}" bash modules/music/scripts/music-fetch.sh --help >/dev/null 2>&1
 	echo $?
 )"
 check 'music-fetch: no arguments exits 2' '2' "$(
-	env "${music_env[@]}" bash home/scripts/music-fetch.sh >/dev/null 2>&1
+	env "${music_env[@]}" bash modules/music/scripts/music-fetch.sh >/dev/null 2>&1
 	echo $?
 )"
 check 'music-fetch: unknown option exits 2' '2' "$(
-	env "${music_env[@]}" bash home/scripts/music-fetch.sh --bogus >/dev/null 2>&1
+	env "${music_env[@]}" bash modules/music/scripts/music-fetch.sh --bogus >/dev/null 2>&1
 	echo $?
 )"
 
 music_reset
 printf 'old' >"$music_work/downloads/ytmusic/old.opus"
 fetch_rc=0
-env "${music_env[@]}" bash home/scripts/music-fetch.sh 'https://example.com/song' >/dev/null 2>&1 || fetch_rc=$?
+env "${music_env[@]}" bash modules/music/scripts/music-fetch.sh 'https://example.com/song' >/dev/null 2>&1 || fetch_rc=$?
 check 'music-fetch: import run exits 0' '0' "$fetch_rc"
 expect_pass 'music-fetch: import uses its own run directory' grep -qE '^import .*ytmusic/run\.[A-Za-z0-9]+' "$music_work/log"
 expect_pass 'music-fetch: yt-dlp writes to the run directory' grep -qE '^yt-dlp .*--output .*ytmusic/run\.' "$music_work/log"
@@ -511,7 +511,7 @@ mkdir -p "$music_work/config/bliss-rs"
 : >"$music_work/config/bliss-rs/songs.db"
 music_reset
 fetch_rc=0
-env "${music_env[@]}" bash home/scripts/music-fetch.sh 'https://example.com/song' >/dev/null 2>&1 || fetch_rc=$?
+env "${music_env[@]}" bash modules/music/scripts/music-fetch.sh 'https://example.com/song' >/dev/null 2>&1 || fetch_rc=$?
 check 'music-fetch: fetch with a blissify database exits 0' '0' "$fetch_rc"
 check 'music-fetch: initialized database runs blissify update' 'blissify update' "$(grep '^blissify ' "$music_work/log" || true)"
 rm -rf "$music_work/config/bliss-rs"
@@ -519,33 +519,33 @@ rm -rf "$music_work/config/bliss-rs"
 music_reset
 printf 'old' >"$music_work/downloads/ytmusic/old.opus"
 fail_rc=0
-env "${music_env[@]}" YT_DLP_FAIL=1 bash home/scripts/music-fetch.sh 'https://example.com/song' >/dev/null 2>&1 || fail_rc=$?
+env "${music_env[@]}" YT_DLP_FAIL=1 bash modules/music/scripts/music-fetch.sh 'https://example.com/song' >/dev/null 2>&1 || fail_rc=$?
 check 'music-fetch: failed download exits 1' '1' "$fail_rc"
 expect_fail 'music-fetch: no import after a failed download' grep -q '^import ' "$music_work/log"
 expect_pass 'music-fetch: old staging file survives a failed download' test -f "$music_work/downloads/ytmusic/old.opus"
 check 'music-fetch: failed download leaves no run directory' '0' "$(find "$music_work/downloads/ytmusic" -maxdepth 1 -name 'run.*' | wc -l | tr -d ' ')"
 
 music_reset
-env "${music_env[@]}" bash home/scripts/music-fetch.sh -n 'https://example.com/song' >/dev/null 2>&1
+env "${music_env[@]}" bash modules/music/scripts/music-fetch.sh -n 'https://example.com/song' >/dev/null 2>&1
 expect_pass 'music-fetch: -n leaves the file in staging' test -f "$music_work/downloads/ytmusic/New song [abc].opus"
 expect_fail 'music-fetch: -n does not import' grep -q '^import ' "$music_work/log"
 
 music_reset
 retag_rc=0
-retag_out=$(env "${music_env[@]}" bash home/scripts/music-retag.sh 'id:notanumber' 2>&1) || retag_rc=$?
+retag_out=$(env "${music_env[@]}" bash modules/music/scripts/music-retag.sh 'id:notanumber' 2>&1) || retag_rc=$?
 check 'music-retag: invalid query exits 1' '1' "$retag_rc"
 expect_pass 'music-retag: invalid query is reported' grep -qF 'beet ls failed' <<<"$retag_out"
 expect_fail 'music-retag: invalid query is not empty' grep -qF 'no items match' <<<"$retag_out"
 
 music_reset
-dry_out=$(env "${music_env[@]}" bash home/scripts/music-retag.sh -n 'artist:foo' 2>&1)
+dry_out=$(env "${music_env[@]}" bash modules/music/scripts/music-retag.sh -n 'artist:foo' 2>&1)
 expect_pass 'music-retag: dry-run query lists id and title' grep -qF $'10\tArtist - Song' <<<"$dry_out"
 expect_pass 'music-retag: dry-run query prints the match count' grep -qF '2 item(s) match artist:foo' <<<"$dry_out"
 expect_fail 'music-retag: dry-run query does not modify' grep -qE '^(import|modify|mbsync) ' "$music_work/log"
 
 music_reset
 retag_rc=0
-retag_out=$(env "${music_env[@]}" bash home/scripts/music-retag.sh 'id:10' 2>&1) || retag_rc=$?
+retag_out=$(env "${music_env[@]}" bash modules/music/scripts/music-retag.sh 'id:10' 2>&1) || retag_rc=$?
 check 'music-retag: retag run exits 0' '0' "$retag_rc"
 expect_fail 'music-retag: never reimports library items' grep -qE '(^| )import ' "$music_work/log"
 expect_pass 'music-retag: retag syncs the targeted item' grep -q '^mbsync -M id:10' "$music_work/log"
@@ -557,11 +557,11 @@ rm -rf "$music_work/config/bliss-rs"
 mkdir -p "$music_work/config/bliss-rs"
 : >"$music_work/config/bliss-rs/config.json"
 : >"$music_work/log"
-env "${music_env[@]}" bash home/scripts/blissify-sync.sh
+env "${music_env[@]}" bash modules/music/scripts/blissify-sync.sh
 check 'blissify-sync: config without songs.db initializes' "blissify init $music_work/home/Music" "$(grep '^blissify ' "$music_work/log" || true)"
 : >"$music_work/config/bliss-rs/songs.db"
 : >"$music_work/log"
-env "${music_env[@]}" bash home/scripts/blissify-sync.sh
+env "${music_env[@]}" bash modules/music/scripts/blissify-sync.sh
 check 'blissify-sync: existing config and db update' 'blissify update' "$(grep '^blissify ' "$music_work/log" || true)"
 
 # The per-agent worktree helper, exercised in a throwaway repository.

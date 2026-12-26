@@ -2,11 +2,11 @@
 # Sourced by check.sh and nix-eval.sh. Nix ignores untracked files, so every
 # file it reads by path has to be marked intent-to-add before an evaluation in a
 # dirty tree: a new module does not exist to the evaluator, and an untracked
-# script silently disappears from the profile because home/scripts/default.nix
-# lists that directory with builtins.readDir. `.c` is here because
+# script silently disappears from the profile because the feature modules read
+# their scripts/ directories by path. `.c` is here because
 # modules/agents/seccomp-filter.c is a derivation source, `.lua`/`.yaml`
 # because the Hyprland config and the stylix palette are read the same way, and
-# `.patch` because modules/gaming/default.nix reads the faugus patch by path.
+# `.patch` because feature modules read their patches by path.
 #
 # More than one agent can work in this tree at a time (AGENTS.md), so the two
 # operations that touch the index are written not to disturb the other one:

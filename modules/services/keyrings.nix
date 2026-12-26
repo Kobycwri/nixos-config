@@ -1,6 +1,5 @@
-# GNOME Keyring, unlocked at login through PAM so applications can store
-# credentials (Steam, Chromium, network shares). Seahorse (the keyring GUI) is
-# deliberately not installed.
+# GNOME Keyring unlocked at login through PAM; Seahorse is not installed.
+# Background: docs/core.md
 _: {
   services.gnome.gnome-keyring.enable = true;
 }

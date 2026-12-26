@@ -13,11 +13,8 @@
 #   --fast           stop before the dry-build (after the fast checks)
 #   --strict         fail when evaluation emits a warning (see below)
 #   --ci             what GitHub Actions runs: implies --fast and builds only
-#                    the cheap checks, leaving the two that need a real machine
-#                    to the local run (see below)
-#   --no-home        keep the lua check but leave the standalone home profile
-#                    out of the local check list (iteration only; the default
-#                    remains complete)
+#                    the cheap checks, leaving the lua check (a 1.2 GiB
+#                    Hyprland closure) to the local run (see below)
 #   --only <stage>   run one stage and stop: scripts, keybinds, monitor,
 #                    format, eval, warnings, checks or dry-build
 set -euo pipefail
@@ -31,10 +28,9 @@ cd "$root"
 fast=0
 strict=0
 ci=0
-no_home=0
 only=""
 usage() {
-	echo "usage: $0 [--fast] [--strict] [--ci] [--no-home] [--only <stage>]" >&2
+	echo "usage: $0 [--fast] [--strict] [--ci] [--only <stage>]" >&2
 	exit 2
 }
 while [ "$#" -gt 0 ]; do
@@ -45,7 +41,6 @@ while [ "$#" -gt 0 ]; do
 		ci=1
 		fast=1
 		;;
-	--no-home) no_home=1 ;;
 	--only)
 		[ "$#" -ge 2 ] || usage
 		only=$2
@@ -138,7 +133,7 @@ if run_stage scripts; then
 	# hook has no .sh extension (git requires that name) and is covered here
 	# instead. Only shebangs that exist on NixOS are accepted: /bin/bash is not
 	# one, so a script using it would parse here and then fail at runtime.
-	for f in scripts/*.sh home/scripts/*.sh .githooks/pre-commit; do
+	for f in scripts/*.sh hosts/*/scripts/*.sh modules/*/scripts/*.sh .githooks/pre-commit; do
 		if [ ! -x "$f" ]; then
 			echo "$f is not executable (chmod +x it)" >&2
 			exit 1
@@ -169,14 +164,14 @@ if run_stage keybinds; then
 	# The $HOME in the pattern is a literal part of the Lua path, not an
 	# expansion.
 	# shellcheck disable=SC2016
-	mapfile -t keybind_scripts < <(grep -oE '\$HOME/\.scripts/[A-Za-z0-9._-]+\.sh' home/programs/hyprland.lua | sed 's|.*/||' | sort -u)
+	mapfile -t keybind_scripts < <(grep -oE '\$HOME/\.scripts/[A-Za-z0-9._-]+\.sh' modules/desktop/hyprland.lua | sed 's|.*/||' | sort -u)
 	if [ "${#keybind_scripts[@]}" -eq 0 ]; then
 		echo "no \$HOME/.scripts/*.sh references found in hyprland.lua (regex out of date?)" >&2
 		exit 1
 	fi
 	for name in "${keybind_scripts[@]}"; do
-		if [ ! -f "home/scripts/$name" ]; then
-			echo "hyprland.lua references \$HOME/.scripts/$name, but home/scripts/$name does not exist" >&2
+		if [ -z "$(find modules hosts -type f -path '*/scripts/*' -name "$name" -print -quit)" ]; then
+			echo "hyprland.lua references \$HOME/.scripts/$name, but no scripts/$name exists under modules/ or hosts/" >&2
 			exit 1
 		fi
 	done
@@ -188,8 +183,8 @@ if run_stage monitor; then
 	# Hyprland cannot read a shell variable and gsr-common.sh cannot read a Lua
 	# local, so the output name is written in two files. A mismatch only
 	# surfaces when the recorder is started, so compare the copies here instead.
-	lua_monitor=$(sed -n 's/^local monitor = "\([^"]*\)"$/\1/p' home/programs/hyprland.lua)
-	gsr_monitor=$(sed -n 's/^gsr_monitor="\([^"]*\)"$/\1/p' home/scripts/gsr-common.sh)
+	lua_monitor=$(sed -n 's/^local monitor = "\([^"]*\)"$/\1/p' modules/desktop/hyprland.lua)
+	gsr_monitor=$(sed -n 's/^gsr_monitor="\([^"]*\)"$/\1/p' modules/desktop/scripts/gsr-common.sh)
 	if [ -z "$lua_monitor" ] || [ -z "$gsr_monitor" ]; then
 		echo "could not read the monitor name from hyprland.lua or gsr-common.sh (format out of date?)" >&2
 		exit 1
@@ -226,7 +221,6 @@ if run_stage warnings; then
 	warnlog="$work_dir/warnings"
 	: >"$warnlog"
 	nix eval --raw .#nixosConfigurations.nixos.config.system.build.toplevel.drvPath >/dev/null 2>>"$warnlog"
-	nix eval --raw '.#homeConfigurations."main@nixos".activationPackage.drvPath' >/dev/null 2>>"$warnlog"
 	# Two spellings to catch: the module system reports an option problem as
 	# "evaluation warning:", while anything a module passes to lib.warn or
 	# lib.trivial.warn arrives as a bare "trace: warning:". Missing the second
@@ -257,31 +251,18 @@ if run_stage checks; then
 	# printed so a renamed `checks.<system>` attribute is obvious rather than just
 	# "does not exist".
 	#
-	# Two checks are too expensive for the CI runner and stay local:
-	#
-	#   home  builds the whole standalone profile, so on an empty store it
-	#         compiles every package in it, yapfast's Rust tree included.
-	#   lua   needs Hyprland on PATH, which is a 1.2 GiB closure to download even
-	#         though cache.nixos.org serves it.
-	#
-	# --ci leaves both out. `nix flake check --no-build` above still evaluates
-	# them, which is the part that catches an option the standalone path lacks;
-	# what CI no longer sees is a derivation that fails to build or a Lua runtime
-	# error. --no-home is the local version of that trade for the profile alone,
-	# for iterating while a heavy package in it is unbuilt.
+	# `lua` needs Hyprland on PATH, which is a 1.2 GiB closure to download even
+	# though cache.nixos.org serves it. `--ci` leaves it out, on the weak CI
+	# runner; a local run keeps it. `nix flake check --no-build` still evaluates
+	# it, so a bad path or config key is caught either way.
 	system=$(nix eval --raw .#nixosConfigurations.nixos.config.nixpkgs.hostPlatform.system)
 	begin_stage checks "checks ($system)"
 	checks=(lint shellcheck shellformat workflows)
 	if [ "$ci" -eq 0 ]; then
 		checks+=(lua)
-		if [ "$no_home" -eq 0 ]; then
-			checks+=(home)
-		fi
 	fi
 	if [ "$ci" -eq 1 ]; then
-		echo "home profile and lua: left to the local run (--ci)"
-	elif [ "$no_home" -eq 1 ]; then
-		echo "home profile: skipped (--no-home)"
+		echo "lua: left to the local run (--ci)"
 	fi
 	installables=()
 	for check in "${checks[@]}"; do

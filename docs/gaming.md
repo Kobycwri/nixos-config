@@ -1,0 +1,120 @@
+# Gaming notes
+
+Background moved out of `modules/gaming/*.nix` and the old home-manager
+profile files. `base.nix` is the shared Proton/game runtime; `steam.nix` and
+`games.nix` both import it and attach their user settings through
+`home-manager.users.${config.primaryUser}`.
+
+## Steam (`modules/gaming/steam.nix`)
+
+- Steam comes from nixpkgs, overridden to load SLSsteam through
+  `extraEnv.LD_AUDIT = "${slsSteam}/SLSsteam.so"`. SLSsteam hooks the Steam
+  client.
+- SLSsteam is the `sls-steam` flake input. It compiles locally, so it opts in to
+  `localBuild` (mold flag unused: its Makefile hardcodes `g++` and linker flags).
+  A local patch (`sls-steam-no-notifications.patch`) makes its logger skip
+  desktop notifications so SLSsteam and its Lua plugins stay quiet without
+  touching the `config.yaml` ASSella manages.
+- Steam runs inside an FHS that only includes packages from its own closure, so
+  Chromium cannot find the Catppuccin cursor theme from the home profile
+  (nixpkgs#437281). The module appends `config.stylix.cursor.package` to
+  `extraPackages` so it is under `/share/icons` there; `lib.mkAfter` keeps the
+  module's font packages in the list.
+- User side (`home-manager.users.${config.primaryUser}`):
+  - `~/.local/share/SLSsteam/SLSsteam.so` links to the same notification-patched
+    store binary. ASSella does not read Steam's `LD_AUDIT`; it only detects
+    SLSsteam at that path and treats a path under `/nix/store` as Nix-managed
+    instead of offering the Headcrab installer (unsupported on NixOS).
+  - `steamnetsock-patch` (built from a pinned source revision: `yesyes0649`,
+    rev `debc68203bee5bad0f8740a7aefa0e988b951d8d`, update rev and hash
+    together) is installed on every switch at
+    `~/.config/SLSsteam/tools/netsock/netsock.so`, where ASSella's Netsock
+    launch option loads it. Headcrab's installer downloads the same file, and
+    ASSella's own copy was missing, leaving the launch line pointing at
+    nothing; this profile replaces Headcrab.
+  - No declarative ACCELA config (ASSella manages its own settings).
+  - Activation makes the old read-only ACCELA `steam_headers.db` writable
+    (legacy root path and `~/.local/share/ACCELA/db/steam_headers.db`, and the
+    `db/` directory). The old ACCELA AppImage shipped it 0444, and both ACCELA
+    and ASSella copy or move it with `copy2`/`move`, keeping that mode; every
+    cache write then failed with "attempt to write a readonly database".
+
+## Launchers and tools
+
+The non-Steam launchers (Prism, Heroic, faugus-launcher, Quadra, both Nightcap
+clients and osu!lazer) live in `modules/gaming/games.nix`; ASSella is in
+`steam.nix`.
+
+- ASSella, the maintained fork of ACCELA, has no flake or nixpkgs package:
+  fetch its pinned release AppImage and wrap it in an FHS like the old
+  enter-the-wired ACCELA package. The AppImage carries its own Python/Qt
+  runtime; `xcb-util-cursor` and `zstd` are the libraries Qt needs from outside.
+  It downloads Steam depots and registers the games in the Steam library
+  through SLSsteam (restart Steam after an install); faugus-launcher stays for
+  non-Steam games. It needs a Hubcap API key or manifest ZIPs.
+- Heroic, Prism and faugus-launcher cover non-Steam games. No Wine or
+  winetricks: Proton (through Steam, Heroic and faugus-launcher) is the only way
+  Windows games run here; re-add both if a plain Wine prefix is ever needed.
+- Quadra compiles locally, so it uses `localBuild`.
+- Both Nightcap editions: the Mac client keeps state under `~/.config/nightcap`
+  and `~/.local/share/nightcap`; the Android one (binary `mocktail`) uses
+  `~/.config/mocktail` and `~/.local/share/mocktail`, so they coexist.
+- osu!lazer is `osu-lazer-bin`, the release AppImage: the source build has no
+  score submission or multiplayer.
+- `hardware.graphics.enable32Bit = true` for 32-bit game libraries.
+
+## Proton and kernel (`modules/gaming/base.nix`)
+
+The shared gaming base is imported by both `steam.nix` and `games.nix`:
+
+- Proton-CachyOS (chaotic input; `x86_64_v3` build when the CPU has AVX2, the
+  generic build is the fallback so the profile evaluates on older CPUs) and
+  Proton-GE (nixpkgs) are linked into
+  `~/.local/share/Steam/compatibilitytools.d/`. None of Steam,
+  faugus-launcher or Heroic can be pointed at an existing Proton tree, so one
+  shared copy is linked instead of each launcher downloading its own.
+- 32-bit graphics (`hardware.graphics.enable32Bit`) are enabled here.
+- `PROTON_ENABLE_WAYLAND = "1"` in the session: Proton-CachyOS and Proton-GE
+  use Wine's Wayland driver; XWayland stays enabled for X11-only apps. A launch
+  can override with `PROTON_ENABLE_WAYLAND=0`.
+- Proton 11 uses NTSync when `/dev/ntsync` exists and falls back to
+  FSync/ESync. The CachyOS kernel builds it as a module (`CONFIG_NTSYNC=m`)
+  with no autoload alias, so `boot.kernelModules = ["ntsync"]` loads it at
+  boot. A launch can opt out with `PROTON_NO_NTSYNC=1`.
+
+## GameMode (`modules/gaming/base.nix`)
+
+`renice = 10` and `desiredgov = "performance"` raise the game above the desktop
+and pin the CPU to the performance governor (the previous governor is restored
+afterwards). The GPU section is not set: its NVIDIA options need an X11 display
+with Coolbits, which Wayland does not provide, and the card boosts on its own
+during a game.
+
+## Gamescope
+
+- No `capSysNice`: its security wrapper cannot gain the file capability inside
+  Nightcap's bubblewrap FHS, so gamescope dies at once. GameMode already raises
+  the game's priority.
+- `enableWsi = true` adds `gamescope-wsi` (32- and 64-bit) to the Vulkan layer
+  stack so Vulkan games present directly to gamescope, including on NVIDIA.
+- Default 1080p internal image integer-scaled to the 4K panel in fullscreen
+  (`-w 1920 -h 1080 -W 3840 -H 2160 -S integer -f`). A launch can override size
+  or scale flags, but `-f` stays on.
+
+## Autoclicker (`modules/gaming/autoclicker.nix`)
+
+`theclicker` (packaged in `modules/gaming/autoclicker.nix`, toggled by
+`modules/gaming/scripts/theclicker-toggle.sh`, linked as
+`~/.scripts/theclicker-toggle.sh`) reads the mouse and writes `/dev/uinput`, so
+the user needs uaccess on both. `hardware.uinput.enable = true` and a udev rule
+numbered `70-uinput-uaccess.rules` (below 73, when systemd applies uaccess);
+the mouse-specific half lives in `hosts/nixos/peripherals.nix`.
+
+## Amethyst Mod Manager (`modules/gaming/amethyst.nix`)
+
+Linux-native mod manager from nixpkgs. Declaring the NXM handler here keeps
+Nexus "Mod Manager Download" links working after a switch instead of depending
+on the handler files Amethyst writes into home. The desktop file name and
+contents match what Amethyst's `nxm_handler.py` writes, so its startup check
+leaves the managed copy in place. Settings live in
+`~/.config/AmethystModManager`; mods default to `~/Games/Amethyst`.

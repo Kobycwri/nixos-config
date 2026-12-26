@@ -1,10 +1,7 @@
-# Filesystem policy for the Btrfs layout in hardware.nix: compression,
-# zram-backed swap and a monthly scrub. UUIDs, subvolumes and mount points
-# themselves stay in hardware.nix.
+# Btrfs policy for hardware.nix: compression, zram swap and monthly scrub.
+# Background: docs/host.md
 {
-  # Mount options for the three Btrfs mount points declared in hardware.nix.
-  # NixOS merges these with the "subvol=home" and "subvol=nix" options set there.
-  # (Use "compress-force=zstd:1" instead if you prefer maximum space savings.)
+  # NixOS merges these with the `subvol=` options in hardware.nix.
   fileSystems = {
     "/" = {
       options = ["compress=zstd:1" "noatime"];

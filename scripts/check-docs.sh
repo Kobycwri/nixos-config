@@ -14,7 +14,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 failed=0
-for script in scripts/*.sh home/scripts/*.sh; do
+for script in scripts/*.sh hosts/*/scripts/*.sh modules/*/scripts/*.sh; do
 	if ! grep -qF -- "$(basename "$script")" README.md; then
 		echo "README.md does not name $script" >&2
 		failed=1

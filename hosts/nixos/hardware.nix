@@ -1,8 +1,6 @@
-# Hardware for host `nixos`: disks, kernel modules and CPU settings.
-# Originally produced by nixos-generate-config; it is a normal, hand-maintained
-# module now, so edit it directly when the hardware or partitioning changes.
-# `nixos-generate-config --show-hardware-config` still prints a fresh copy if
-# you ever want to diff against one.
+# Hardware for host `nixos`: disks, mount points and CPU/module settings.
+# Hand-maintained (originally from nixos-generate-config).
+# Background: docs/host.md
 {modulesPath, ...}: {
   imports = [
     (modulesPath + "/installer/scan/not-detected.nix")
@@ -38,12 +36,8 @@
     };
   };
 
-  # The platform is declared once, in hosts/nixos/platform.nix; this file only
-  # describes the hardware itself. CPU microcode updates are on by default in
-  # nixpkgs; stated explicitly because they matter for this CPU's errata.
   hardware.cpu.amd.updateMicrocode = true;
 
-  # NVMe disks need no I/O reordering: the `none` scheduler removes the
-  # software scheduler overhead. Other disks keep the kernel default.
+  # No software I/O scheduler overhead on NVMe; other disks keep the default.
   hardware.block.scheduler."nvme[0-9]*" = "none";
 }

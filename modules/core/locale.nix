@@ -1,5 +1,5 @@
 # Timezone, locale and console keymap. X11 is not used, so the keymap here only
-# affects the TTY; Hyprland sets the layout in home/programs/hyprland.lua.
+# affects the TTY; Hyprland sets the layout in modules/desktop/hyprland.lua.
 _: {
   time.timeZone = "Europe/London";
 

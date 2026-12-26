@@ -1,9 +1,6 @@
-# Enable per-user home-manager on this host.
-#
-# `users.main` receives the exact same module as the flake's
-# homeConfigurations."main@nixos" entry (home/nixos.nix), so the
-# system-managed activation and a standalone `nix build .#homeConfigurations
-# ...` always produce identical results.
+# Enable home-manager for the host user. Feature modules attach their user
+# settings to home-manager.users.<primaryUser>; the base profile is
+# modules/core/home.nix. Background: docs/host.md
 {
   inputs,
   localBuild,
@@ -13,7 +10,5 @@
     useGlobalPkgs = true;
     useUserPackages = true;
     extraSpecialArgs = {inherit inputs localBuild;};
-
-    users.main = import ../../home/nixos.nix;
   };
 }

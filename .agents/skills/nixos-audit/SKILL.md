@@ -26,11 +26,10 @@ the version that avoids both.
    and which per-agent worktrees are in flight. An audit is read-only, so it
    needs no worktree of its own; if it must change files, create one first
    (`nixos-worktree` skill).
-3. Run `./scripts/check.sh --strict`. While a heavy package in the home profile
-   is unbuilt (llama.cpp/CUDA, yapfast), `./scripts/check.sh --ci --strict` is
-   the iteration gate: it skips `home` and `lua`, which the local default
-   builds. Use `--no-home` when you want the `lua` check but not the profile,
-   and `--only <stage>` to rerun one stage while narrowing a failure.
+3. Run `./scripts/check.sh --strict`. `--ci --strict` is the iteration gate on
+   a weak runner: it skips `lua` (a 1.2 GiB Hyprland closure), which the local
+   default builds. Use `--only <stage>` to rerun one stage while narrowing a
+   failure.
 4. Verify each claim in the current tree (`rg`, read the file, run the small
    script). A note saying "applied" is not evidence.
 5. Write the note, then check the final message against it.
