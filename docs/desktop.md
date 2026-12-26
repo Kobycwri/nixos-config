@@ -167,5 +167,5 @@ Home Manager ships the module, the package comes from this flake's nixpkgs.
   JetBrainsMono Nerd Font Mono. Regular style gives the active pill a larger
   minimum width (2.2 vs 1.0) so switching moved labels by a few pixels;
   matching `active_pill_size` and `inactive_pill_size` at 1.0 keeps every pill
-  the same width. The default `font_scale` and `scale` of 1.0 keep the labels
-  and pills at the bar's normal size.
+  the same width. `scale = 1.2` makes the labels and pills 20% larger than the
+  default; `font_scale` stays at 1.0.
