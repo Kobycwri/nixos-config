@@ -59,6 +59,18 @@ clients and osu!lazer) live in `modules/gaming/games.nix`; ASSella is in
 - Both Nightcap editions: the Mac client keeps state under `~/.config/nightcap`
   and `~/.local/share/nightcap`; the Android one (binary `mocktail`) uses
   `~/.config/mocktail` and `~/.local/share/mocktail`, so they coexist.
+- Both clients show their sign-in and browser windows through a short-lived
+  WebKitGTK helper (`nightcap_webview_helper` / `mocktail_webview_helper`).
+  Destroying a GTK4 web view leaves its web process running (WebKit bug 333249;
+  the fix is not in a release yet), and WebKit child processes quit only when
+  they notice the helper exited. `games.nix` replaces `bin/nightcap` and
+  `bin/mocktail` with wrappers that point `NIGHTCAP_WEBVIEW_HELPER` /
+  `MOCKTAIL_WEBVIEW_HELPER` at a wrapper around the real helper; it marks the
+  helper's environment and, when the helper exits, kills any leftover process
+  with that marker. The wrapper kills with SIGKILL after the helper is gone
+  (safe: the UI process has exited) and does not patch either app. Undo: drop
+  `nightcapApp`/`mocktailApp` in `games.nix` and install the two packages
+  directly.
 - osu!lazer is `osu-lazer-bin`, the release AppImage: the source build has no
   score submission or multiplayer.
 - `hardware.graphics.enable32Bit = true` for 32-bit game libraries.
