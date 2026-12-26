@@ -101,8 +101,12 @@ before improvising.
 15. **No AI attribution.** Do not add "Generated with Codebuff" or any other AI
     credit to replies, commit messages or files. No `Co-Authored-By: Codebuff`
     trailer in commits.
-16. **Explain before editing.** Before you change files, tell the user in one
-    or two sentences what you will change and why.
+16. **Explain changes.** Before you change files, tell the user in one or two
+    sentences what you will change and why. In the final message for each
+    change, give a short plain-English note: what it does, why, what it costs
+    or what could go wrong (trade-offs), how to check it, and how to undo it.
+    For a large change, also write a short note in `docs/` that explains the
+    reason. Explain Nix terms when you use them.
 17. **One change per commit.** Each commit holds one logical change. When the
     user asks for a commit, stage explicit paths only.
 18. **Recipe layout.** `hosts/nixos/default.nix` lists the selected features.
