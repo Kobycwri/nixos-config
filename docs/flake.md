@@ -31,7 +31,10 @@ Everything else follows the root `nixpkgs`:
 
 ASSella is not an input: it has no upstream flake or nixpkgs package.
 `modules/gaming/steam.nix` fetches and wraps its pinned release AppImage
-directly; update it by changing the version and hash there.
+directly; update it by changing the version and hash there. Fleasion is handled
+the same way in `modules/gaming/fleasion.nix`: its pinned Linux release binary,
+with the host libraries added to `programs.nix-ld.libraries` instead of a
+wrapper.
 
 Update selectively: `nix flake update nixpkgs` bumps the root package set and
 everything that follows it. `chaotic` and `yapfast` only move when named, and

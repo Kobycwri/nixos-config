@@ -25,11 +25,12 @@
     ../../modules/desktop/noctalia.nix
 
     # Gaming: Steam and the launchers (both import the shared gaming base),
-    # autoclicker and Amethyst
+    # autoclicker, Amethyst and Fleasion
     ../../modules/gaming/games.nix
     ../../modules/gaming/steam.nix
     ../../modules/gaming/autoclicker.nix
     ../../modules/gaming/amethyst.nix
+    ../../modules/gaming/fleasion.nix
 
     # Coding agents and local LLM
     ../../modules/agents/freebuff.nix

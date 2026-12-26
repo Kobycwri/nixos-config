@@ -118,3 +118,23 @@ on the handler files Amethyst writes into home. The desktop file name and
 contents match what Amethyst's `nxm_handler.py` writes, so its startup check
 leaves the managed copy in place. Settings live in
 `~/.config/AmethystModManager`; mods default to `~/Games/Amethyst`.
+
+## Fleasion (`modules/gaming/fleasion.nix`)
+
+- No nixpkgs package and no upstream flake: `fleasion.nix` fetches the pinned
+  Linux release file (a PyInstaller one-file bundle, GPL-3.0) by version and
+  hash. Update it by changing those two values.
+- The bundle carries Python, PySide6/Qt and most xcb libs, but loads GL, EGL,
+  fontconfig, PortAudio, wayland and three xcb libs from the host. Those are
+  added to `programs.nix-ld.libraries`: the app's own desktop launcher and its
+  restarts run the store binary directly, so a wrapper's `LD_LIBRARY_PATH`
+  would be skipped.
+- Installed in the user profile (`home.packages`); settings, presets and logs
+  live in `~/.config/Fleasion`.
+- Default Env Proxy mode leaves `/etc/hosts` alone. Hosts File mode cannot
+  write the generated `/etc/hosts`, and the app shows the declarative NixOS
+  guidance instead; the privileged helper it installs with `pkexec` lives
+  outside the store and is not managed here.
+- The host keeps Yama `kernel.yama.ptrace_scope = 1`. Fleasion reads the
+  Roblox Player's memory for TLS keys and warns when that is blocked; launch
+  Roblox through Fleasion, or set the sysctl (it lowers process isolation).

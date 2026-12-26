@@ -58,7 +58,7 @@ modules/
   desktop/             audio, themes + stylix, Hyprland (+ hyprland.lua), session
                        tools and scripts/, Noctalia
   gaming/              base (Proton, GameMode, gamescope, MangoHud), steam, games,
-                       autoclicker + scripts/, amethyst
+                       autoclicker + scripts/, amethyst, fleasion
   agents/              freebuff (+ box/filter), nix-index, llm + scripts/
   apps/                browsers, coding, graphics, cli, yapfast (+ patch)
   music/               MPD/beets/blissify + scripts/ and patch
@@ -93,7 +93,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | host hardware, filesystems, network, peripherals, NVIDIA | [docs/host.md](docs/host.md) |
 | core modules, boot, networking, nushell, elevation, services | [docs/core.md](docs/core.md) |
 | audio, stylix, Hyprland, session tools, Noctalia | [docs/desktop.md](docs/desktop.md) |
-| Steam, Proton, SLSsteam, ASSella, GameMode, autoclicker, Amethyst | [docs/gaming.md](docs/gaming.md) |
+| Steam, Proton, SLSsteam, ASSella, Fleasion, GameMode, autoclicker, Amethyst | [docs/gaming.md](docs/gaming.md) |
 | MPD, beets, scrobbling, blissify, retagging | [docs/music.md](docs/music.md) |
 | freebuff sandbox, nix-index, local LLM | [docs/agents.md](docs/agents.md) |
 | host user, base profile, apps, browsers, coding, script linking | [docs/user.md](docs/user.md) |
@@ -103,7 +103,7 @@ What lives where: `modules/core` (Nix settings, boot, locale, networking, shell
 + nushell, users, base user profile); `modules/hardware/nvidia.nix`;
 `modules/desktop` (audio, themes/stylix, Hyprland + `hyprland.lua`, session
 tools, Noctalia); `modules/gaming` (base Proton/GameMode/gamescope/MangoHud,
-Steam + ASSella, launchers, autoclicker, Amethyst); `modules/agents` (freebuff,
+Steam + ASSella, launchers, autoclicker, Amethyst, Fleasion); `modules/agents` (freebuff,
 nix-index, local LLM); `modules/apps` (browsers, coding, graphics, CLI tools,
 yapfast); `modules/music` (MPD/beets/blissify); `modules/services` (keyrings,
 GC). Packages this repo compiles locally opt into mold and a 32 KiB tcache during
@@ -117,7 +117,8 @@ kernel and Proton off local compiles) and `yapfast` (no cache and a large Rust
 tree). Everything else follows the root `nixpkgs`: `home-manager`, `stylix`,
 `llm-agents`, `nix-index-database`, `quadra`, `nightcap`, `nightcap-android` and
 `sls-steam`. ASSella is not an input: `modules/gaming/steam.nix` fetches and wraps its
-pinned release AppImage directly.
+pinned release AppImage directly. Fleasion is not an input either:
+`modules/gaming/fleasion.nix` fetches its pinned Linux release binary directly.
 
 Update selectively: `nix flake update nixpkgs` bumps the root package set and
 everything that follows it; `chaotic` and `yapfast` only move when named. A bare
