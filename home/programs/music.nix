@@ -206,6 +206,10 @@ in {
         };
         Service = {
           Type = "oneshot";
+          # Keep the library scan at the lowest CPU and I/O priority so it
+          # cannot slow a game or interactive work.
+          Nice = 19;
+          IOSchedulingClass = "idle";
           ExecStart = "${config.home.homeDirectory}/.scripts/blissify-sync.sh";
           # The script is also runnable by hand, so it falls back to PATH; systemd
           # units do not inherit the login shell's PATH, hence the absolute path.

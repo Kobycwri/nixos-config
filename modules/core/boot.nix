@@ -1,6 +1,6 @@
-# Boot: systemd-boot, the CachyOS kernel, sysctl tuning and the sched-ext CPU
-# scheduler. The kernel comes from the `chaotic` input (nixpkgs has no
-# `linuxPackages_cachyos`), and BBR3 congestion control is one of its features.
+# Boot: systemd-boot, the CachyOS kernel and sysctl tuning. The kernel comes
+# from the `chaotic` input (nixpkgs has no `linuxPackages_cachyos`), and BBR3
+# congestion control is one of its features.
 {pkgs, ...}: {
   boot = {
     loader = {
@@ -46,14 +46,5 @@
       enabled = "madvise";
       defrag = "defer+madvise";
     };
-  };
-
-  # scx_flow: a sched-ext scheduler that ranks tasks by a latency score, so
-  # short tasks that wake often (games, audio, compositor) run ahead of long
-  # CPU work such as builds. scx_loader starts it on boot; the kernel falls
-  # back to its default scheduler if scx_flow stops.
-  services.scx-loader = {
-    enable = true;
-    config.default_sched = "scx_flow";
   };
 }

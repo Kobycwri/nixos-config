@@ -10,10 +10,11 @@
     };
     pulse.enable = true;
 
-    # Lower the server quantum from PipeWire's default 1024 to 512 samples
-    # (~10.7 ms at 48 kHz instead of ~21.3 ms), for lower game audio latency.
-    extraConfig.pipewire."92-low-latency" = {
-      "context.properties"."default.clock.quantum" = 512;
+    # 1024 samples (~21.3 ms at 48 kHz) is PipeWire's default and keeps audio
+    # wakeups low. A game that needs lower latency can request it per process
+    # (for example PIPEWIRE_LATENCY=512/48000 in its launch options).
+    extraConfig.pipewire."92-quantum" = {
+      "context.properties"."default.clock.quantum" = 1024;
     };
 
     # RNNoise (Xiph's noise suppressor) runs as a WirePlumber smart filter
