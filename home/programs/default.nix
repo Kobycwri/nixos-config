@@ -8,7 +8,6 @@
 }: {
   imports = [
     ./amethyst.nix
-    ./atomic-chat.nix
     ./browsers.nix
     ./coding.nix
     ./hyprland.nix

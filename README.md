@@ -99,7 +99,6 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | `home/common.nix` | `stateVersion`, shared packages (including `yapfast` with a local patch that shows notifications for messages in other conversations while its window is in front), standard XDG user directories (managed `user-dirs.dirs` replaces an existing file; other collisions move the existing file to `*.backup`) |
 | `home/programs/default.nix` | program group header (imports the sibling modules); desktop apps, foot settings and its systemd server (started with the Hyprland session; keybinds use `footclient`), Luciole (default GUI file manager: archives, previews and drag-out to other apps) with yazi/lazygit kept for terminal use, `fd`/`ripgrep` for yazi search, the `yazi-directory` desktop entry (`footclient -e yazi %f`) as a fallback that opens a folder from `xdg-open` in Yazi inside a foot window, yazi's built-in archive preview via `_7zz-rar`, `ouch-rar` for archive work, mpv, MangoHud config (VRAM, RAM, GPU/CPU temperatures and power, GPU clocks, GameMode status), autoclicker entry, the `ip-toggle` desktop entry that runs `ip-toggle.sh` from the app launcher, MPRIS daemon (`playerctld`, restarted on failure; SUPER+media uses `player-shift.sh`, whose notification is replaced on each press and shows the playing track's art), `android-tools`, Xcursor helpers (`xrdb`, `xsetroot`), a `pkttyagent` wrapper that keeps terminal prompts from systemd tools (run0, the sudo shim, systemctl, ...) in the terminal |
 | `home/programs/amethyst.nix` | Amethyst Mod Manager (`amethyst-mod-manager` from nixpkgs) plus the managed `amethystmodmanager-nxm.desktop` handler and `x-scheme-handler/nxm` default, so Nexus Mods "Mod Manager Download" links open Amethyst; settings live in `~/.config/AmethystModManager`, mods default to `~/Games/Amethyst` |
-| `home/programs/atomic-chat.nix` | Atomic Chat (local LLM chat app; no nixpkgs package): the pinned x86_64 release AppImage extracted and wrapped with `appimageTools.wrapAppImage`, with the `atomic-chat-package-managed` marker beside `usr/bin/Atomic-Chat` so the built-in self-updater stays off and the flake owns updates, plus the `chat.atomic.app` desktop entry and hicolor icons; models and engines download inside the app on first use |
 | `home/programs/nushell.nix` | shell config: banner off, startup time, fuzzy tab completion, last-command duration (ms, or h/m/s) in the right prompt; direnv/nix-direnv, zoxide and fzf with nushell integration; `unzip <archive> [dest]` wraps `7zz` with path completion and creates `dest`; `freebuff-music` to launch `freebuff` with the music directories shared |
 | `home/programs/hyprland.nix` | loads `hyprland.lua` (XWayland cursor/Xresources setup, keybinds, rules and autostart; animations, shadows and blur are off and update/donation popups are disabled for a lighter session), filling in the stylix cursor path and size and importing `GDK_SCALE` and `PROTON_ENABLE_WAYLAND` into systemd for apps Noctalia launches as user services |
 | `home/programs/noctalia.nix` | bar/launcher UI, lock screen and idle timer (systemd user unit); readline text shortcuts, apps launched as systemd user services, tinted notification icons shown above fullscreen windows, shell animations and popup/panel shadows off, clipboard image action opens swappy |
@@ -143,8 +142,7 @@ rebuild, and whose own pin added no paths the system did not already have),
 `sls-steam` (a small local build that hooks Steam, loaded via `LD_AUDIT`).
 ASSella is not an input: it has no upstream flake or nixpkgs package, so
 `modules/gaming/default.nix` fetches and wraps its pinned release AppImage
-directly; update it by changing the version and hash there. Atomic Chat is
-wrapped the same way in `home/programs/atomic-chat.nix`.
+directly; update it by changing the version and hash there.
 `chaotic` provides the CachyOS kernel and Proton builds; `quadra`,
 both `nightcap` editions (`nightcap` is the Mac client, `nightcap-android` the
 Android one, installed as `mocktail` so the two coexist), `sls-steam`,
@@ -155,10 +153,9 @@ removing its consumer as well.
 Because of that split, update selectively: `nix flake update nixpkgs` bumps the
 root package set and everything that follows it, which now includes `quadra`,
 `nightcap`, `nightcap-android` and `sls-steam`. `chaotic` and `yapfast` only
-move when named, and ASSella and Atomic Chat move only when their pinned
-AppImage URLs in `modules/gaming/default.nix` and `home/programs/atomic-chat.nix`
-change. A bare `nix flake update` updates everything at once, which defeats the
-pins.
+move when named, and ASSella moves only when its pinned URL in
+`modules/gaming/default.nix` changes. A bare `nix flake update` updates
+everything at once, which defeats the pins.
 
 ## GitHub token
 
@@ -405,10 +402,6 @@ install -m600 /dev/null ~/.config/mpdscribble/lastfm-password
 llm sec                     # Foundation-Sec-8B-Reasoning, interactive chat
 llm qwen                    # Qwen3.5-9B, interactive chat
 llm serve qwen              # llama-server, OpenAI-compatible on 127.0.0.1:8080
-
-# Atomic Chat: local LLM chat app wrapped from the pinned release AppImage.
-# Download models and engines inside the app on first launch.
-atomic-chat
 
 # Amethyst Mod Manager. First start creates ~/.config/AmethystModManager;
 # connect Nexus in Settings > Connections > Nexus (Login via SSO), add the game,
