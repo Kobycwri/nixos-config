@@ -162,9 +162,10 @@ Home Manager ships the module, the package comes from this flake's nixpkgs.
 - Notifications: tint app icons (`colorize_icons = true`) and draw toasts above
   fullscreen windows (`layer = "overlay"`; upstream 5.8 made "overlay" default,
   the 5.7.0 default "top" kept them behind fullscreen apps).
-- Workspaces: Hyprland names them with Nerd Font glyphs; show the glyph names
-  (`label_source = "name"`, `max_label_chars = 6`) in JetBrainsMono Nerd Font
-  Mono. Regular style gives the active pill a larger minimum width (2.2 vs 1.0)
-  so switching moved icons by a few pixels; matching `active_pill_size` and
-  `inactive_pill_size` at 1.0 keeps every pill the same width. `font_scale`
-  grows the 11 px mini label and `scale` grows the pill and its padding.
+- Workspaces: Hyprland names them with Nerd Font glyphs; the bar shows their
+  numbers instead (`label_source = "id"`, `max_label_chars = 6`) in
+  JetBrainsMono Nerd Font Mono. Regular style gives the active pill a larger
+  minimum width (2.2 vs 1.0) so switching moved labels by a few pixels;
+  matching `active_pill_size` and `inactive_pill_size` at 1.0 keeps every pill
+  the same width. `font_scale` grows the 11 px mini label and `scale` grows the
+  pill and its padding.
