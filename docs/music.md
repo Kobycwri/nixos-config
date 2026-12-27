@@ -72,7 +72,11 @@ the journal.
   pick up files without a manual update. `mpd.Service.Restart = "on-failure"`
   so a crash does not leave the player down until the next login.
 - mpd-mpris: MPD has no MPRIS of its own; without it MPD would not be a
-  playerctl target and the media keys would ignore it.
+  playerctl target and the media keys would ignore it. When MPD stops,
+  mpd-mpris logs the lost connection and exits with status 0, so
+  `Restart=on-failure` leaves it down until the next login;
+  `mpd-mpris.Service.Restart = "always"` restarts it and it reconnects when
+  MPD is back.
 - beets (`programs.beets`): `beet import` copies downloads into the library MPD
   serves and rewrites tags, so ListenBrainz and Last.fm map listens instead of
   showing unmatched. `plugins` replaces beets' default list (which is

@@ -142,6 +142,9 @@
         # Retry a crash instead of staying down until the next login.
         mpd.Service.Restart = "on-failure";
 
+        # mpd-mpris exits 0 when MPD stops, so on-failure never restarts it.
+        mpd-mpris.Service.Restart = lib.mkForce "always";
+
         # Exit 1 skips the unit while the token file is missing or empty;
         # after adding it: systemctl --user restart listenbrainz-mpd
         listenbrainz-mpd.Service.ExecCondition = "${pkgs.coreutils}/bin/test -s %E/listenbrainz-mpd/token";
