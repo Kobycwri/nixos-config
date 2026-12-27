@@ -11,11 +11,16 @@
   # when available.
   protonCachyos = pkgs.proton-cachyos-bin_x86_64_v3 or pkgs.proton-cachyos-bin;
 
-  # Backport of PR #2638: scale 1x cursor bitmaps relative to their own size,
-  # so Nightcap's 64 px Roblox cursor (17x24 px arrow) is no longer stuck at
-  # 64 px. Background: docs/gaming.md.
+  # Local backports: PR #2638 (cursor size) and PR #2442 (pointer speed). One
+  # patch per upstream change, easy to drop when merged. Background:
+  # docs/gaming.md.
   gamescope = localBuild pkgs (pkgs.gamescope.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [./gamescope-cursor-scale.patch];
+    patches =
+      (old.patches or [])
+      ++ [
+        ./gamescope-cursor-scale.patch
+        ./gamescope-mouse-speed.patch
+      ];
   }));
 in {
   hardware.graphics.enable32Bit = true;

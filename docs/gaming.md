@@ -128,6 +128,17 @@ during a game.
   cursor itself (for example with `--force-grab-cursor`), and gamescope sets
   `XCURSOR_SIZE` to 256 for the game while it is set. The patched package
   compiles locally on switch; drop the patch when PR #2638 is in a release.
+- `gamescope-mouse-speed.patch` is a backport of upstream PR #2442 (open, not
+  merged; "match desktop mouse speed in relative mode"). With
+  `--force-grab-cursor`, gamescope 3.17.3 moves its cursor by the raw mouse
+  delta inside the 1920×1080 image, so on this 4K screen at scale 1.5 the
+  cursor moves 4/3 as fast as the desktop pointer (upstream issue #196). The
+  backport makes the visible cursor use the host's accelerated movement and
+  output scale, and scales it to the focused window, so it moves at desktop
+  speed. Camera look (shift lock, right-click drag) keeps the raw relative
+  movement, so Roblox sensitivity does not change.
+  `--ignore-mouse-acceleration` restores the old behaviour. Drop the patch
+  when PR #2442 is in a release.
 
 ## Autoclicker (`modules/gaming/autoclicker.nix`)
 

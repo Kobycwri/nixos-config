@@ -1,0 +1,143 @@
+diff --git a/src/Backends/WaylandBackend.cpp b/src/Backends/WaylandBackend.cpp
+index 9191521..ada5d58 100644
+--- a/src/Backends/WaylandBackend.cpp
++++ b/src/Backends/WaylandBackend.cpp
+@@ -52,10 +52,19 @@ extern bool g_bColorSliderInUse;
+ extern bool fadingOut;
+ extern std::string g_reshade_effect;
+ 
++extern float g_mouseSensitivity;
++
++gamescope::ConVar<bool> cv_ignore_mouse_acceleration{
++    "ignore_mouse_acceleration", false,
++    "Ignore host compositor acceleration and display scaling for 2D cursor motion in relative pointer mode"
++};
++
+ using namespace std::literals;
+ 
+ static LogScope xdg_log( "xdg_backend" );
+ 
++static uint32_t s_uGlobalFractionalScale = 120;
++
+ static const char *GAMESCOPE_proxy_tag = "gamescope-proxy";
+ static const char *GAMESCOPE_plane_tag = "gamescope-plane";
+ static const char *GAMESCOPE_toplevel_tag = "gamescope-toplevel";
+@@ -1990,7 +1999,6 @@ namespace gamescope
+     {
+         bool bDirty = false;
+ 
+-        static uint32_t s_uGlobalFractionalScale = 120;
+         if ( s_uGlobalFractionalScale != uScale )
+         {
+             if ( m_bHasRecievedScale )
+@@ -3415,8 +3423,21 @@ namespace gamescope
+ 		if ( !m_pBackend->m_bPointerLocked || ( !cv_wayland_mouse_relmotion_without_keyboard_focus && !m_bKeyboardEntered ) )
+ 			return;
+ 
++        double scale = (double)s_uGlobalFractionalScale / 120.0;
++        double raw_dx = wl_fixed_to_double( fDxUnaccel );
++        double raw_dy = wl_fixed_to_double( fDyUnaccel );
++
++        double cursor_dx = raw_dx;
++        double cursor_dy = raw_dy;
++
++        if ( !cv_ignore_mouse_acceleration )
++        {
++            cursor_dx = wl_fixed_to_double( fDx ) * scale;
++            cursor_dy = wl_fixed_to_double( fDy ) * scale;
++        }
++
+         wlserver_lock();
+-        wlserver_mousemotion( wl_fixed_to_double( fDxUnaccel ), wl_fixed_to_double( fDyUnaccel ), ++m_uFakeTimestamp );
++        wlserver_mousemotion( cursor_dx, cursor_dy, ++m_uFakeTimestamp, raw_dx, raw_dy );
+         wlserver_unlock();
+     }
+ 
+diff --git a/src/main.cpp b/src/main.cpp
+index 0db40f2..dcbd5d7 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -48,6 +48,7 @@ using namespace std::literals;
+ EStreamColorspace g_ForcedNV12ColorSpace = k_EStreamColorspace_Unknown;
+ extern gamescope::ConVar<bool> cv_adaptive_sync;
+ extern gamescope::ConVar<bool> cv_shutdown_on_primary_child_death;
++extern gamescope::ConVar<bool> cv_ignore_mouse_acceleration;
+ 
+ const char *gamescope_optstring = nullptr;
+ const char *g_pOriginalDisplay = nullptr;
+@@ -85,6 +86,7 @@ const struct option *gamescope_options = (struct option[]){
+ 	{ "fullscreen", no_argument, nullptr, 'f' },
+ 	{ "grab", no_argument, nullptr, 'g' },
+ 	{ "force-grab-cursor", no_argument, nullptr, 0 },
++	{ "ignore-mouse-acceleration", no_argument, nullptr, 0 },
+ 	{ "display-index", required_argument, nullptr, 0 },
+ 
+ 	// embedded mode options
+@@ -228,6 +230,7 @@ const char usage[] =
+ 	"  -f, --fullscreen               make the window fullscreen\n"
+ 	"  -g, --grab                     grab the keyboard\n"
+ 	"  --force-grab-cursor            always use relative mouse mode instead of flipping dependent on cursor visibility.\n"
++	"  --ignore-mouse-acceleration    ignore host mouse acceleration and scaling in relative mode (legacy behavior).\n"
+ 	"  --display-index                forces gamescope to use a specific display in nested mode."
+ 	"\n"
+ 	"Embedded mode options:\n"
+@@ -838,6 +841,8 @@ int main(int argc, char **argv)
+ 					cv_tearing_enabled = true;
+ 				} else if (strcmp(opt_name, "force-grab-cursor") == 0) {
+ 					g_bForceRelativeMouse = true;
++				} else if (strcmp(opt_name, "ignore-mouse-acceleration") == 0) {
++					cv_ignore_mouse_acceleration = true;
+ 				} else if (strcmp(opt_name, "display-index") == 0) {
+ 					g_nNestedDisplayIndex = parse_integer( optarg, opt_name );
+ 				} else if (strcmp(opt_name, "adaptive-sync") == 0) {
+diff --git a/src/wlserver.cpp b/src/wlserver.cpp
+index 1fec67a..648ed04 100644
+--- a/src/wlserver.cpp
++++ b/src/wlserver.cpp
+@@ -4050,14 +4050,20 @@ static bool wlserver_apply_constraint( double *dx, double *dy )
+ 	return true;
+ }
+ 
+-void wlserver_mousemotion( double dx, double dy, uint32_t time )
++void wlserver_mousemotion( double dx, double dy, uint32_t time, double unaccel_dx, double unaccel_dy )
+ {
+ 	assert( wlserver_is_lock_held() );
+ 
+ 	dx *= g_mouseSensitivity;
+ 	dy *= g_mouseSensitivity;
+ 
+-	wlserver_perform_rel_pointer_motion( dx, dy );
++	unaccel_dx *= g_mouseSensitivity;
++	unaccel_dy *= g_mouseSensitivity;
++
++	wlserver_perform_rel_pointer_motion( unaccel_dx, unaccel_dy );
++
++	dx *= focusedWindowScaleX;
++	dy *= focusedWindowScaleY;
+ 
+ 	if ( !wlserver_apply_constraint( &dx, &dy ) )
+ 	{
+@@ -4089,6 +4095,11 @@ void wlserver_mousemotion( double dx, double dy, uint32_t time )
+ 	wlr_seat_pointer_notify_frame( wlserver.wlr.seat );
+ }
+ 
++void wlserver_mousemotion( double dx, double dy, uint32_t time )
++{
++	wlserver_mousemotion( dx, dy, time, dx, dy );
++}
++
+ void wlserver_mousewarp( double x, double y, uint32_t time, bool bSynthetic )
+ {
+ 	assert( wlserver_is_lock_held() );
+diff --git a/src/wlserver.hpp b/src/wlserver.hpp
+index ea31a57..6e9530d 100644
+--- a/src/wlserver.hpp
++++ b/src/wlserver.hpp
+@@ -315,6 +315,7 @@ struct ClientCursorImage_t
+ uint64_t wlserver_client_cursor_serial();
+ ClientCursorImage_t wlserver_client_cursor_image();
+ void wlserver_mousemotion( double x, double y, uint32_t time );
++void wlserver_mousemotion( double x, double y, uint32_t time, double unaccel_dx, double unaccel_dy );
+ void wlserver_mousehide();
+ void wlserver_mousewarp( double x, double y, uint32_t time, bool bSynthetic );
+ void wlserver_mousebutton( int button, bool press, uint32_t time );
