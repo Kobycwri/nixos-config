@@ -1,7 +1,11 @@
-# Browsers: LibreWolf (default) and Chromium. Background: docs/user.md
+# Browsers: LibreWolf (default), Chromium and Tor Browser. Background: docs/user.md
 {config, ...}: {
   home-manager.users.${config.primaryUser} = {pkgs, ...}: {
-    home.packages = [pkgs.librewolf];
+    home.packages = [
+      pkgs.librewolf
+      # Tor network browser; self-contained bundle.
+      pkgs.tor-browser
+    ];
 
     programs.chromium.enable = true;
 
