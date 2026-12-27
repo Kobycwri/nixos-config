@@ -162,6 +162,10 @@ Home Manager ships the module, the package comes from this flake's nixpkgs.
 - Notifications: tint app icons (`colorize_icons = true`) and draw toasts above
   fullscreen windows (`layer = "overlay"`; upstream 5.8 made "overlay" default,
   the 5.7.0 default "top" kept them behind fullscreen apps).
+- Launcher integration for Proton VPN: `modules/apps/protonvpn.nix` adds a
+  `shell.launcher.dmenu.entry.vpn` provider (prefix `/vpn`, runs
+  `protonvpn.sh list`) and a `Proton VPN` desktop entry whose `switch` command
+  opens Noctalia's `noctalia dmenu` picker.
 - Workspaces: Hyprland names them with Nerd Font glyphs; the bar shows their
   numbers instead (`label_source = "id"`, `max_label_chars = 6`) in
   JetBrainsMono Nerd Font Mono. Regular style gives the active pill a larger

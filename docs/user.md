@@ -82,23 +82,38 @@ To use another login on a new host, change `primaryUser` in
   builds bundled AWS-LC with cmake).
 - **Proton VPN (`modules/apps/protonvpn.nix`)**: a `wg-quick` WireGuard tunnel
   named `proton` that reads `/etc/wireguard/proton.conf` and does not
-  autostart, so boot does not fail before the file exists. The config holds the
-  private key and stays in `/etc`, not in the store. This is the light path:
-  the host runs systemd-networkd, so the official Proton app/CLI is not
-  installed (it needs NetworkManager and a Python daemon; 686 MiB closure).
+  autostart, so boot does not fail before the file exists. Profiles are Proton
+  WireGuard `.conf` files under `/etc/wireguard/protonvpn/`; the file name
+  without `.conf` is the profile name (`netherlands.conf`, `us.conf`). Only one
+  tunnel runs at a time: `protonvpn.sh` stops the current one, copies the
+  chosen profile to `/etc/wireguard/proton.conf`, starts `wg-quick-proton`, and
+  restores the old config and tunnel if the new one fails to start. The configs
+  hold private keys and stay in `/etc` (0600), not in the store. This is the
+  light path: the host runs systemd-networkd, so the official Proton app/CLI is
+  not installed (it needs NetworkManager and a Python daemon; 686 MiB closure).
   `wireguard-tools` adds 111 MiB and uses the kernel's WireGuard.
+
+  Launcher integration is built in: the **Proton VPN** app entry opens
+  Noctalia's picker (`noctalia dmenu`) to choose a profile, and typing `/vpn`
+  in the launcher lists the profiles plus `disconnect` while connected (the
+  dmenu provider in the module runs `protonvpn.sh list` and `connect`). From a
+  terminal, `~/.scripts/protonvpn.sh connect <name>`, `disconnect`, `status`
+  and `switch` do the same; root actions raise a polkit prompt through `run0`.
 
   One-time setup: sign in at https://account.protonvpn.com/downloads, open
   **WireGuard configuration**, pick a server (on the free plan, pick one of
-  the free countries), create and download the `.conf`, then:
+  the free countries), create and download the `.conf`, and repeat for each
+  country you want. Put each file under a short profile name:
 
   ```sh
-  sudo install -Dm600 ~/Downloads/<file>.conf /etc/wireguard/proton.conf
+  sudo install -d -m 755 /etc/wireguard/protonvpn
+  sudo install -m 600 ~/Downloads/<file>.conf /etc/wireguard/protonvpn/<name>.conf
   ```
 
-  Connect with `sudo systemctl start wg-quick-proton`, disconnect with
-  `sudo systemctl stop wg-quick-proton`, and check the tunnel with
-  `systemctl status wg-quick-proton` and `resolvectl status proton`. The
+  An older single config at `/etc/wireguard/proton.conf` moves into the
+  directory the same way (`sudo mv` it to
+  `/etc/wireguard/protonvpn/<name>.conf`). Check the tunnel with
+  `systemctl status wg-quick-proton` and `resolvectl status proton`; the
   config's `DNS = 10.2.0.1` is applied through the systemd `resolvconf`
   compatibility command. While connected, `curl -s https://ifconfig.me` shows
   the new address.
@@ -117,6 +132,7 @@ Each feature links its own scripts into `~/.scripts/<name>` from its
   `player-shift.sh` scripts.
 - `modules/music/default.nix`: `blissify-sync.sh`, `music-common.sh`,
   `music-fetch.sh`, `music-retag.sh`.
+- `modules/apps/protonvpn.nix`: `protonvpn.sh`.
 - `modules/agents/llm.nix`: `llm.sh`.
 - `modules/gaming/autoclicker.nix`: `theclicker-toggle.sh`.
 - `hosts/nixos/user.nix`: `ip-toggle.sh`, which is host-specific.

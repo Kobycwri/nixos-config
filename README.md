@@ -60,7 +60,7 @@ modules/
   gaming/              base (Proton, GameMode, gamescope, MangoHud), steam, games,
                        autoclicker + scripts/, amethyst, fleasion
   agents/              freebuff (+ box/filter), nix-index, llm + scripts/
-  apps/                browsers, protonvpn, coding, graphics, cli, yapfast (+ patch)
+  apps/                browsers, protonvpn + scripts/, coding, graphics, cli, yapfast (+ patch)
   music/               MPD/beets/blissify + scripts/ and patch
   services/            gc, keyrings
 docs/                  background notes (user, host, core, desktop, gaming, music,
@@ -97,7 +97,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | MPD, beets, scrobbling, blissify, retagging | [docs/music.md](docs/music.md) |
 | freebuff sandbox, nix-index, local LLM | [docs/agents.md](docs/agents.md) |
 | host user, base profile, apps, browsers, Proton VPN, coding, script linking | [docs/user.md](docs/user.md) |
-| helper scripts (screenshots, recorder, IP toggle) | [docs/scripts.md](docs/scripts.md) |
+| helper scripts (screenshots, recorder, IP toggle, Proton VPN) | [docs/scripts.md](docs/scripts.md) |
 
 What lives where: `modules/core` (Nix settings, boot, locale, networking, shell
 + nushell, users, base user profile); `modules/hardware/nvidia.nix`;
@@ -155,7 +155,7 @@ and refuses to run if it is missing or malformed.
     `screenshot-region-body.sh`, `screenshot-region.sh`, `screenshot-window.sh`.
   - `modules/music/scripts/`: `blissify-sync.sh`, `music-common.sh`,
     `music-fetch.sh`, `music-retag.sh`.
-  - `modules/agents/scripts/llm.sh`,
+  - `modules/apps/scripts/protonvpn.sh`, `modules/agents/scripts/llm.sh`,
     `modules/gaming/scripts/theclicker-toggle.sh` and
     `hosts/nixos/scripts/ip-toggle.sh`.
   What each one does is in [docs/scripts.md](docs/scripts.md).
