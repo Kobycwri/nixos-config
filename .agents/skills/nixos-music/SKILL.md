@@ -104,10 +104,11 @@ same list for one launch.
   `library.db.pre-music-retag.bak` as the rollback copy.
 - **`beet import` moves files.** `import.move` is on, so a failed import can
   leave files in staging; check `~/Downloads/ytmusic` before re-running.
-- **A pause then a seek to the start is a new listen.** `listenbrainz-mpd`
-  2.6.0 treats it as a resume and drops the second play; the flake patches it
-  with mpdscribble's repeated-song heuristic. If the patch is removed, Last.fm
-  will count the restart and ListenBrainz will not.
+- **A seek back to the start is a new listen.** `listenbrainz-mpd` 2.6.1
+  treats a restart after a pause or while playing as a resume and drops the
+  second play; the flake patches it with mpdscribble's repeated-song heuristic.
+  If the patch is removed, Last.fm will count the restart and ListenBrainz
+  will not.
 - **blissify 0.6.2 still connects through `MPD_HOST`/`MPD_PORT`.** Its new
   `tuned` distance metric is selected with `blissify playlist --distance tuned
   30`; the rmpc `S` keybind keeps the default euclidean distance.

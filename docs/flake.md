@@ -72,9 +72,7 @@ Packages that opt in: `llama-cpp-cuda`, `blissify`, the patched
 
 `sls-steam` only gets the build-time tcache setting: its Makefile hardcodes
 `g++` and its linker flags, so the mold flag is unused. It also carries a local
-patch that makes its logger skip desktop notifications. The patched
-`faugus-launcher` is rebuilt from source too, but the change is a few lines of
-Python, so it needs no linker or allocator opt-in.
+patch that makes its logger skip desktop notifications.
 
 For one long allocation-heavy command outside a Nix build, a one-off preload is
 fine when it helps: build jemalloc with
