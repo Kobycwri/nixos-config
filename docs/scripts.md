@@ -11,10 +11,10 @@ feature that links them: `modules/desktop/scripts/`, `modules/music/scripts/`,
 - Each feature links its own `scripts/*.sh` files to `~/.scripts/<name>` from
   its `home-manager.users.${config.primaryUser}` block:
   `modules/desktop/session.nix`, `modules/music/default.nix`,
-  `modules/agents/llm.nix`, `modules/gaming/autoclicker.nix`; the host's
-  `hosts/nixos/user.nix` links `hosts/nixos/scripts/ip-toggle.sh`. Nothing
-  links scripts implicitly, so a script only exists on a host that imported its
-  feature.
+  `modules/apps/protonvpn.nix`, `modules/agents/llm.nix`,
+  `modules/gaming/autoclicker.nix`; the host's `hosts/nixos/user.nix` links
+  `hosts/nixos/scripts/ip-toggle.sh`. Nothing links scripts implicitly, so a
+  script only exists on a host that imported its feature.
 - To add a script, put it beside the feature module, `git add` it (a flake only
   sees tracked files, so an untracked script silently disappears from the
   profile even though `check.sh` intent-adds it for its own run), `chmod +x` it
@@ -40,7 +40,7 @@ feature that links them: `modules/desktop/scripts/`, `modules/music/scripts/`,
   `screenshot-window.sh`.
 - `modules/music/scripts/` holds: `blissify-sync.sh`, `music-common.sh`,
   `music-fetch.sh` and `music-retag.sh`.
-- `modules/agents/scripts/llm.sh`,
+- `modules/apps/scripts/protonvpn.sh`, `modules/agents/scripts/llm.sh`,
   `modules/gaming/scripts/theclicker-toggle.sh` and
   `hosts/nixos/scripts/ip-toggle.sh` are each linked by their own module or host
   user file.
@@ -90,6 +90,21 @@ are host-specific and live under `hosts/nixos/` (`scripts/ip-toggle.sh` and
 `user.nix`). The choice lasts until reboot, after which
 `hosts/nixos/network.nix` applies again.
 
+## Proton VPN switcher
+
+`protonvpn.sh` manages the profile files in `/etc/wireguard/protonvpn/`.
+`list` prints the profile names to the Noctalia dmenu provider (plus
+`disconnect` while the tunnel is up, and a `connected` description on the
+active profile); `connect` copies the chosen profile over
+`/etc/wireguard/proton.conf` and starts `wg-quick-proton`, stopping the old
+unit first and restoring the old config and tunnel if the new one fails to
+start; `disconnect` stops the unit and removes the marker; `switch` lists the
+same lines in `noctalia dmenu` and connects to the choice. Root work re-runs
+the script with `run0`, while the unprivileged parent sends the notification
+and keeps the marker (`/run/protonvpn-active`, profile name only) readable for
+the launcher list. `PROTONVPN_DIR`, `PROTONVPN_CONF` and `PROTONVPN_ACTIVE`
+override the paths for `scripts/test-scripts.sh`.
+
 ## Music scripts
 
 `modules/music/scripts/music-common.sh` holds the tag cleaners for
@@ -97,7 +112,8 @@ are host-specific and live under `hosts/nixos/` (`scripts/ip-toggle.sh` and
 yt-dlp-supported sites, imports into beets and refreshes the blissify analysis;
 see `docs/music.md` for the stack and `nixos-music` for the commands.
 `blissify-sync.sh` is the timer's ExecStart (initializes the analysis database,
-then analyzes new paths). `modules/agents/scripts/llm.sh` is the local model
-launcher (`docs/agents.md`). `player-shift.sh` cycles media keys with a
+then analyzes new paths). `modules/apps/scripts/protonvpn.sh` is the Proton VPN
+profile switcher described above. `modules/agents/scripts/llm.sh` is the local
+model launcher (`docs/agents.md`). `player-shift.sh` cycles media keys with a
 notification replaced on each press. `theclicker-toggle.sh` starts and stops
 the autoclicker (`docs/gaming.md`).

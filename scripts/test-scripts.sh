@@ -602,5 +602,188 @@ expect_fail 'worktree: merged remove deletes the worktree' test -e "$aw_repo/.wo
 expect_fail 'worktree: merged remove deletes the branch' git -C "$aw_repo" show-ref --verify --quiet refs/heads/agent/two
 expect_pass 'worktree: list reports none left' grep -q 'no agent worktrees' <<<"$(aw list)"
 
+# The Proton VPN switcher: the wg-quick unit, id, run0, notify-send and the
+# Noctalia dmenu picker are stubbed, so connect, switch, rollback and
+# disconnect run without root or a tunnel. The config and state paths are
+# redirected into $work.
+vpn_work="$work/protonvpn"
+mkdir -p "$vpn_work/bin" "$vpn_work/profiles" "$vpn_work/home"
+cat >"$vpn_work/bin/id" <<'STUB'
+#!/usr/bin/env bash
+echo 1000
+STUB
+cat >"$vpn_work/bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$VPN_STUB_LOG"
+case ${1:-} in
+is-active)
+	[ "$(cat "$VPN_STUB_ACTIVE" 2>/dev/null || true)" = "${3:-}" ]
+	;;
+start)
+	if [ -n "${VPN_FAIL_PROFILE:-}" ] && grep -qF -- "$VPN_FAIL_PROFILE" "$PROTONVPN_CONF"; then
+		exit 1
+	fi
+	printf '%s\n' "${2:-}" >"$VPN_STUB_ACTIVE"
+	;;
+stop)
+	rm -f -- "$VPN_STUB_ACTIVE"
+	;;
+esac
+STUB
+cat >"$vpn_work/bin/run0" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$VPN_STUB_RUN0_LOG"
+if [ "${1#--setenv=}" != "$1" ]; then
+	export "${1#--setenv=}"
+	shift
+fi
+exec "$@"
+STUB
+cat >"$vpn_work/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$VPN_STUB_NOTIFY_LOG"
+STUB
+cat >"$vpn_work/bin/noctalia" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$VPN_STUB_DMENU_LOG"
+cat >"$VPN_STUB_DMENU_IN"
+if [ "${VPN_CANCEL:-0}" = 1 ]; then
+	exit 1
+fi
+printf '%s\n' "${VPN_PICK:-}"
+STUB
+chmod +x "$vpn_work/bin/"*
+printf '[Interface]\nPrivateKey = test-nl\n' >"$vpn_work/profiles/nl.conf"
+printf '[Interface]\nPrivateKey = test-us\n' >"$vpn_work/profiles/us.conf"
+vpn_env=(
+	HOME="$vpn_work/home"
+	PATH="$vpn_work/bin:$PATH"
+	PROTONVPN_DIR="$vpn_work/profiles"
+	PROTONVPN_CONF="$vpn_work/etc/proton.conf"
+	PROTONVPN_ACTIVE="$vpn_work/connected"
+	VPN_STUB_LOG="$vpn_work/systemctl.log"
+	VPN_STUB_ACTIVE="$vpn_work/service"
+	VPN_STUB_RUN0_LOG="$vpn_work/run0.log"
+	VPN_STUB_NOTIFY_LOG="$vpn_work/notify.log"
+	VPN_STUB_DMENU_LOG="$vpn_work/dmenu.log"
+	VPN_STUB_DMENU_IN="$vpn_work/dmenu.in"
+)
+vpn() {
+	env "${vpn_env[@]}" bash modules/apps/scripts/protonvpn.sh "$@"
+}
+vpn_logs_reset() {
+	: >"$vpn_work/systemctl.log"
+	: >"$vpn_work/run0.log"
+	: >"$vpn_work/notify.log"
+	: >"$vpn_work/dmenu.log"
+	: >"$vpn_work/dmenu.in"
+}
+vpn_reset() {
+	rm -rf "${vpn_work:?}/etc" "${vpn_work:?}/service" "${vpn_work:?}/connected"
+	vpn_logs_reset
+}
+
+vpn_reset
+check 'protonvpn: lists the profiles' $'nl\nus' "$(vpn list)"
+mkdir -p "$vpn_work/empty-profiles"
+check 'protonvpn: empty list' '' "$(env "${vpn_env[@]}" PROTONVPN_DIR="$vpn_work/empty-profiles" bash modules/apps/scripts/protonvpn.sh list)"
+
+vpn_rc=0
+vpn_out=$(vpn connect nl 2>&1) || vpn_rc=$?
+check 'protonvpn: connect exits 0' '0' "$vpn_rc"
+check 'protonvpn: connect copies the chosen profile' 'PrivateKey = test-nl' "$(sed -n 2p "$vpn_work/etc/proton.conf")"
+check 'protonvpn: active config is private' '600' "$(stat -c '%a' "$vpn_work/etc/proton.conf")"
+check 'protonvpn: connect marks the active profile' 'nl' "$(cat "$vpn_work/connected")"
+check 'protonvpn: connect starts the unit' 'start wg-quick-proton' "$(grep '^start ' "$vpn_work/systemctl.log")"
+expect_pass 'protonvpn: connect elevates with run0' grep -qF -- '--setenv=PROTONVPN_ELEVATED=1' "$vpn_work/run0.log"
+expect_pass 'protonvpn: connect notifies success' grep -qF 'Connected to nl' "$vpn_work/notify.log"
+expect_pass 'protonvpn: connect reports the profile' grep -qF 'connected to nl' <<<"$vpn_out"
+check 'protonvpn: list marks the connected profile' $'disconnect\tStop the active Proton VPN tunnel\nnl\tconnected\nus' "$(vpn list)"
+check 'protonvpn: status names the profile' 'protonvpn: connected to nl' "$(vpn status)"
+
+vpn_logs_reset
+vpn_rc=0
+vpn_out=$(vpn connect nl 2>&1) || vpn_rc=$?
+check 'protonvpn: connecting the active profile exits 0' '0' "$vpn_rc"
+expect_fail 'protonvpn: active profile does not start or stop the unit' grep -qE '^(start|stop) ' "$vpn_work/systemctl.log"
+check 'protonvpn: active profile does not elevate' '' "$(cat "$vpn_work/run0.log")"
+expect_pass 'protonvpn: active profile notifies' grep -qF 'Already connected to nl' "$vpn_work/notify.log"
+
+vpn_logs_reset
+vpn_rc=0
+vpn connect us >/dev/null 2>&1 || vpn_rc=$?
+check 'protonvpn: switch exits 0' '0' "$vpn_rc"
+check 'protonvpn: switch copies the new profile' 'PrivateKey = test-us' "$(sed -n 2p "$vpn_work/etc/proton.conf")"
+check 'protonvpn: switch updates the marker' 'us' "$(cat "$vpn_work/connected")"
+check 'protonvpn: switch stops before it starts' 'stop wg-quick-proton|start wg-quick-proton' "$(grep -E '^(start|stop) ' "$vpn_work/systemctl.log" | paste -sd'|' -)"
+
+vpn_reset
+vpn connect nl >/dev/null 2>&1
+vpn_logs_reset
+vpn_rc=0
+vpn_out=$(env "${vpn_env[@]}" VPN_FAIL_PROFILE='test-us' bash modules/apps/scripts/protonvpn.sh connect us 2>&1) || vpn_rc=$?
+check 'protonvpn: failed switch exits 1' '1' "$vpn_rc"
+check 'protonvpn: failed switch restores the old config' 'PrivateKey = test-nl' "$(sed -n 2p "$vpn_work/etc/proton.conf")"
+check 'protonvpn: failed switch restores the old marker' 'nl' "$(cat "$vpn_work/connected")"
+check 'protonvpn: failed switch restores the old tunnel' 'wg-quick-proton' "$(cat "$vpn_work/service")"
+check 'protonvpn: failed switch leaves no temp config' '0' "$(find "$vpn_work/etc" -name 'proton.conf.*' | wc -l | tr -d ' ')"
+expect_pass 'protonvpn: failed switch is reported' grep -qF 'could not start wg-quick-proton with profile us' <<<"$vpn_out"
+expect_pass 'protonvpn: failed switch notifies' grep -qF 'Could not connect to us' "$vpn_work/notify.log"
+
+vpn_logs_reset
+vpn_rc=0
+vpn_out=$(vpn disconnect 2>&1) || vpn_rc=$?
+check 'protonvpn: disconnect exits 0' '0' "$vpn_rc"
+check 'protonvpn: disconnect reports stopped' 'protonvpn: disconnected' "$vpn_out"
+expect_fail 'protonvpn: disconnect removes the marker' test -e "$vpn_work/connected"
+expect_fail 'protonvpn: disconnect stops the unit' test -e "$vpn_work/service"
+expect_pass 'protonvpn: disconnect notifies' grep -qF 'Disconnected' "$vpn_work/notify.log"
+
+vpn_logs_reset
+vpn_rc=0
+vpn_out=$(vpn disconnect 2>&1) || vpn_rc=$?
+check 'protonvpn: disconnect when inactive exits 0' '0' "$vpn_rc"
+check 'protonvpn: disconnect when inactive says so' 'protonvpn: not connected' "$vpn_out"
+check 'protonvpn: inactive disconnect does not elevate' '' "$(cat "$vpn_work/run0.log")"
+expect_pass 'protonvpn: inactive disconnect notifies' grep -qF 'Not connected' "$vpn_work/notify.log"
+
+vpn_logs_reset
+vpn_rc=0
+vpn_out=$(vpn connect missing 2>&1) || vpn_rc=$?
+check 'protonvpn: unknown profile exits 1' '1' "$vpn_rc"
+expect_pass 'protonvpn: unknown profile is reported' grep -qF 'no profile missing' <<<"$vpn_out"
+check 'protonvpn: unknown profile does not elevate' '' "$(cat "$vpn_work/run0.log")"
+vpn_rc=0
+vpn_out=$(vpn connect '../evil' 2>&1) || vpn_rc=$?
+check 'protonvpn: path traversal profile exits 1' '1' "$vpn_rc"
+
+vpn_reset
+vpn_rc=0
+env "${vpn_env[@]}" VPN_PICK=nl bash modules/apps/scripts/protonvpn.sh switch >/dev/null 2>&1 || vpn_rc=$?
+check 'protonvpn: picker connects the selection' '0' "$vpn_rc"
+check 'protonvpn: picker connects the chosen profile' 'PrivateKey = test-nl' "$(sed -n 2p "$vpn_work/etc/proton.conf")"
+check 'protonvpn: picker lists profiles' $'nl\nus' "$(cat "$vpn_work/dmenu.in")"
+expect_pass 'protonvpn: picker asks for a Proton VPN profile' grep -qF 'Proton VPN' "$vpn_work/dmenu.log"
+vpn_logs_reset
+vpn_rc=0
+env "${vpn_env[@]}" VPN_PICK=$'disconnect\tStop the active Proton VPN tunnel' bash modules/apps/scripts/protonvpn.sh switch >/dev/null 2>&1 || vpn_rc=$?
+check 'protonvpn: picker disconnect exits 0' '0' "$vpn_rc"
+expect_fail 'protonvpn: picker disconnect stops the unit' test -e "$vpn_work/service"
+expect_pass 'protonvpn: picker lists disconnect while active' grep -qF 'disconnect' "$vpn_work/dmenu.in"
+
+vpn_reset
+vpn_rc=0
+env "${vpn_env[@]}" VPN_CANCEL=1 bash modules/apps/scripts/protonvpn.sh switch >/dev/null 2>&1 || vpn_rc=$?
+check 'protonvpn: cancelled picker exits 0' '0' "$vpn_rc"
+check 'protonvpn: cancelled picker does not elevate' '' "$(cat "$vpn_work/run0.log")"
+expect_fail 'protonvpn: cancelled picker leaves no marker' test -e "$vpn_work/connected"
+
+vpn_logs_reset
+vpn_rc=0
+vpn_out=$(env "${vpn_env[@]}" PROTONVPN_DIR="$vpn_work/empty-profiles" bash modules/apps/scripts/protonvpn.sh switch 2>&1) || vpn_rc=$?
+check 'protonvpn: picker without profiles exits 1' '1' "$vpn_rc"
+expect_pass 'protonvpn: picker without profiles names the directory' grep -qF "$vpn_work/empty-profiles" <<<"$vpn_out"
+expect_fail 'protonvpn: picker without profiles does not open the launcher' grep -q dmenu "$vpn_work/dmenu.log"
+
 echo "== $passed passed, $failed failed =="
 [ "$failed" -eq 0 ]
