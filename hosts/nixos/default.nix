@@ -42,6 +42,7 @@
 
     # User applications
     ../../modules/apps/browsers.nix
+    ../../modules/apps/protonvpn.nix
     ../../modules/apps/coding.nix
     ../../modules/apps/graphics.nix
     ../../modules/apps/cli.nix

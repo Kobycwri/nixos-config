@@ -52,8 +52,11 @@ To use another login on a new host, change `primaryUser` in
 
 ## Apps
 
-- **Browsers (`modules/apps/browsers.nix`)**: LibreWolf (default) and Chromium.
-  `xdg.mimeApps` sets `librewolf.desktop` for HTML/XHTML/http/https/about/
+- **Browsers (`modules/apps/browsers.nix`)**: LibreWolf (default), Chromium and
+  Tor Browser. Tor Browser is the self-contained Tor network browser (start it
+  from the launcher or `tor-browser`); its closure is about 1.1 GiB, while the
+  plain `tor` daemon is much smaller but does not include the hardened
+  browser. `xdg.mimeApps` sets `librewolf.desktop` for HTML/XHTML/http/https/about/
   unknown and `xdg.configFile."mimeapps.list".force = true` so an app rewrite
   cannot break a switch. The Roblox handlers live with Nightcap in
   `modules/gaming/games.nix`; `inode/directory` opens Luciole from
@@ -77,6 +80,28 @@ To use another login on a new host, change `primaryUser` in
   the patch shows the notification unless that conversation is being read, as
   the sound already does. It uses `localBuild` (mold + 32 KiB tcache; upstream
   builds bundled AWS-LC with cmake).
+- **Proton VPN (`modules/apps/protonvpn.nix`)**: a `wg-quick` WireGuard tunnel
+  named `proton` that reads `/etc/wireguard/proton.conf` and does not
+  autostart, so boot does not fail before the file exists. The config holds the
+  private key and stays in `/etc`, not in the store. This is the light path:
+  the host runs systemd-networkd, so the official Proton app/CLI is not
+  installed (it needs NetworkManager and a Python daemon; 686 MiB closure).
+  `wireguard-tools` adds 111 MiB and uses the kernel's WireGuard.
+
+  One-time setup: sign in at https://account.protonvpn.com/downloads, open
+  **WireGuard configuration**, pick a server (on the free plan, pick one of
+  the free countries), create and download the `.conf`, then:
+
+  ```sh
+  sudo install -Dm600 ~/Downloads/<file>.conf /etc/wireguard/proton.conf
+  ```
+
+  Connect with `sudo systemctl start wg-quick-proton`, disconnect with
+  `sudo systemctl stop wg-quick-proton`, and check the tunnel with
+  `systemctl status wg-quick-proton` and `resolvectl status proton`. The
+  config's `DNS = 10.2.0.1` is applied through the systemd `resolvconf`
+  compatibility command. While connected, `curl -s https://ifconfig.me` shows
+  the new address.
 - **Desktop session tools** (`modules/desktop/session.nix`): foot, yazi,
   luciole, Wayland helpers, screenshot/recorder scripts and playerctld; details
   in `docs/desktop.md`.
