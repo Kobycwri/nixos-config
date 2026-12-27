@@ -139,6 +139,15 @@ during a game.
   movement, so Roblox sensitivity does not change.
   `--ignore-mouse-acceleration` restores the old behaviour. Drop the patch
   when PR #2442 is in a release.
+- `gamescope-keyboard-repeat.patch` is a backport of upstream PR #2526 (open,
+  not merged). Gamescope 3.17.3 ignores the host's keyboard repeat settings
+  and hardcodes 25 keys per second after a 600 ms delay for its Wayland
+  clients (upstream issue #2510). Hyprland sends its own settings: 40 keys
+  per second after 250 ms here. The backport makes the nested Wayland backend
+  forward the host's repeat settings to both keyboards, so held keys repeat
+  like on the desktop, and adds `--keyboard-repeat-rate` and
+  `--keyboard-repeat-delay` flags to override them. Drop the patch when
+  PR #2526 is in a release.
 
 ## Autoclicker (`modules/gaming/autoclicker.nix`)
 
