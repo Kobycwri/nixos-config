@@ -28,9 +28,6 @@ hl.config({
 	general = {
 		gaps_in = 5,
 		gaps_out = 10,
-		-- Master switch for the window rule's `immediate` (tearing) effect.
-		-- Without it Hyprland logs a warning and ignores the gamescope rule.
-		allow_tearing = true,
 	},
 	input = {
 		kb_layout = "gb",
@@ -399,10 +396,8 @@ hl.window_rule({
 	fullscreen_state = "0 0",
 })
 
--- Gamescope rule for low-latency integer scaling. `immediate` only takes
--- effect with general.allow_tearing enabled above.
+-- Gamescope windows open fullscreen. Tearing stays off (no `immediate` rule).
 hl.window_rule({
 	match = { class = "^gamescope$" },
 	fullscreen = true,
-	immediate = true, -- Enables tearing/immediate flips for zero input lag
 })

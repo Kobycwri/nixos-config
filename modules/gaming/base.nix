@@ -11,9 +11,10 @@
   # when available.
   protonCachyos = pkgs.proton-cachyos-bin_x86_64_v3 or pkgs.proton-cachyos-bin;
 
-  # Local backports: PR #2638 (cursor size), PR #2442 (pointer speed) and
-  # PR #2526 (key repeat from the host). One patch per upstream change, easy to
-  # drop when merged. Background: docs/gaming.md.
+  # Local backports: PR #2638 (cursor size), PR #2442 (pointer speed),
+  # PR #2526 (key repeat from the host) and PR #1841 (explicit sync on NVIDIA).
+  # One patch per upstream change, easy to drop when merged. Background:
+  # docs/gaming.md.
   gamescope = localBuild pkgs (pkgs.gamescope.overrideAttrs (old: {
     patches =
       (old.patches or [])
@@ -21,6 +22,7 @@
         ./gamescope-cursor-scale.patch
         ./gamescope-mouse-speed.patch
         ./gamescope-keyboard-repeat.patch
+        ./gamescope-explicit-sync.patch
       ];
   }));
 in {

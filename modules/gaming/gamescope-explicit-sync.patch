@@ -1,0 +1,623 @@
+diff --git a/src/Timeline.cpp b/src/Timeline.cpp
+index be39ca4..0134ac6 100644
+--- a/src/Timeline.cpp
++++ b/src/Timeline.cpp
+@@ -30,29 +30,43 @@ namespace gamescope
+ 
+     /*static*/ std::shared_ptr<CTimeline> CTimeline::Create( const TimelineCreateDesc_t &desc )
+     {
+-        std::shared_ptr<VulkanTimelineSemaphore_t> pSemaphore = g_device.CreateTimelineSemaphore( desc.ulStartingPoint, true );
+-        if ( !pSemaphore )
++        int nSyncobjFd = -1;
++        uint32_t uSyncobjHandle = 0;
++        uint64_t ulStartingPoint = desc.ulStartingPoint;
++
++        if ( drmSyncobjCreate( g_device.drmRenderFd(), 0, &uSyncobjHandle ) != 0 )
++        {
+             return nullptr;
++        }
++
++        if ( drmSyncobjTimelineSignal( g_device.drmRenderFd(), &uSyncobjHandle, &ulStartingPoint, 1 ) != 0 )
++        {
++            drmSyncobjDestroy( g_device.drmRenderFd(), uSyncobjHandle );
++            return nullptr;
++        }
+ 
+-        return std::make_shared<CTimeline>( pSemaphore->GetFd(), std::move( pSemaphore ) );
++        if ( drmSyncobjHandleToFD( g_device.drmRenderFd(), uSyncobjHandle, &nSyncobjFd ) != 0 )
++        {
++            drmSyncobjDestroy( g_device.drmRenderFd(), uSyncobjHandle );
++            return nullptr;
++        }
++
++        return std::make_shared<CTimeline>( nSyncobjFd, uSyncobjHandle );
+     }
+ 
+-    CTimeline::CTimeline( int32_t nSyncobjFd, std::shared_ptr<VulkanTimelineSemaphore_t> pSemaphore )
+-        : CTimeline( nSyncobjFd, SyncobjFdToHandle( nSyncobjFd ), std::move( pSemaphore ) )
++    CTimeline::CTimeline( int32_t nSyncobjFd )
++        : CTimeline( nSyncobjFd, SyncobjFdToHandle( nSyncobjFd ) )
+     {
+     }
+ 
+-    CTimeline::CTimeline( int32_t nSyncobjFd, uint32_t uSyncobjHandle, std::shared_ptr<VulkanTimelineSemaphore_t> pSemaphore )
++    CTimeline::CTimeline( int32_t nSyncobjFd, uint32_t uSyncobjHandle )
+         : m_nSyncobjFd{ nSyncobjFd }
+         , m_uSyncobjHandle{ uSyncobjHandle }
+-        , m_pVkSemaphore{ std::move( pSemaphore ) }
+     {
+     }
+ 
+     CTimeline::~CTimeline()
+     {
+-        m_pVkSemaphore = nullptr;
+-
+         if ( m_uSyncobjHandle )
+             drmSyncobjDestroy( GetDrmRenderFD(), m_uSyncobjHandle );
+         if ( m_nSyncobjFd >= 0 )
+@@ -64,12 +78,36 @@ namespace gamescope
+         return g_device.drmRenderFd();
+     }
+ 
+-    std::shared_ptr<VulkanTimelineSemaphore_t> CTimeline::ToVkSemaphore()
++    bool CTimeline::ImportSyncFd( int nSyncFd, uint64_t ulPoint )
+     {
+-        if ( !m_pVkSemaphore )
+-            m_pVkSemaphore = g_device.ImportTimelineSemaphore( this );
++        uint32_t uTempHandle = 0;
++        int nRet = 0;
++
++        nRet = drmSyncobjCreate( g_device.drmRenderFd(), 0, &uTempHandle );
++        if ( nRet != 0 )
++        {
++            s_TimelineLog.errorf_errno( "drmSyncobjCreate failed (%d)", nRet );
++            goto done_ImportSyncFd;
++        }
++
++        nRet = drmSyncobjImportSyncFile( g_device.drmRenderFd(), uTempHandle, nSyncFd );
++        if ( nRet != 0 )
++        {
++            s_TimelineLog.errorf_errno( "drmSyncobjImportSyncFile failed (%d)", nRet );
++            goto done_ImportSyncFd;
++        }
+ 
+-        return m_pVkSemaphore;
++        nRet = drmSyncobjTransfer( g_device.drmRenderFd(), m_uSyncobjHandle, ulPoint, uTempHandle, 0, 0 );
++        if ( nRet != 0 )
++        {
++            s_TimelineLog.errorf_errno( "drmSyncobjTransfer failed (%d)", nRet );
++            goto done_ImportSyncFd;
++        }
++
++done_ImportSyncFd:
++        drmSyncobjDestroy( g_device.drmRenderFd(), uTempHandle );
++
++        return nRet == 0;
+     }
+ 
+     bool CTimeline::ImportDmabufFences( int32_t nDmabufFd, uint64_t ulPoint )
+@@ -205,6 +243,56 @@ namespace gamescope
+ 
+             return { nExplicitSyncEventFd, false };
+         }
++
++    }
++
++    template <TimelinePointType Type>
++    std::shared_ptr<VulkanSemaphore_t> CTimelinePoint<Type>::ToVkSemaphore()
++    {
++        uint32_t uSyncobjHandle = m_pTimeline->GetSyncobjHandle();
++        uint32_t uTmpSyncobj = 0;
++        int nSyncFd = -1;
++        int nRet = 0;
++
++        nRet = drmSyncobjCreate( g_device.drmRenderFd(), 0, &uTmpSyncobj );
++        if ( nRet != 0 )
++        {
++            s_TimelineLog.errorf_errno( "drmSyncobjCreate failed (%d)", nRet );
++            goto done_ToVkSemaphore;
++        }
++
++        nRet = drmSyncobjTimelineWait(
++            m_pTimeline->GetDrmRenderFD(),
++            &uSyncobjHandle,
++            &m_ulPoint,
++            1,
++            std::numeric_limits<int64_t>::max(),
++            DRM_SYNCOBJ_WAIT_FLAGS_WAIT_AVAILABLE,
++            nullptr );
++        if ( nRet != 0 )
++        {
++            s_TimelineLog.errorf_errno( "drmSyncobjTimelineWait failed (%d)", nRet );
++            goto done_ToVkSemaphore;
++        }
++
++        nRet = drmSyncobjTransfer( g_device.drmRenderFd(), uTmpSyncobj, 0, uSyncobjHandle, m_ulPoint, 0 );
++        if ( nRet != 0)
++        {
++            s_TimelineLog.errorf_errno( "drmSyncobjTransfer failed (%d)", nRet );
++            goto done_ToVkSemaphore;
++        }
++
++        nRet = drmSyncobjExportSyncFile( g_device.drmRenderFd(), uTmpSyncobj, &nSyncFd );
++        if ( nRet != 0 )
++        {
++            s_TimelineLog.errorf_errno( "drmSyncobjExportSyncFile failed (%d)", nRet );
++            goto done_ToVkSemaphore;
++        }
++
++done_ToVkSemaphore:
++        drmSyncobjDestroy( g_device.drmRenderFd(), uTmpSyncobj );
++
++        return g_device.ImportSyncFd( nSyncFd );
+     }
+ 
+     template class CTimelinePoint<TimelinePointType::Acquire>;
+diff --git a/src/Timeline.h b/src/Timeline.h
+index 371e7df..71fb618 100644
+--- a/src/Timeline.h
++++ b/src/Timeline.h
+@@ -7,7 +7,7 @@
+ 
+ #include "Utils/NonCopyable.h"
+ 
+-struct VulkanTimelineSemaphore_t;
++struct VulkanSemaphore_t;
+ 
+ namespace gamescope
+ {
+@@ -28,8 +28,8 @@ namespace gamescope
+         static std::shared_ptr<CTimeline> Create( const TimelineCreateDesc_t &desc = {} );
+ 
+         // Inherits nSyncobjFd's ref.
+-        CTimeline( int32_t nSyncobjFd, std::shared_ptr<VulkanTimelineSemaphore_t> pSemaphore = nullptr );
+-        CTimeline( int32_t nSyncobjFd, uint32_t uSyncobjHandle, std::shared_ptr<VulkanTimelineSemaphore_t> pSemaphore = nullptr );
++        CTimeline( int32_t nSyncobjFd );
++        CTimeline( int32_t nSyncobjFd, uint32_t uSyncobjHandle );
+ 
+         CTimeline( CTimeline &&other )
+             : m_nSyncobjFd{ std::exchange( other.m_nSyncobjFd, -1 ) }
+@@ -44,16 +44,13 @@ namespace gamescope
+ 
+         int32_t GetSyncobjFd() const { return m_nSyncobjFd; }
+         uint32_t GetSyncobjHandle() const { return m_uSyncobjHandle; }
+-
+-        std::shared_ptr<VulkanTimelineSemaphore_t> ToVkSemaphore();
++        bool ImportSyncFd( int nSyncFd, uint64_t ulPoint );
+ 
+         bool ImportDmabufFences( int32_t nDmabufFd, uint64_t ulPoint );
+         
+     private:
+         int32_t m_nSyncobjFd = -1;
+         uint32_t m_uSyncobjHandle = 0;
+-
+-        std::shared_ptr<VulkanTimelineSemaphore_t> m_pVkSemaphore;
+     };
+ 
+     template <TimelinePointType Type>
+@@ -77,6 +74,9 @@ namespace gamescope
+         bool Wait( int64_t lTimeout = std::numeric_limits<int64_t>::max() );
+ 
+         std::pair<int32_t, bool> CreateEventFd();
++
++        std::shared_ptr<VulkanSemaphore_t> ToVkSemaphore();
++
+     private:
+ 
+         std::shared_ptr<CTimeline> m_pTimeline;
+diff --git a/src/rendervulkan.cpp b/src/rendervulkan.cpp
+index f34b2f7..fc54aca 100644
+--- a/src/rendervulkan.cpp
++++ b/src/rendervulkan.cpp
+@@ -1339,29 +1339,51 @@ uint64_t CVulkanDevice::submitInternal( CVulkanCmdBuffer* cmdBuffer )
+ 
+ 	std::vector<VkPipelineStageFlags> uWaitStageFlags;
+ 	std::vector<VkSemaphore> pWaitSemaphores;
+-	std::vector<uint64_t> ulWaitPoints;
+ 
+-	pSignalSemaphores.push_back( m_scratchTimelineSemaphore );
+-	ulSignalPoints.push_back( nextSeqNo );
+-
+-	for ( auto &dep : cmdBuffer->GetExternalSignals() )
++	for ( auto &dep : cmdBuffer->GetExternalSignalTimelinePoints() )
+ 	{
+-		pSignalSemaphores.push_back( dep.pTimelineSemaphore->pVkSemaphore );
+-		ulSignalPoints.push_back( dep.ulPoint );
++		static_cast<void>(dep);
++		std::shared_ptr<VulkanSemaphore_t> pSemaphore = std::make_unique<VulkanSemaphore_t>();
++		pSemaphore->pDevice = this;
++
++		VkExportSemaphoreCreateInfo exportInfo =
++		{
++		    .sType = VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO,
++		    .pNext = nullptr,
++		    .handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT,
++		};
++
++		VkSemaphoreCreateInfo createInfo =
++		{
++			.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
++		    .pNext = &exportInfo,
++		};
++
++		VkResult res;
++		if ( ( res = vk.CreateSemaphore( m_device, &createInfo, nullptr, &pSemaphore->pVkSemaphore ) ) != VK_SUCCESS )
++		{
++			vk_errorf( res, "vkCreateSemaphore failed" );
++		}
++
++		pSignalSemaphores.push_back( pSemaphore->pVkSemaphore );
++		cmdBuffer->AddSignal( pSemaphore );
++		ulSignalPoints.push_back( 0 );
+ 	}
+ 
++	pSignalSemaphores.push_back( m_scratchTimelineSemaphore );
++	ulSignalPoints.push_back( nextSeqNo );
++
+ 	for ( auto &dep : cmdBuffer->GetExternalDependencies() )
+ 	{
+-		pWaitSemaphores.push_back( dep.pTimelineSemaphore->pVkSemaphore );
+-		ulWaitPoints.push_back( dep.ulPoint );
++		pWaitSemaphores.push_back( dep->pVkSemaphore );
+ 		uWaitStageFlags.push_back( VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT );
+ 	}
+ 
+ 	VkTimelineSemaphoreSubmitInfo timelineInfo = {
+ 		.sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO,
+ 		// no need to ensure order of cmd buffer submission, we only have one queue
+-		.waitSemaphoreValueCount = static_cast<uint32_t>( ulWaitPoints.size() ),
+-		.pWaitSemaphoreValues = ulWaitPoints.data(),
++		.waitSemaphoreValueCount = 0,
++		.pWaitSemaphoreValues = nullptr,
+ 		.signalSemaphoreValueCount = static_cast<uint32_t>( ulSignalPoints.size() ),
+ 		.pSignalSemaphoreValues = ulSignalPoints.data(),
+ 	};
+@@ -1382,6 +1404,42 @@ uint64_t CVulkanDevice::submitInternal( CVulkanCmdBuffer* cmdBuffer )
+ 
+ 	vk_check( vk.QueueSubmit( cmdBuffer->queue(), 1, &submitInfo, VK_NULL_HANDLE ) );
+ 
++	for (int i = 0; auto &dep : cmdBuffer->GetExternalSignalTimelinePoints() )
++	{
++		int nSyncFd = -1;
++
++		VkSemaphoreGetFdInfoKHR getFdInfo =
++		{
++			.sType = VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR,
++			.pNext = nullptr,
++			.semaphore = pSignalSemaphores[i],
++			.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT,
++		};
++
++		VkResult res;
++		bool importRes = true;
++		if ( ( res = vk.GetSemaphoreFdKHR( m_device, &getFdInfo, &nSyncFd ) ) != VK_SUCCESS )
++		{
++			vk_errorf( res, "vkGetSemaphoreFdKHR failed" );
++			importRes = false;
++		}
++		else
++		{
++			if ( !dep->GetTimeline()->ImportSyncFd( nSyncFd, dep->GetPoint() ) )
++			{
++				importRes = false;
++			}
++			close( nSyncFd );
++		}
++
++		if ( !importRes )
++		{
++			gamescope::CReleaseTimelinePoint releasePoint( dep->GetTimeline(), dep->GetPoint() );
++		}
++
++		++i;
++	}
++
+ 	return nextSeqNo;
+ }
+ 
+@@ -1432,38 +1490,15 @@ void CVulkanDevice::garbageCollect( void )
+ 	resetCmdBuffers(currentSeqNo);
+ }
+ 
+-VulkanTimelineSemaphore_t::~VulkanTimelineSemaphore_t()
+-{
+-	if ( pVkSemaphore != VK_NULL_HANDLE )
+-	{
+-		pDevice->vk.DestroySemaphore( pDevice->device(), pVkSemaphore, nullptr );
+-		pVkSemaphore = VK_NULL_HANDLE;
+-	}
+-}
+-
+-int VulkanTimelineSemaphore_t::GetFd() const
++VulkanSemaphore_t::~VulkanSemaphore_t()
+ {
+-	const VkSemaphoreGetFdInfoKHR semaphoreGetInfo =
+-	{
+-		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_GET_FD_INFO_KHR,
+-		.semaphore = pVkSemaphore,
+-		.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT,
+-	};
+-
+-	int32_t nFd = -1;
+-	VkResult res = VK_SUCCESS;
+-	if ( ( res = pDevice->vk.GetSemaphoreFdKHR( pDevice->device(), &semaphoreGetInfo, &nFd ) ) != VK_SUCCESS )
+-	{
+-		vk_errorf( res, "vkGetSemaphoreFdKHR failed" );
+-		return -1;
+-	}
+-
+-	return nFd;
++	pDevice->vk.DestroySemaphore( pDevice->device(), pVkSemaphore, nullptr );
++	pVkSemaphore = VK_NULL_HANDLE;
+ }
+ 
+-std::shared_ptr<VulkanTimelineSemaphore_t> CVulkanDevice::CreateTimelineSemaphore( uint64_t ulStartPoint, bool bShared )
++std::shared_ptr<VulkanSemaphore_t> CVulkanDevice::ImportSyncFd( int syncFd )
+ {
+-	std::shared_ptr<VulkanTimelineSemaphore_t> pSemaphore = std::make_unique<VulkanTimelineSemaphore_t>();
++	std::shared_ptr<VulkanSemaphore_t> pSemaphore = std::make_unique<VulkanSemaphore_t>();
+ 	pSemaphore->pDevice = this;
+ 
+ 	VkSemaphoreCreateInfo createInfo =
+@@ -1471,22 +1506,6 @@ std::shared_ptr<VulkanTimelineSemaphore_t> CVulkanDevice::CreateTimelineSemaphor
+ 		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
+ 	};
+ 
+-	VkSemaphoreTypeCreateInfo typeInfo =
+-	{
+-		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
+-		.pNext = std::exchange( createInfo.pNext, &typeInfo ),
+-		.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE,
+-		.initialValue = ulStartPoint,
+-	};
+-
+-	VkExportSemaphoreCreateInfo exportInfo =
+-	{
+-		.sType = VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO,
+-		.pNext = bShared ? std::exchange( createInfo.pNext, &exportInfo ) : nullptr,
+-		// This is a syncobj fd for any drivers using syncobj.
+-		.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT,
+-	};
+-
+ 	VkResult res;
+ 	if ( ( res = vk.CreateSemaphore( m_device, &createInfo, nullptr, &pSemaphore->pVkSemaphore ) ) != VK_SUCCESS )
+ 	{
+@@ -1494,48 +1513,14 @@ std::shared_ptr<VulkanTimelineSemaphore_t> CVulkanDevice::CreateTimelineSemaphor
+ 		return nullptr;
+ 	}
+ 
+-	return pSemaphore;
+-}
+-
+-std::shared_ptr<VulkanTimelineSemaphore_t> CVulkanDevice::ImportTimelineSemaphore( gamescope::CTimeline *pTimeline )
+-{
+-	std::shared_ptr<VulkanTimelineSemaphore_t> pSemaphore = std::make_unique<VulkanTimelineSemaphore_t>();
+-	pSemaphore->pDevice = this;
+-
+-	const VkSemaphoreTypeCreateInfo typeInfo =
+-	{
+-		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
+-		.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE,
+-	};
+-
+-	const VkSemaphoreCreateInfo createInfo =
+-	{
+-		.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
+-		.pNext = &typeInfo,
+-	};
+-
+-	VkResult res;
+-	if ( ( res = vk.CreateSemaphore( m_device, &createInfo, nullptr, &pSemaphore->pVkSemaphore ) ) != VK_SUCCESS )
+-	{
+-		vk_errorf( res, "vkCreateSemaphore failed" );
+-		return nullptr;
+-	}
+-
+-    // "Importing a semaphore payload from a file descriptor transfers
+-    // ownership of the file descriptor from the application to the Vulkan
+-    // implementation. The application must not perform any operations on
+-    // the file descriptor after a successful import."
+-	//
+-	// Thus, we must dup.
+-
+ 	VkImportSemaphoreFdInfoKHR importFdInfo =
+ 	{
+ 		.sType = VK_STRUCTURE_TYPE_IMPORT_SEMAPHORE_FD_INFO_KHR,
+ 		.pNext = nullptr,
+ 		.semaphore = pSemaphore->pVkSemaphore,
+-		.flags = 0, // not temporary
+-		.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT,
+-		.fd = dup( pTimeline->GetSyncobjFd() ),
++		.flags = VK_SEMAPHORE_IMPORT_TEMPORARY_BIT,
++		.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT,
++		.fd = syncFd,
+ 	};
+ 	if ( ( res = vk.ImportSemaphoreFdKHR( m_device, &importFdInfo ) ) != VK_SUCCESS )
+ 	{
+@@ -1546,14 +1531,24 @@ std::shared_ptr<VulkanTimelineSemaphore_t> CVulkanDevice::ImportTimelineSemaphor
+ 	return pSemaphore;
+ }
+ 
+-void CVulkanCmdBuffer::AddDependency( std::shared_ptr<VulkanTimelineSemaphore_t> pTimelineSemaphore, uint64_t ulPoint )
++void CVulkanCmdBuffer::AddDependency( std::shared_ptr<gamescope::CAcquireTimelinePoint> pAcquirePoint )
++{
++	std::shared_ptr<VulkanSemaphore_t> acquireSemaphore = pAcquirePoint->ToVkSemaphore();
++
++	if ( acquireSemaphore )
++	{
++		m_ExternalDependencies.emplace_back( std::move( acquireSemaphore ) );
++	}
++}
++
++void CVulkanCmdBuffer::AddSignal( std::shared_ptr<VulkanSemaphore_t> pSemaphore )
+ {
+-	m_ExternalDependencies.emplace_back( std::move( pTimelineSemaphore ), ulPoint );
++	m_ExternalSignals.emplace_back( std::move( pSemaphore ) );
+ }
+ 
+-void CVulkanCmdBuffer::AddSignal( std::shared_ptr<VulkanTimelineSemaphore_t> pTimelineSemaphore, uint64_t ulPoint )
++void CVulkanCmdBuffer::AddSignalTimeline( std::shared_ptr<gamescope::CTimeline> pTimeline, uint64_t ulPoint )
+ {
+-	m_ExternalSignals.emplace_back( std::move( pTimelineSemaphore ), ulPoint );
++	m_ExternalSignalTimelinePoints.push_back(std::make_shared<gamescope::CAcquireTimelinePoint>(pTimeline, ulPoint));
+ }
+ 
+ void CVulkanCmdBuffer::AddReleasePoint( std::shared_ptr<gamescope::CReleaseTimelinePoint> pReleasePoint )
+@@ -1621,6 +1616,7 @@ void CVulkanCmdBuffer::reset()
+ 
+ 	m_ExternalDependencies.clear();
+ 	m_ExternalSignals.clear();
++	m_ExternalSignalTimelinePoints.clear();
+ }
+ 
+ void CVulkanCmdBuffer::begin()
+@@ -4528,7 +4524,7 @@ std::optional<uint64_t> vulkan_composite( struct FrameInfo_t *frameInfo, gamesco
+ 	{
+ 		const FrameInfo_t::Layer_t &layer = frameInfo->layers.get( i );
+ 		if ( layer.acquirePoint )
+-			cmdBuffer->AddDependency( layer.acquirePoint->GetTimeline()->ToVkSemaphore(), layer.acquirePoint->GetPoint() );
++			cmdBuffer->AddDependency( layer.acquirePoint );
+ 	}
+ 
+ 	const std::optional<uint32_t> oTimingSlot = CompositeTimingBegin( cmdBuffer.get() );
+diff --git a/src/rendervulkan.hpp b/src/rendervulkan.hpp
+index 538af87..d285990 100644
+--- a/src/rendervulkan.hpp
++++ b/src/rendervulkan.hpp
+@@ -833,20 +833,12 @@ return (what + to - 1) & ~(to - 1);
+ 
+ class CVulkanDevice;
+ 
+-struct VulkanTimelineSemaphore_t
++struct VulkanSemaphore_t
+ {
+-	~VulkanTimelineSemaphore_t();
++	~VulkanSemaphore_t();
+ 
+ 	CVulkanDevice *pDevice = nullptr;
+ 	VkSemaphore pVkSemaphore = VK_NULL_HANDLE;
+-
+-	int GetFd() const;
+-};
+-
+-struct VulkanTimelinePoint_t
+-{
+-	std::shared_ptr<VulkanTimelineSemaphore_t> pTimelineSemaphore;
+-	uint64_t ulPoint;
+ };
+ 
+ class CVulkanDevice
+@@ -865,8 +857,7 @@ public:
+ 	void garbageCollect();
+ 	VkDescriptorSet descriptorSet( CVulkanCmdBuffer *pCmdBuffer );
+ 
+-	std::shared_ptr<VulkanTimelineSemaphore_t> CreateTimelineSemaphore( uint64_t ulStartingPoint, bool bShared = false );
+-	std::shared_ptr<VulkanTimelineSemaphore_t> ImportTimelineSemaphore( gamescope::CTimeline *pTimeline );
++	std::shared_ptr<VulkanSemaphore_t> ImportSyncFd( int syncFd );
+ 
+ 	static const uint32_t upload_buffer_size = 1920 * 1080 * 4;
+ 
+@@ -1044,12 +1035,14 @@ public:
+ 	VkQueue queue() { return m_queue; }
+ 	uint32_t queueFamily() { return m_queueFamily; }
+ 
+-	void AddDependency( std::shared_ptr<VulkanTimelineSemaphore_t> pTimelineSemaphore, uint64_t ulPoint );
+-	void AddSignal( std::shared_ptr<VulkanTimelineSemaphore_t> pTimelineSemaphore, uint64_t ulPoint );
++	void AddDependency( std::shared_ptr<gamescope::CAcquireTimelinePoint> pAcquirePoint );
++	void AddSignal( std::shared_ptr<VulkanSemaphore_t> pSemaphore );
++	void AddSignalTimeline( std::shared_ptr<gamescope::CTimeline> pTimeline, uint64_t ulPoint );
+ 	void AddReleasePoint( std::shared_ptr<gamescope::CReleaseTimelinePoint> pReleasePoint );
+ 
+-	const std::vector<VulkanTimelinePoint_t> &GetExternalDependencies() const { return m_ExternalDependencies; }
+-	const std::vector<VulkanTimelinePoint_t> &GetExternalSignals() const { return m_ExternalSignals; }
++	const std::vector<std::shared_ptr<VulkanSemaphore_t>> &GetExternalDependencies() const { return m_ExternalDependencies; }
++	const std::vector<std::shared_ptr<VulkanSemaphore_t>> &GetExternalSignals() const { return m_ExternalSignals; }
++	const std::vector<std::shared_ptr<gamescope::CAcquireTimelinePoint>> &GetExternalSignalTimelinePoints() const { return m_ExternalSignalTimelinePoints; }
+ 
+ 	void AddDescriptorSet( uint32_t uIndex ) { m_usedDescriptorSets.push_back( uIndex ); }
+ 	const std::vector<uint32_t> &GetUsedDescriptorSets() const { return m_usedDescriptorSets; }
+@@ -1076,8 +1069,9 @@ private:
+ 	std::array<CVulkanTexture *, VKR_LUT3D_COUNT> m_shaperLut;
+ 	std::array<CVulkanTexture *, VKR_LUT3D_COUNT> m_lut3D;
+ 
+-	std::vector<VulkanTimelinePoint_t> m_ExternalDependencies;
+-	std::vector<VulkanTimelinePoint_t> m_ExternalSignals;
++	std::vector<std::shared_ptr<gamescope::CAcquireTimelinePoint>> m_ExternalSignalTimelinePoints;
++	std::vector<std::shared_ptr<VulkanSemaphore_t>> m_ExternalDependencies;
++	std::vector<std::shared_ptr<VulkanSemaphore_t>> m_ExternalSignals;
+ 
+ 	uint32_t m_renderBufferOffset = 0;
+ };
+diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index b863d19..14ea36e 100644
+--- a/src/steamcompmgr.cpp
++++ b/src/steamcompmgr.cpp
+@@ -9228,20 +9228,20 @@ static PooledImage_t *GetOverrideBlitImage( steamcompmgr_win_t *w, CVulkanTextur
+ 	return GetPooledImage( w->overrideBlitImages, w->uNextOverrideBlitImage, pLike->width(), pLike->height(), pLike->drmFormat(), imageFlags, "override blit" );
+ }
+ 
+-static std::optional<VulkanTimelinePoint_t> GetBufferWait( PooledImage_t &image, const std::shared_ptr<gamescope::CAcquireTimelinePoint> &pAcquirePoint, struct wlr_buffer *pBuffer )
++static std::optional<std::shared_ptr<gamescope::CAcquireTimelinePoint>> GetBufferWait( PooledImage_t &image, const std::shared_ptr<gamescope::CAcquireTimelinePoint> &pAcquirePoint, struct wlr_buffer *pBuffer )
+ {
+ 	if ( pAcquirePoint )
+-		return VulkanTimelinePoint_t{ pAcquirePoint->GetTimeline()->ToVkSemaphore(), pAcquirePoint->GetPoint() };
++		return pAcquirePoint;
+ 
+ 	struct wlr_dmabuf_attributes dmabuf = {0};
+ 	if ( !wlr_buffer_get_dmabuf( pBuffer, &dmabuf ) )
+-		return VulkanTimelinePoint_t{};
++		return std::shared_ptr<gamescope::CAcquireTimelinePoint>{};
+ 
+ 	const uint64_t ulPoint = ++image.ulLastPoint;
+ 	if ( !image.pReleaseTimeline->ImportDmabufFences( dmabuf.fd[0], ulPoint ) )
+ 		return std::nullopt;
+ 
+-	return VulkanTimelinePoint_t{ image.pReleaseTimeline->ToVkSemaphore(), ulPoint };
++	return std::make_shared<gamescope::CAcquireTimelinePoint>( image.pReleaseTimeline, ulPoint );
+ }
+ 
+ static gamescope::Rc<commit_t> NewestOverrideFrame( steamcompmgr_win_t *w )
+@@ -9289,17 +9289,17 @@ static std::optional<uint64_t> MergeBlitsOverOverride( steamcompmgr_win_t *w, co
+ 	if ( !pImage )
+ 		return std::nullopt;
+ 
+-	std::optional<VulkanTimelinePoint_t> oBaseWait = GetBufferWait( *pImage, pBase->pAcquirePoint, pBase->buf );
+-	std::optional<VulkanTimelinePoint_t> oBlitWait = GetBufferWait( *pImage, entry.pAcquirePoint, entry.buf );
++	std::optional<std::shared_ptr<gamescope::CAcquireTimelinePoint>> oBaseWait = GetBufferWait( *pImage, pBase->pAcquirePoint, pBase->buf );
++	std::optional<std::shared_ptr<gamescope::CAcquireTimelinePoint>> oBlitWait = GetBufferWait( *pImage, entry.pAcquirePoint, entry.buf );
+ 	if ( !oBaseWait || !oBlitWait )
+ 		return std::nullopt;
+ 
+ 	gamescope::Rc<CVulkanTexture> pTarget = pImage->pTexture;
+ 	std::unique_ptr<CVulkanCmdBuffer> pCmdBuffer = g_device.commandBuffer();
+-	if ( oBaseWait->pTimelineSemaphore )
+-		pCmdBuffer->AddDependency( oBaseWait->pTimelineSemaphore, oBaseWait->ulPoint );
+-	if ( oBlitWait->pTimelineSemaphore )
+-		pCmdBuffer->AddDependency( oBlitWait->pTimelineSemaphore, oBlitWait->ulPoint );
++	if ( *oBaseWait )
++		pCmdBuffer->AddDependency( *oBaseWait );
++	if ( *oBlitWait )
++		pCmdBuffer->AddDependency( *oBlitWait );
+ 
+ 	pCmdBuffer->copyImage( pBase->vulkanTex, pTarget );
+ 
+@@ -9329,7 +9329,7 @@ static std::optional<uint64_t> MergeBlitsOverOverride( steamcompmgr_win_t *w, co
+ 		pCmdBuffer->copyImageRegions( pBlits, pTarget, regions );
+ 
+ 	const uint64_t ulPoint = ++pImage->ulLastPoint;
+-	pCmdBuffer->AddSignal( pImage->pReleaseTimeline->ToVkSemaphore(), ulPoint );
++	pCmdBuffer->AddSignalTimeline( pImage->pReleaseTimeline, ulPoint );
+ 	if ( entry.pReleasePoint )
+ 		pCmdBuffer->AddReleasePoint( entry.pReleasePoint );
+ 	const uint64_t ulSeqNo = g_device.submit( std::move( pCmdBuffer ) );
+@@ -9526,8 +9526,8 @@ void update_wayland_res(const std::shared_ptr<CommitDoneList_t> &doneCommits, st
+ 
+ 			std::unique_ptr<CVulkanCmdBuffer> pCommandBuffer = g_device.commandBuffer();
+ 			
+-			pCommandBuffer->AddDependency( newCommit->pAcquirePoint->GetTimeline()->ToVkSemaphore(), newCommit->pAcquirePoint->GetPoint() );
+-			pCommandBuffer->AddSignal( pTempImage->pReleaseTimeline->ToVkSemaphore(), ulNextReleasePoint );
++			pCommandBuffer->AddSignalTimeline( pTempImage->pReleaseTimeline, ulNextReleasePoint );
++			pCommandBuffer->AddDependency( newCommit->pAcquirePoint );
+ 
+ 			if ( pUpscaleFocus->oLastPreemptiveUpscaleSeqNo )
+ 			{

@@ -108,7 +108,8 @@ during a game.
   Nightcap's bubblewrap FHS, so gamescope dies at once. GameMode already raises
   the game's priority.
 - `enableWsi = true` adds `gamescope-wsi` (32- and 64-bit) to the Vulkan layer
-  stack so Vulkan games present directly to gamescope, including on NVIDIA.
+  stack so Vulkan games present directly to gamescope. On NVIDIA it needs the
+  explicit-sync patch below; without it, upscaling with WSI crashes gamescope.
 - Default 1080p internal image integer-scaled to the 4K panel in fullscreen
   (`-w 1920 -h 1080 -W 3840 -H 2160 -S integer -f`). A launch can override size
   or scale flags, but `-f` stays on.
@@ -139,6 +140,19 @@ during a game.
   movement, so Roblox sensitivity does not change.
   `--ignore-mouse-acceleration` restores the old behaviour. Drop the patch
   when PR #2442 is in a release.
+- `gamescope-explicit-sync.patch` is a backport of upstream PR #1841 (open,
+  not merged; "Refactor timeline synchronization") to gamescope 3.17.3.
+  Gamescope imports DRM syncobj file descriptors as Vulkan timeline
+  semaphores with `VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT`. That works
+  on Mesa, but the NVIDIA driver rejects the import: `SyncobjFdToHandle failed`
+  and `vkImportSemaphoreFdKHR failed (VkResult: -3)` in the journal, then a
+  SIGSEGV in `CVulkanDevice::submitInternal`. It happens in nested Wayland
+  with upscaling (for example FSR) when a Vulkan game uses the Gamescope WSI
+  layer. The backport uses DRM sync files and binary Vulkan semaphores
+  (`VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT`) instead, so the import
+  works on NVIDIA. This replaces the old workaround `ENABLE_GAMESCOPE_WSI=0`
+  in launch options; WSI can stay on. Drop the patch when PR #1841 is in a
+  release.
 - `gamescope-keyboard-repeat.patch` is a backport of upstream PR #2526 (open,
   not merged). Gamescope 3.17.3 ignores the host's keyboard repeat settings
   and hardcodes 25 keys per second after a 600 ms delay for its Wayland

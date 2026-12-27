@@ -104,6 +104,10 @@ User side (the `home-manager.users.${config.primaryUser}` block in the same file
   6 window/layer rules. The one monitor name is also in `modules/desktop/scripts/gsr-common.sh`
   because a shell script cannot read a Lua local; `scripts/check.sh` fails if they
   disagree.
+- No tearing for gamescope: `hyprland.lua` has no `general.allow_tearing` and
+  no `immediate` rule for `gamescope`, so Hyprland cannot flip the gamescope
+  window mid-scanout. Gamescope windows still open fullscreen; the cost is a
+  little input latency.
 
 ## Session tools (`session.nix`)
 
