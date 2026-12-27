@@ -11,8 +11,9 @@
   # when available.
   protonCachyos = pkgs.proton-cachyos-bin_x86_64_v3 or pkgs.proton-cachyos-bin;
 
-  # 3.17.3 floors the --cursor-scale-height ratio (36 or 72 px only on 4K);
-  # the patch keeps the fraction. Background: docs/gaming.md.
+  # Backport of PR #2638: scale 1x cursor bitmaps relative to their own size,
+  # so Nightcap's 64 px Roblox cursor (17x24 px arrow) is no longer stuck at
+  # 64 px. Background: docs/gaming.md.
   gamescope = localBuild pkgs (pkgs.gamescope.overrideAttrs (old: {
     patches = (old.patches or []) ++ [./gamescope-cursor-scale.patch];
   }));
