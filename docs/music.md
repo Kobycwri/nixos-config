@@ -55,10 +55,13 @@ the journal.
   to `discogs-client`, so `pythonMetadataCheckPhase` fails and beets' discogs
   plugin cannot build (nixpkgs#607333). Apply upstream's fix (nixpkgs#607330)
   until nixos-unstable carries it.
-- `listenbrainz-mpd` patch (`listenbrainz-mpd-restart.patch`): it treats a seek
-  back to the start after a pause as a resume, so the second play is never
-  submitted while mpdscribble scrobbles it. The patch adds mpdscribble's
-  repeated-song heuristic; drop it once upstream handles restarts.
+- `listenbrainz-mpd` patch (`listenbrainz-mpd-restart.patch`): upstream 2.6.1
+  treats a seek back to the start as a resume, whether it happens after a pause
+  or while playing, so the second play is never submitted while mpdscribble
+  scrobbles it. The patch adds mpdscribble's repeated-song heuristic (the
+  position jumps to within 1 s after more than 5 s and 1% of the track played),
+  keeps the pre-pause position while paused, and starts a new listen when the
+  current song restarts. Drop it once upstream handles restarts.
 - `home.packages`: rmpc, yt-dlp, chromaprint (`fpcalc` for beets' chroma
   plugin; beets' wrapper does not put it on PATH), python3 (music-retag's
   AcoustID pass is a stdlib script; coding.nix also installs Python, but the
