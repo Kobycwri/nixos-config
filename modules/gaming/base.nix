@@ -4,11 +4,18 @@
 {
   config,
   pkgs,
+  localBuild,
   ...
 }: let
   # Proton-CachyOS (chaotic input) and Proton-GE (nixpkgs). x86-64-v3 is used
   # when available.
   protonCachyos = pkgs.proton-cachyos-bin_x86_64_v3 or pkgs.proton-cachyos-bin;
+
+  # 3.17.3 floors the --cursor-scale-height ratio (36 or 72 px only on 4K);
+  # the patch keeps the fraction. Background: docs/gaming.md.
+  gamescope = localBuild pkgs (pkgs.gamescope.overrideAttrs (old: {
+    patches = (old.patches or []) ++ [./gamescope-cursor-scale.patch];
+  }));
 in {
   hardware.graphics.enable32Bit = true;
 
@@ -30,6 +37,7 @@ in {
     gamescope = {
       enable = true;
       enableWsi = true;
+      package = gamescope;
       args = [
         "-w"
         "1920"

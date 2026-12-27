@@ -112,6 +112,17 @@ during a game.
 - Default 1080p internal image integer-scaled to the 4K panel in fullscreen
   (`-w 1920 -h 1080 -W 3840 -H 2160 -S integer -f`). A launch can override size
   or scale flags, but `-f` stays on.
+- gamescope 3.17.3 floors the `--cursor-scale-height` ratio before scaling its
+  36 px base cursor, so a 2160-high output can only pick 36 px (`1440`) or
+  72 px (`1080`). `gamescope-cursor-scale.patch` floors after the multiply
+  instead, which allows the sizes in between: `--cursor-scale-height 1620`
+  draws a 48 px cursor (the desktop cursor's on-screen size: 24 nominal loads
+  the 32 px image, drawn at scale 1.5), `1440` gives 54 px and `1080` gives
+  72 px. The flag only has this effect when gamescope draws the cursor itself
+  (for example with `--force-grab-cursor`), and gamescope sets `XCURSOR_SIZE`
+  to 256 for the game while it is set. The patched package compiles locally on
+  switch; drop the patch when upstream PR #2638 (proportional cursor scaling)
+  is in a release.
 
 ## Autoclicker (`modules/gaming/autoclicker.nix`)
 
