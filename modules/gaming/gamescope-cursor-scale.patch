@@ -1,12 +1,879 @@
+diff --git a/src/cursor_scale.cpp b/src/cursor_scale.cpp
+new file mode 100644
+index 0000000..caf9f4e
+--- /dev/null
++++ b/src/cursor_scale.cpp
+@@ -0,0 +1,173 @@
++#include "cursor_scale.hpp"
++
++#include <algorithm>
++#include <cmath>
++#include <cstring>
++
++#if __has_include(<stb_image_resize2.h>)
++#include <stb_image_resize2.h>
++#else
++#include <stb_image_resize.h>
++#endif
++
++namespace
++{
++	void ResizeCursorSTB(
++		const uint32_t *pSrc,
++		int nSrcWidth,
++		int nSrcHeight,
++		uint32_t *pDst,
++		int nDstWidth,
++		int nDstHeight,
++		stbir_filter eFilter )
++	{
++#if __has_include(<stb_image_resize2.h>)
++		stbir_resize(
++			pSrc, nSrcWidth, nSrcHeight, 0,
++			pDst, nDstWidth, nDstHeight, 0,
++			STBIR_RGBA_PM, STBIR_TYPE_UINT8_SRGB, STBIR_EDGE_CLAMP, eFilter );
++#else
++		stbir_resize_uint8_generic(
++			(const unsigned char *)pSrc, nSrcWidth, nSrcHeight, 0,
++			(unsigned char *)pDst, nDstWidth, nDstHeight, 0,
++			4, 3, STBIR_FLAG_ALPHA_PREMULTIPLIED,
++			STBIR_EDGE_CLAMP, STBIR_EDGE_CLAMP, eFilter, eFilter,
++			STBIR_COLORSPACE_SRGB, nullptr );
++#endif
++	}
++}
++
++namespace gamescope
++{
++	CursorSize_t ComputeCursorTargetSize(
++		int nSrcWidth,
++		int nSrcHeight,
++		int nOutputHeight,
++		int nCursorScaleHeight,
++		int nMaxWidth,
++		int nMaxHeight,
++		bool bThemedOrOversampled,
++		int nBufferScale )
++	{
++		if ( nSrcWidth <= 0 || nSrcHeight <= 0 )
++			return { 0, 0 };
++
++		int nOutW = nSrcWidth;
++		int nOutH = nSrcHeight;
++
++		if ( nCursorScaleHeight > 0 )
++		{
++			const float flScale = std::max( 1.0f, nOutputHeight / (float)nCursorScaleHeight );
++			if ( bThemedOrOversampled )
++			{
++				const int nLongest = std::max( nSrcWidth, nSrcHeight );
++				const int nTarget = std::clamp<int>( lroundf( k_nBaseCursorScale * flScale ), k_nBaseCursorScale, k_nMaxCursorSize );
++				nOutW = std::max<int>( 1, lroundf( nSrcWidth * nTarget / (float)nLongest ) );
++				nOutH = std::max<int>( 1, lroundf( nSrcHeight * nTarget / (float)nLongest ) );
++			}
++			else
++			{
++				const float flEffScale = flScale / (float)std::max( 1, nBufferScale );
++				nOutW = std::max<int>( 1, lroundf( nSrcWidth * flEffScale ) );
++				nOutH = std::max<int>( 1, lroundf( nSrcHeight * flEffScale ) );
++			}
++		}
++
++		const int nCapW = std::min( k_nMaxCursorSize, nMaxWidth > 0 ? nMaxWidth : k_nMaxCursorSize );
++		const int nCapH = std::min( k_nMaxCursorSize, nMaxHeight > 0 ? nMaxHeight : k_nMaxCursorSize );
++		if ( nOutW > nCapW || nOutH > nCapH )
++		{
++			const float flFit = std::min( nCapW / (float)nOutW, nCapH / (float)nOutH );
++			nOutW = std::max<int>( 1, lroundf( nOutW * flFit ) );
++			nOutH = std::max<int>( 1, lroundf( nOutH * flFit ) );
++		}
++
++		return { nOutW, nOutH };
++	}
++
++	int ScaleCursorHotspot( int nHotspot, int nSrcSize, int nDstSize )
++	{
++		if ( nSrcSize <= 0 || nDstSize <= 0 )
++			return 0;
++
++		return std::clamp<int>( lroundf( nHotspot * nDstSize / (float)nSrcSize ), 0, nDstSize - 1 );
++	}
++
++	void ClampPremultipliedARGB( std::vector<uint32_t> &pixels )
++	{
++		// Negative lobes in Mitchell resampling can push RGB above A, which blends additively.
++		for ( uint32_t &px : pixels )
++		{
++			const uint32_t a = ( px >> 24 ) & 0xffu;
++			const uint32_t r = std::min( ( px >> 16 ) & 0xffu, a );
++			const uint32_t g = std::min( ( px >> 8 ) & 0xffu, a );
++			const uint32_t b = std::min( px & 0xffu, a );
++			px = ( a << 24 ) | ( r << 16 ) | ( g << 8 ) | b;
++		}
++	}
++
++	static std::vector<uint32_t> UpscaleNearestARGB(
++		const uint32_t *pSrc,
++		int nSrcWidth,
++		int nSrcHeight,
++		int nFactorX,
++		int nFactorY )
++	{
++		const size_t uDstWidth = size_t( nSrcWidth ) * size_t( nFactorX );
++		const size_t uDstHeight = size_t( nSrcHeight ) * size_t( nFactorY );
++		std::vector<uint32_t> dst( uDstWidth * uDstHeight );
++
++		for ( int y = 0; y < nSrcHeight; y++ )
++		{
++			uint32_t *pFirstRow = dst.data() + size_t( y ) * size_t( nFactorY ) * uDstWidth;
++			for ( int x = 0; x < nSrcWidth; x++ )
++			{
++				const uint32_t px = pSrc[ size_t( y ) * size_t( nSrcWidth ) + size_t( x ) ];
++				for ( int dx = 0; dx < nFactorX; dx++ )
++					pFirstRow[ size_t( x ) * size_t( nFactorX ) + size_t( dx ) ] = px;
++			}
++			for ( int dy = 1; dy < nFactorY; dy++ )
++				memcpy( pFirstRow + size_t( dy ) * uDstWidth, pFirstRow, uDstWidth * sizeof( uint32_t ) );
++		}
++
++		return dst;
++	}
++
++	std::vector<uint32_t> ResizeCursorARGB(
++		const uint32_t *pSrc,
++		int nSrcWidth,
++		int nSrcHeight,
++		int nDstWidth,
++		int nDstHeight )
++	{
++		if ( !pSrc || nSrcWidth <= 0 || nSrcHeight <= 0 || nDstWidth <= 0 || nDstHeight <= 0 )
++			return {};
++
++		if ( nSrcWidth == nDstWidth && nSrcHeight == nDstHeight )
++			return std::vector<uint32_t>( pSrc, pSrc + size_t( nSrcWidth ) * nSrcHeight );
++
++		if ( nDstWidth >= nSrcWidth && nDstHeight >= nSrcHeight &&
++			 nDstWidth % nSrcWidth == 0 && nDstHeight % nSrcHeight == 0 )
++		{
++			return UpscaleNearestARGB( pSrc, nSrcWidth, nSrcHeight, nDstWidth / nSrcWidth, nDstHeight / nSrcHeight );
++		}
++
++		std::vector<uint32_t> dst( size_t( nDstWidth ) * nDstHeight );
++
++		if ( nDstWidth <= nSrcWidth && nDstHeight <= nSrcHeight )
++		{
++			ResizeCursorSTB( pSrc, nSrcWidth, nSrcHeight, dst.data(), nDstWidth, nDstHeight, STBIR_FILTER_MITCHELL );
++			ClampPremultipliedARGB( dst );
++			return dst;
++		}
++
++		// Supersample nearest then box downsample for sharp fractional edges without ringing.
++		const int nUpX = int( std::max<int64_t>( 1, ( int64_t( nDstWidth ) + nSrcWidth - 1 ) / nSrcWidth ) );
++		const int nUpY = int( std::max<int64_t>( 1, ( int64_t( nDstHeight ) + nSrcHeight - 1 ) / nSrcHeight ) );
++		std::vector<uint32_t> up = UpscaleNearestARGB( pSrc, nSrcWidth, nSrcHeight, nUpX, nUpY );
++
++		ResizeCursorSTB( up.data(), int( int64_t( nSrcWidth ) * nUpX ), int( int64_t( nSrcHeight ) * nUpY ), dst.data(), nDstWidth, nDstHeight, STBIR_FILTER_BOX );
++		ClampPremultipliedARGB( dst );
++		return dst;
++	}
++}
+diff --git a/src/cursor_scale.hpp b/src/cursor_scale.hpp
+new file mode 100644
+index 0000000..adf8ad5
+--- /dev/null
++++ b/src/cursor_scale.hpp
+@@ -0,0 +1,39 @@
++#pragma once
++
++#include <cstdint>
++#include <vector>
++
++namespace gamescope
++{
++	inline constexpr int k_nBaseCursorScale = 36;
++	inline constexpr int k_nMaxCursorSize = 256;
++	// Adwaita/Breeze fallbacks under XCURSOR_SIZE=256 arrive at 72-96 px while 1x game bitmaps top out at 64 px.
++	inline constexpr int k_nOversampledCursorThreshold = 72;
++
++	struct CursorSize_t
++	{
++		int nWidth = 0;
++		int nHeight = 0;
++	};
++
++	CursorSize_t ComputeCursorTargetSize(
++		int nSrcWidth,
++		int nSrcHeight,
++		int nOutputHeight,
++		int nCursorScaleHeight,
++		int nMaxWidth,
++		int nMaxHeight,
++		bool bThemedOrOversampled,
++		int nBufferScale = 1 );
++
++	int ScaleCursorHotspot( int nHotspot, int nSrcSize, int nDstSize );
++
++	void ClampPremultipliedARGB( std::vector<uint32_t> &pixels );
++
++	std::vector<uint32_t> ResizeCursorARGB(
++		const uint32_t *pSrc,
++		int nSrcWidth,
++		int nSrcHeight,
++		int nDstWidth,
++		int nDstHeight );
++}
+diff --git a/src/meson.build b/src/meson.build
+index 00c7453..33decbd 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -117,6 +117,7 @@ src = [
+   'Script/Script.cpp',
+   'BufferMemo.cpp',
+   'steamcompmgr.cpp',
++  'cursor_scale.cpp',
+   'convar.cpp',
+   'convar_script.cpp',
+   'commit.cpp',
 diff --git a/src/steamcompmgr.cpp b/src/steamcompmgr.cpp
+index c78543c..1d115f0 100644
 --- a/src/steamcompmgr.cpp
 +++ b/src/steamcompmgr.cpp
-@@ -2407,7 +2407,7 @@ void MouseCursor::GetDesiredSize( int& nWidth, int &nHeight )
- 	int nSize = g_nBaseCursorScale;
- 	if ( g_nCursorScaleHeight > 0 )
+@@ -112,7 +112,7 @@
+ #include "avif/avif.h"
+ #endif
+ 
+-static const int g_nBaseCursorScale = 36;
++#include "cursor_scale.hpp"
+ 
+ #if HAVE_PIPEWIRE
+ #include "pipewire.hpp"
+@@ -122,11 +122,6 @@ static const int g_nBaseCursorScale = 36;
+ #define STB_IMAGE_WRITE_IMPLEMENTATION
+ #include <stb_image.h>
+ #include <stb_image_write.h>
+-#if __has_include(<stb_image_resize2.h>)
+-#include <stb_image_resize2.h>
+-#else
+-#include <stb_image_resize.h>
+-#endif
+ 
+ #define GPUVIS_TRACE_IMPLEMENTATION
+ #include "gpuvis_trace_utils.h"
+@@ -2209,6 +2204,65 @@ int MouseCursor::y() const
+ 	return m_y;
+ }
+ 
++namespace
++{
++	struct CachedThemeCursor_t
++	{
++		bool bFoundInTheme = false;
++		bool bValid = false;
++		int nWidth = 0;
++		int nHeight = 0;
++		int nHotX = 0;
++		int nHotY = 0;
++		std::vector<uint32_t> pixels;
++	};
++
++	const CachedThemeCursor_t *LookupThemeCursor( Display *pDpy, const char *pszName )
++	{
++		if ( !pszName || !pszName[0] || strchr( pszName, '/' ) || strchr( pszName, '\\' ) )
++			return nullptr;
++
++		static std::unordered_map<std::string, CachedThemeCursor_t> s_cache;
++		const char *pszTheme = XcursorGetTheme( pDpy );
++		std::string key;
++		key.reserve( ( pszTheme ? strlen( pszTheme ) : 0 ) + 1 + strlen( pszName ) );
++		if ( pszTheme )
++			key.append( pszTheme );
++		key.push_back( '\0' );
++		key.append( pszName );
++
++		if ( auto it = s_cache.find( key ); it != s_cache.end() )
++			return &it->second;
++
++		if ( s_cache.size() >= 128 )
++			s_cache.clear();
++
++		CachedThemeCursor_t entry;
++		XcursorImages *pImages = XcursorLibraryLoadImages( pszName, pszTheme, gamescope::k_nMaxCursorSize );
++		defer( if ( pImages ) XcursorImagesDestroy( pImages ); );
++
++		if ( pImages )
++		{
++			entry.bFoundInTheme = true;
++			// Skip animated cursors so XFixes continues supplying each frame.
++			if ( pImages->nimage == 1 && pImages->images[0] &&
++				 pImages->images[0]->width > 0 && pImages->images[0]->height > 0 )
++			{
++				const XcursorImage *pImg = pImages->images[0];
++				entry.bValid = true;
++				entry.nWidth = pImg->width;
++				entry.nHeight = pImg->height;
++				entry.nHotX = pImg->xhot;
++				entry.nHotY = pImg->yhot;
++				entry.pixels.assign( pImg->pixels, pImg->pixels + size_t( pImg->width ) * pImg->height );
++			}
++		}
++
++		auto [it, bInserted] = s_cache.emplace( std::move( key ), std::move( entry ) );
++		return &it->second;
++	}
++}
++
+ bool MouseCursor::getTexture()
+ {
+ 	uint64_t ulConnectorId = 0;
+@@ -2276,21 +2330,68 @@ bool MouseCursor::getTexture()
+ 	static uint64_t s_ulCursorImageSerial = 0;
+ 	m_ulImageSerial = ++s_ulCursorImageSerial;
+ 
+-	m_hotspotX = image->xhot;
+-	m_hotspotY = image->yhot;
++	int nSrcWidth = image->width;
++	int nSrcHeight = image->height;
++	int nSrcHotX = image->xhot;
++	int nSrcHotY = image->yhot;
++	const int nBufferScale = ulClientCursorSerial ? clientImage.nBufferScale : 1;
++	const bool bNamedThemeCursor = !ulClientCursorSerial && image->atom != None && image->name && image->name[0] != '\0';
++
++	// Skip animated cursors and bypass client-side GTK size caps such as gtk-cursor-theme-size=24.
++	const CachedThemeCursor_t *pCachedTheme = nullptr;
++	const uint32_t *pThemePixels = nullptr;
++	if ( bNamedThemeCursor && image->width > 0 && image->height > 0 && g_nCursorScaleHeight > 0 && !bNested )
++	{
++		pCachedTheme = LookupThemeCursor( m_ctx->dpy, image->name );
++		if ( pCachedTheme && pCachedTheme->bValid &&
++			 ( pCachedTheme->nWidth > image->width || pCachedTheme->nHeight > image->height ) )
++		{
++			pThemePixels = pCachedTheme->pixels.data();
++			nSrcWidth = pCachedTheme->nWidth;
++			nSrcHeight = pCachedTheme->nHeight;
++			nSrcHotX = pCachedTheme->nHotX;
++			nSrcHotY = pCachedTheme->nHotY;
++		}
++	}
++
++	const bool bThemedOrOversampled = !ulClientCursorSerial &&
++		( ( pCachedTheme && pCachedTheme->bFoundInTheme ) || std::max( nSrcWidth, nSrcHeight ) >= gamescope::k_nOversampledCursorThreshold );
+ 
+-	int nDesiredWidth = image->width;
+-	int nDesiredHeight = image->height;
+-	if ( g_nCursorScaleHeight > 0 && !bNested )
++	const glm::uvec2 uMaxSurface = GetBackend()->CursorSurfaceSize( glm::uvec2{ gamescope::k_nMaxCursorSize, gamescope::k_nMaxCursorSize } );
++	const gamescope::CursorSize_t target = gamescope::ComputeCursorTargetSize(
++		nSrcWidth, nSrcHeight, g_nOutputHeight, g_nCursorScaleHeight,
++		uMaxSurface.x, uMaxSurface.y, bThemedOrOversampled, nBufferScale );
++
++	int nDesiredWidth = nSrcWidth;
++	int nDesiredHeight = nSrcHeight;
++	if ( !bNested )
++	{
++		nDesiredWidth = target.nWidth;
++		nDesiredHeight = target.nHeight;
++		m_flPaintScale = 1.0f;
++	}
++	else if ( g_nCursorScaleHeight > 0 && nSrcHeight > 0 )
  	{
+-		GetDesiredSize( nDesiredWidth, nDesiredHeight );
++		m_flPaintScale = std::max( 1.0f, target.nHeight / (float)nSrcHeight );
+ 	}
++	else
++	{
++		m_flPaintScale = 1.0f;
++	}
++
++	m_hotspotX = nSrcHotX;
++	m_hotspotY = nSrcHotY;
+ 
+-	uint32_t surfaceWidth;
+-	uint32_t surfaceHeight;
+ 	glm::uvec2 surfaceSize = GetBackend()->CursorSurfaceSize( glm::uvec2{ (uint32_t)nDesiredWidth, (uint32_t)nDesiredHeight } );
+-	surfaceWidth = surfaceSize.x;
+-	surfaceHeight = surfaceSize.y;
++	uint32_t surfaceWidth = surfaceSize.x;
++	uint32_t surfaceHeight = surfaceSize.y;
++	if ( nDesiredWidth > (int)surfaceWidth || nDesiredHeight > (int)surfaceHeight )
++	{
++		const gamescope::CursorSize_t fit = gamescope::ComputeCursorTargetSize(
++			nDesiredWidth, nDesiredHeight, g_nOutputHeight, -1, surfaceWidth, surfaceHeight, false );
++		nDesiredWidth = fit.nWidth;
++		nDesiredHeight = fit.nHeight;
++	}
+ 
+ 	m_texture = nullptr;
+ 
+@@ -2300,56 +2401,46 @@ bool MouseCursor::getTexture()
+ 	// Even an empty client image needs storage for the full-surface scan.
+ 	std::vector<uint32_t> cursorBuffer( surfaceWidth * surfaceHeight );
+ 
+-	int nContentWidth = image->width;
+-	int nContentHeight = image->height;
++	int nContentWidth = nSrcWidth;
++	int nContentHeight = nSrcHeight;
+ 
+-	if (image->width && image->height)
++	if ( nSrcWidth > 0 && nSrcHeight > 0 )
+ 	{
+-		if ( nDesiredWidth < image->width || nDesiredHeight < image->height )
++		if ( nDesiredWidth != nSrcWidth || nDesiredHeight != nSrcHeight )
+ 		{
+-			std::vector<uint32_t> pixels(image->width * image->height);
+-			for (int i = 0; i < image->height; i++)
++			std::vector<uint32_t> srcPixels;
++			const uint32_t *pResizeSrc = pThemePixels;
++			if ( !pResizeSrc )
+ 			{
+-				for (int j = 0; j < image->width; j++)
+-				{
+-					pixels[i * image->width + j] = image->pixels[i * image->width + j];
+-				}
+-			} 
+-			std::vector<uint32_t> resizeBuffer( nDesiredWidth * nDesiredHeight );
+-#if __has_include(<stb_image_resize2.h>)
+-			// stb_image_resize2 replaces (num_channels=4, alpha_channel=3,
+-			// STBIR_FLAG_ALPHA_PREMULTIPLIED) with a single STBIR_RGBA_PM enum.
+-			stbir_resize_uint8_srgb( (unsigned char *)pixels.data(),       image->width,  image->height,  0,
+-									 (unsigned char *)resizeBuffer.data(), nDesiredWidth, nDesiredHeight, 0,
+-									 STBIR_RGBA_PM );
+-#else
+-			stbir_resize_uint8_srgb( (unsigned char *)pixels.data(),       image->width,  image->height,  0,
+-									 (unsigned char *)resizeBuffer.data(), nDesiredWidth, nDesiredHeight, 0,
+-									 4, 3, STBIR_FLAG_ALPHA_PREMULTIPLIED );
+-#endif
+-
+-			for (int i = 0; i < nDesiredHeight; i++)
+-			{
+-				for (int j = 0; j < nDesiredWidth; j++)
+-				{
+-					cursorBuffer[i * surfaceWidth + j] = resizeBuffer[i * nDesiredWidth + j];
+-				}
++				srcPixels.resize( size_t( nSrcWidth ) * nSrcHeight );
++				for ( size_t i = 0; i < srcPixels.size(); i++ )
++					srcPixels[i] = static_cast<uint32_t>( image->pixels[i] );
++				pResizeSrc = srcPixels.data();
+ 			}
+ 
+-			m_hotspotX = ( m_hotspotX * nDesiredWidth ) / image->width;
+-			m_hotspotY = ( m_hotspotY * nDesiredHeight ) / image->height;
++			std::vector<uint32_t> resizeBuffer = gamescope::ResizeCursorARGB(
++				pResizeSrc, nSrcWidth, nSrcHeight, nDesiredWidth, nDesiredHeight );
++
++			for ( int i = 0; i < nDesiredHeight; i++ )
++				memcpy( cursorBuffer.data() + size_t( i ) * surfaceWidth, resizeBuffer.data() + size_t( i ) * nDesiredWidth, size_t( nDesiredWidth ) * sizeof( uint32_t ) );
++
++			m_hotspotX = gamescope::ScaleCursorHotspot( nSrcHotX, nSrcWidth, nDesiredWidth );
++			m_hotspotY = gamescope::ScaleCursorHotspot( nSrcHotY, nSrcHeight, nDesiredHeight );
+ 
+ 			nContentWidth = nDesiredWidth;
+ 			nContentHeight = nDesiredHeight;
+ 		}
++		else if ( pThemePixels )
++		{
++			for ( int i = 0; i < nSrcHeight; i++ )
++				memcpy( cursorBuffer.data() + size_t( i ) * surfaceWidth, pThemePixels + size_t( i ) * nSrcWidth, size_t( nSrcWidth ) * sizeof( uint32_t ) );
++		}
+ 		else
+ 		{
+-			for (int i = 0; i < image->height; i++)
++			for ( int i = 0; i < nSrcHeight; i++ )
+ 			{
+-				for (int j = 0; j < image->width; j++)
+-				{
+-					cursorBuffer[i * surfaceWidth + j] = image->pixels[i * image->width + j];
+-				}
++				for ( int j = 0; j < nSrcWidth; j++ )
++					cursorBuffer[ size_t( i ) * surfaceWidth + j ] = static_cast<uint32_t>( image->pixels[ size_t( i ) * nSrcWidth + j ] );
+ 			}
+ 		}
+ 	}
+@@ -2402,8 +2493,8 @@ bool MouseCursor::getTexture()
+ 				.pPixels   = std::move( cursorBuffer ),
+ 				.uWidth    = (uint32_t) nDesiredWidth,
+ 				.uHeight   = (uint32_t) nDesiredHeight,
+-				.uXHotspot = image->xhot,
+-				.uYHotspot = image->yhot,
++				.uXHotspot = (uint32_t) std::max( 0, nSrcHotX ),
++				.uYHotspot = (uint32_t) std::max( 0, nSrcHotY ),
+ 			});
+ 		pMouseConnector->GetNestedHints()->SetCursorImage( std::move( info ) );
+ 	}
+@@ -2414,21 +2505,6 @@ bool MouseCursor::getTexture()
+ 	return true;
+ }
+ 
+-void MouseCursor::GetDesiredSize( int& nWidth, int &nHeight )
+-{
+-	int nSize = g_nBaseCursorScale;
+-	if ( g_nCursorScaleHeight > 0 )
+-	{
 -		nSize = nSize * floor(g_nOutputHeight / (float)g_nCursorScaleHeight);
-+		nSize = static_cast<int>( floor( nSize * ( g_nOutputHeight / (double)g_nCursorScaleHeight ) ) );
- 		nSize = std::clamp( nSize, g_nBaseCursorScale, 256 );
+-		nSize = std::clamp( nSize, g_nBaseCursorScale, 256 );
+-	}
+-
+-	nSize = std::min<int>( nSize, glm::compMin( GetBackend()->CursorSurfaceSize( glm::uvec2{ (uint32_t)nSize, (uint32_t)nSize } ) ) );
+-
+-	nWidth = nSize;
+-	nHeight = nSize;
+-}
+-
+ void MouseCursor::paint(steamcompmgr_win_t *window, steamcompmgr_win_t *fit, struct FrameInfo_t *frameInfo)
+ {
+ 	if ( m_imageEmpty || wlserver.bCursorHidden )
+@@ -2463,14 +2539,7 @@ void MouseCursor::paint(steamcompmgr_win_t *window, steamcompmgr_win_t *fit, str
+ 		sourceHeight = std::max<int32_t>( sourceHeight, clamp<int>( fit->GetGeometry().nY - window->GetGeometry().nY + fit->GetGeometry().nHeight, 0, currentOutputHeight ) );
  	}
  
+-	float cursor_scale = 1.0f;
+-	if ( g_nCursorScaleHeight > 0 )
+-	{
+-		int nDesiredWidth, nDesiredHeight;
+-		GetDesiredSize( nDesiredWidth, nDesiredHeight );
+-		cursor_scale = nDesiredHeight / (float)m_texture->contentHeight();
+-	}
+-	cursor_scale = std::max(cursor_scale, 1.0f);
++	const float cursor_scale = m_flPaintScale;
+ 
+ 	float scaledX, scaledY;
+ 	float currentScaleRatio_x = 1.0;
+diff --git a/src/steamcompmgr.hpp b/src/steamcompmgr.hpp
+index 29ab280..38871a9 100644
+--- a/src/steamcompmgr.hpp
++++ b/src/steamcompmgr.hpp
+@@ -94,8 +94,6 @@ public:
+ 
+ 	xwayland_ctx_t *getCtx() const { return m_ctx; }
+ 
+-	void GetDesiredSize( int& nWidth, int &nHeight );
+-
+ 	void checkSuspension();
+ 
+ 	bool IsConstrained() const { return m_bConstrained; }
+@@ -108,6 +106,7 @@ private:
+ 	int m_x = 0, m_y = 0;
+ 	bool m_bConstrained = false;
+ 	int m_hotspotX = 0, m_hotspotY = 0;
++	float m_flPaintScale = 1.0f;
+ 
+ 	gamescope::OwningRc<CVulkanTexture> m_texture;
+ 	bool m_dirty;
+diff --git a/src/wlserver.cpp b/src/wlserver.cpp
+index 56733c3..1fec67a 100644
+--- a/src/wlserver.cpp
++++ b/src/wlserver.cpp
+@@ -2717,6 +2717,7 @@ static void wlserver_read_client_cursor()
+ 			{
+ 				image.nWidth = pTex->buf->width;
+ 				image.nHeight = pTex->buf->height;
++				image.nBufferScale = std::max<int32_t>( 1, pSurface->current.scale );
+ 				image.pixels.resize( size_t( image.nWidth ) * image.nHeight );
+ 				for ( int32_t y = 0; y < image.nHeight; y++ )
+ 				{
+@@ -2729,8 +2730,8 @@ static void wlserver_read_client_cursor()
+ 		}
+ 	}
+ 
+-	image.nHotspotX = s_ClientCursor.nHotspotX;
+-	image.nHotspotY = s_ClientCursor.nHotspotY;
++	image.nHotspotX = int32_t( std::clamp<int64_t>( int64_t( s_ClientCursor.nHotspotX ) * image.nBufferScale, INT32_MIN, INT32_MAX ) );
++	image.nHotspotY = int32_t( std::clamp<int64_t>( int64_t( s_ClientCursor.nHotspotY ) * image.nBufferScale, INT32_MIN, INT32_MAX ) );
+ 	{
+ 		std::scoped_lock lock( s_ClientCursorImageMutex );
+ 		s_ClientCursor.image = std::move( image );
+diff --git a/src/wlserver.hpp b/src/wlserver.hpp
+index 9542046..ea31a57 100644
+--- a/src/wlserver.hpp
++++ b/src/wlserver.hpp
+@@ -309,6 +309,7 @@ struct ClientCursorImage_t
+ 	int32_t nHeight = 0;
+ 	int32_t nHotspotX = 0;
+ 	int32_t nHotspotY = 0;
++	int32_t nBufferScale = 1;
+ };
+ // Neither takes wlserver_lock because callers may hold it. Serial 0 means use XFixes.
+ uint64_t wlserver_client_cursor_serial();
+diff --git a/tests/meson.build b/tests/meson.build
+index 62208e8..d7b4736 100644
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -8,9 +8,9 @@ endforeach
+ 
+ gamescope_tests = executable(
+ 	'gamescope_tests',
+-	unittest_src + ['../src/color_helpers.cpp', '../src/edid.cpp', 'test_color_helpers.cpp', 'test_convar.cpp', 'test_edid.cpp', 'test_focus_placement.cpp', 'test_mangoapp_config.cpp', 'test_mangoapp_control.cpp', 'test_mode_list.cpp', 'test_present_timing_schedule.cpp', 'test_process.cpp', 'test_scanout_transform.cpp', 'test_swapchain_wire.cpp', 'test_upscale.cpp', 'test_utils_commit_queue.cpp', 'test_utils_parsers.cpp', 'test_utils_string.cpp', 'test_utils_vblank_schedule.cpp', 'test_vrclient_detect.cpp'] + swapchain_client_src + limiter_client_src + [swapchain_server_header],
++	unittest_src + ['../src/color_helpers.cpp', '../src/cursor_scale.cpp', '../src/edid.cpp', 'test_color_helpers.cpp', 'test_convar.cpp', 'test_cursor_scale.cpp', 'test_edid.cpp', 'test_focus_placement.cpp', 'test_mangoapp_config.cpp', 'test_mangoapp_control.cpp', 'test_mode_list.cpp', 'test_present_timing_schedule.cpp', 'test_process.cpp', 'test_scanout_transform.cpp', 'test_swapchain_wire.cpp', 'test_upscale.cpp', 'test_utils_commit_queue.cpp', 'test_utils_parsers.cpp', 'test_utils_string.cpp', 'test_utils_vblank_schedule.cpp', 'test_vrclient_detect.cpp'] + swapchain_client_src + limiter_client_src + [swapchain_server_header],
+ 	include_directories: [srcdir, sol2_include],
+-	dependencies: [catch2_dep, luajit_dep, cap_dep, displayinfo_dep, drm_dep, glm_dep, vulkan_dep, wlroots_dep, dep_wayland, wayland_server],
++	dependencies: [catch2_dep, luajit_dep, cap_dep, displayinfo_dep, drm_dep, glm_dep, stb_dep, vulkan_dep, wlroots_dep, dep_wayland, wayland_server],
+ 	cpp_args: gamescope_cpp_args,
+ )
+ 
+@@ -18,6 +18,7 @@ reaper_test_helper = executable('reaper_test_helper', 'reaper_test_helper.cpp')
+ 
+ test('convar', gamescope_tests, args: ['[convar]'])
+ test('color_helpers', gamescope_tests, args: ['[color_helpers]'])
++test('cursor_scale', gamescope_tests, args: ['[cursor_scale]'])
+ test('edid', gamescope_tests, args: ['[edid]'])
+ test('focus_placement', gamescope_tests, args: ['[focus_placement]'])
+ test('mangoapp_config', gamescope_tests, args: ['[mangoapp_config]'])
+diff --git a/tests/test_cursor_scale.cpp b/tests/test_cursor_scale.cpp
+new file mode 100644
+index 0000000..e832646
+--- /dev/null
++++ b/tests/test_cursor_scale.cpp
+@@ -0,0 +1,254 @@
++#include <catch2/catch_test_macros.hpp>
++
++#if __has_include(<stb_image_resize2.h>)
++#define STB_IMAGE_RESIZE2_IMPLEMENTATION
++#include <stb_image_resize2.h>
++#else
++#define STB_IMAGE_RESIZE_IMPLEMENTATION
++#include <stb_image_resize.h>
++#endif
++
++#include "cursor_scale.hpp"
++
++namespace
++{
++	bool HasValidPremultipliedAlpha( const std::vector<uint32_t> &pixels )
++	{
++		for ( uint32_t px : pixels )
++		{
++			const uint32_t a = ( px >> 24 ) & 0xffu;
++			const uint32_t r = ( px >> 16 ) & 0xffu;
++			const uint32_t g = ( px >> 8 ) & 0xffu;
++			const uint32_t b = px & 0xffu;
++			if ( r > a || g > a || b > a )
++				return false;
++		}
++		return true;
++	}
++
++	std::vector<uint32_t> MakeArrowCursor( int nSize )
++	{
++		std::vector<uint32_t> pixels( size_t( nSize ) * nSize, 0x00000000u );
++		const int nMargin = std::max( 1, nSize / 8 );
++		const int nBorder = std::max( 1, nSize / 16 );
++		for ( int y = nMargin; y < nSize - nMargin; y++ )
++		{
++			const int nWidth = std::min( y - nMargin + 1, nSize / 2 );
++			for ( int x = nMargin; x < nMargin + nWidth && x < nSize - nMargin; x++ )
++			{
++				const bool bEdge =
++					x < nMargin + nBorder ||
++					x >= nMargin + nWidth - nBorder ||
++					y >= nSize - nMargin - nBorder;
++				pixels[ size_t( y ) * nSize + x ] = bEdge ? 0xff000000u : 0xffffffffu;
++			}
++		}
++		return pixels;
++	}
++}
++
++TEST_CASE("ComputeCursorTargetSize preserves source when scaling is disabled", "[cursor_scale]")
++{
++	const auto a = gamescope::ComputeCursorTargetSize( 32, 32, 2160, -1, 256, 256, true );
++	CHECK( a.nWidth == 32 );
++	CHECK( a.nHeight == 32 );
++
++	const auto b = gamescope::ComputeCursorTargetSize( 64, 64, 2160, 0, 256, 256, false );
++	CHECK( b.nWidth == 64 );
++	CHECK( b.nHeight == 64 );
++
++	const auto c = gamescope::ComputeCursorTargetSize( 16, 32, 2160, -1, 256, 256, false );
++	CHECK( c.nWidth == 16 );
++	CHECK( c.nHeight == 32 );
++}
++
++TEST_CASE("ComputeCursorTargetSize scales themed and oversampled cursors proportionally", "[cursor_scale]")
++{
++	for ( int nSrc : { 256, 96 } )
++	{
++		const auto s800 = gamescope::ComputeCursorTargetSize( nSrc, nSrc, 800, 1080, 256, 256, true );
++		CHECK( s800.nWidth == 36 );
++		CHECK( s800.nHeight == 36 );
++
++		const auto s1080 = gamescope::ComputeCursorTargetSize( nSrc, nSrc, 1080, 1080, 256, 256, true );
++		CHECK( s1080.nWidth == 36 );
++		CHECK( s1080.nHeight == 36 );
++
++		const auto s1440 = gamescope::ComputeCursorTargetSize( nSrc, nSrc, 1440, 1080, 256, 256, true );
++		CHECK( s1440.nWidth == 48 );
++		CHECK( s1440.nHeight == 48 );
++
++		const auto s1600 = gamescope::ComputeCursorTargetSize( nSrc, nSrc, 1600, 1080, 256, 256, true );
++		CHECK( s1600.nWidth == 53 );
++		CHECK( s1600.nHeight == 53 );
++
++		const auto s2160 = gamescope::ComputeCursorTargetSize( nSrc, nSrc, 2160, 1080, 256, 256, true );
++		CHECK( s2160.nWidth == 72 );
++		CHECK( s2160.nHeight == 72 );
++	}
++}
++
++TEST_CASE("ComputeCursorTargetSize scales 1x client bitmaps relative to source size", "[cursor_scale]")
++{
++	CHECK( gamescope::ComputeCursorTargetSize( 32, 32, 800, 1080, 256, 256, false ).nWidth == 32 );
++	CHECK( gamescope::ComputeCursorTargetSize( 32, 32, 1080, 1080, 256, 256, false ).nWidth == 32 );
++	CHECK( gamescope::ComputeCursorTargetSize( 32, 32, 1440, 1080, 256, 256, false ).nWidth == 43 );
++	CHECK( gamescope::ComputeCursorTargetSize( 32, 32, 2160, 1080, 256, 256, false ).nWidth == 64 );
++
++	CHECK( gamescope::ComputeCursorTargetSize( 64, 64, 800, 1080, 256, 256, false ).nWidth == 64 );
++	CHECK( gamescope::ComputeCursorTargetSize( 64, 64, 1080, 1080, 256, 256, false ).nWidth == 64 );
++	CHECK( gamescope::ComputeCursorTargetSize( 64, 64, 1440, 1080, 256, 256, false ).nWidth == 85 );
++	CHECK( gamescope::ComputeCursorTargetSize( 64, 64, 2160, 1080, 256, 256, false ).nWidth == 128 );
++
++	CHECK( gamescope::ComputeCursorTargetSize( 16, 16, 800, 1080, 256, 256, false ).nWidth == 16 );
++	CHECK( gamescope::ComputeCursorTargetSize( 16, 16, 2160, 1080, 256, 256, false ).nWidth == 32 );
++
++	const auto ns1440 = gamescope::ComputeCursorTargetSize( 16, 32, 1440, 1080, 256, 256, false );
++	CHECK( ns1440.nWidth == 21 );
++	CHECK( ns1440.nHeight == 43 );
++
++	const auto ns2160 = gamescope::ComputeCursorTargetSize( 16, 32, 2160, 1080, 256, 256, false );
++	CHECK( ns2160.nWidth == 32 );
++	CHECK( ns2160.nHeight == 64 );
++}
++
++TEST_CASE("ComputeCursorTargetSize accounts for Wayland buffer scale", "[cursor_scale]")
++{
++	CHECK( gamescope::ComputeCursorTargetSize( 64, 64, 1080, 1080, 256, 256, false, 2 ).nWidth == 32 );
++	CHECK( gamescope::ComputeCursorTargetSize( 64, 64, 1440, 1080, 256, 256, false, 2 ).nWidth == 43 );
++	CHECK( gamescope::ComputeCursorTargetSize( 64, 64, 2160, 1080, 256, 256, false, 2 ).nWidth == 64 );
++}
++
++TEST_CASE("ComputeCursorTargetSize respects backend plane cap with aspect ratio", "[cursor_scale]")
++{
++	const auto sq = gamescope::ComputeCursorTargetSize( 64, 64, 2160, 1080, 64, 64, false );
++	CHECK( sq.nWidth == 64 );
++	CHECK( sq.nHeight == 64 );
++
++	const auto ns = gamescope::ComputeCursorTargetSize( 32, 64, 2160, 1080, 64, 64, false );
++	CHECK( ns.nWidth == 32 );
++	CHECK( ns.nHeight == 64 );
++}
++
++TEST_CASE("ScaleCursorHotspot rounds and clamps", "[cursor_scale]")
++{
++	CHECK( gamescope::ScaleCursorHotspot( 40, 256, 36 ) == 6 );
++	CHECK( gamescope::ScaleCursorHotspot( 24, 256, 36 ) == 3 );
++	CHECK( gamescope::ScaleCursorHotspot( 40, 256, 64 ) == 10 );
++	CHECK( gamescope::ScaleCursorHotspot( 24, 256, 64 ) == 6 );
++	CHECK( gamescope::ScaleCursorHotspot( 5, 32, 64 ) == 10 );
++	CHECK( gamescope::ScaleCursorHotspot( 3, 32, 64 ) == 6 );
++	CHECK( gamescope::ScaleCursorHotspot( 31, 32, 64 ) == 62 );
++	CHECK( gamescope::ScaleCursorHotspot( 32, 32, 64 ) == 63 );
++	CHECK( gamescope::ScaleCursorHotspot( -5, 32, 64 ) == 0 );
++}
++
++TEST_CASE("ResizeCursorARGB preserves identity, exact integer blocks, and premultiplied alpha", "[cursor_scale]")
++{
++	SECTION("1:1 copy is bit-identical")
++	{
++		const std::vector<uint32_t> src = { 0x00000000u, 0xff112233u, 0x80404040u, 0xffffffffu };
++		const std::vector<uint32_t> dst = gamescope::ResizeCursorARGB( src.data(), 2, 2, 2, 2 );
++		REQUIRE( dst == src );
++	}
++
++	SECTION("exact 2x integer upscale duplicates pixels cleanly")
++	{
++		const std::vector<uint32_t> src = {
++			0x00000000u, 0xffffffffu, 0xff000000u, 0x80402010u,
++			0xff112233u, 0x00000000u, 0xff445566u, 0xffffffffu,
++		};
++		const std::vector<uint32_t> dst = gamescope::ResizeCursorARGB( src.data(), 4, 2, 8, 4 );
++		REQUIRE( dst.size() == 32 );
++		for ( int y = 0; y < 2; y++ )
++		{
++			for ( int x = 0; x < 4; x++ )
++			{
++				const uint32_t expected = src[ size_t( y ) * 4 + x ];
++				for ( int dy = 0; dy < 2; dy++ )
++				{
++					for ( int dx = 0; dx < 2; dx++ )
++						REQUIRE( dst[ size_t( y * 2 + dy ) * 8 + ( x * 2 + dx ) ] == expected );
++				}
++			}
++		}
++	}
++
++	SECTION("fractional upscale keeps premultiplied alpha valid and border transparent")
++	{
++		const std::vector<uint32_t> src = MakeArrowCursor( 32 );
++		const std::vector<uint32_t> dst = gamescope::ResizeCursorARGB( src.data(), 32, 32, 43, 43 );
++		REQUIRE( dst.size() == 43u * 43u );
++		REQUIRE( HasValidPremultipliedAlpha( dst ) );
++		for ( int x = 0; x < 43; x++ )
++		{
++			CHECK( dst[ x ] == 0u );
++			CHECK( dst[ size_t( 42 ) * 43 + x ] == 0u );
++		}
++		for ( int y = 0; y < 43; y++ )
++		{
++			CHECK( dst[ size_t( y ) * 43 ] == 0u );
++			CHECK( dst[ size_t( y ) * 43 + 42 ] == 0u );
++		}
++	}
++
++	SECTION("downsample clamps Mitchell ringing to valid premultiplied alpha")
++	{
++		const std::vector<uint32_t> src = MakeArrowCursor( 256 );
++		const std::vector<uint32_t> dst36 = gamescope::ResizeCursorARGB( src.data(), 256, 256, 36, 36 );
++		REQUIRE( dst36.size() == 36u * 36u );
++		REQUIRE( HasValidPremultipliedAlpha( dst36 ) );
++
++		const std::vector<uint32_t> dst72 = gamescope::ResizeCursorARGB( src.data(), 256, 256, 72, 72 );
++		REQUIRE( dst72.size() == 72u * 72u );
++		REQUIRE( HasValidPremultipliedAlpha( dst72 ) );
++	}
++
++	SECTION("mixed-axis resize keeps valid premultiplied alpha")
++	{
++		const std::vector<uint32_t> src32x64 = MakeArrowCursor( 64 );
++		const std::vector<uint32_t> dstMixed = gamescope::ResizeCursorARGB( src32x64.data(), 32, 64, 64, 32 );
++		REQUIRE( dstMixed.size() == 64u * 32u );
++		REQUIRE( HasValidPremultipliedAlpha( dstMixed ) );
++
++		const std::vector<uint32_t> src32 = MakeArrowCursor( 32 );
++		const std::vector<uint32_t> dstRect = gamescope::ResizeCursorARGB( src32.data(), 32, 32, 32, 43 );
++		REQUIRE( dstRect.size() == 32u * 43u );
++		REQUIRE( HasValidPremultipliedAlpha( dstRect ) );
++	}
++
++	SECTION("null, zero, and negative dimensions return empty")
++	{
++		const std::vector<uint32_t> src = { 0xffffffffu };
++		CHECK( gamescope::ResizeCursorARGB( nullptr, 1, 1, 2, 2 ).empty() );
++		CHECK( gamescope::ResizeCursorARGB( src.data(), 0, 1, 2, 2 ).empty() );
++		CHECK( gamescope::ResizeCursorARGB( src.data(), 1, -1, 2, 2 ).empty() );
++		CHECK( gamescope::ResizeCursorARGB( src.data(), 1, 1, 0, 2 ).empty() );
++		CHECK( gamescope::ResizeCursorARGB( src.data(), 1, 1, 2, -2 ).empty() );
++	}
++}
++
++TEST_CASE("ClampPremultipliedARGB clamps RGB channels to alpha", "[cursor_scale]")
++{
++	std::vector<uint32_t> pixels = { 0x00ffffffu, 0x80ff8040u, 0xff112233u, 0x40000000u };
++	gamescope::ClampPremultipliedARGB( pixels );
++	REQUIRE( pixels == std::vector<uint32_t>{ 0x00000000u, 0x80808040u, 0xff112233u, 0x40000000u } );
++}
++
++TEST_CASE("ComputeCursorTargetSize preserves aspect ratio for non-square themed cursors", "[cursor_scale]")
++{
++	const auto s1080 = gamescope::ComputeCursorTargetSize( 128, 256, 1080, 1080, 256, 256, true );
++	CHECK( s1080.nWidth == 18 );
++	CHECK( s1080.nHeight == 36 );
++
++	const auto s2160 = gamescope::ComputeCursorTargetSize( 128, 256, 2160, 1080, 256, 256, true );
++	CHECK( s2160.nWidth == 36 );
++	CHECK( s2160.nHeight == 72 );
++}
++
++TEST_CASE("Oversampled threshold separates 64 px bitmaps from 72-96 px theme fallbacks", "[cursor_scale]")
++{
++	CHECK( 64 < gamescope::k_nOversampledCursorThreshold );
++	CHECK( 72 >= gamescope::k_nOversampledCursorThreshold );
++	CHECK( 96 >= gamescope::k_nOversampledCursorThreshold );
++}

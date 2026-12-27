@@ -112,17 +112,42 @@ during a game.
 - Default 1080p internal image integer-scaled to the 4K panel in fullscreen
   (`-w 1920 -h 1080 -W 3840 -H 2160 -S integer -f`). A launch can override size
   or scale flags, but `-f` stays on.
-- gamescope 3.17.3 floors the `--cursor-scale-height` ratio before scaling its
-  36 px base cursor, so a 2160-high output can only pick 36 px (`1440`) or
-  72 px (`1080`). `gamescope-cursor-scale.patch` floors after the multiply
-  instead, which allows the sizes in between: `--cursor-scale-height 1620`
-  draws a 48 px cursor (the desktop cursor's on-screen size: 24 nominal loads
-  the 32 px image, drawn at scale 1.5), `1440` gives 54 px and `1080` gives
-  72 px. The flag only has this effect when gamescope draws the cursor itself
-  (for example with `--force-grab-cursor`), and gamescope sets `XCURSOR_SIZE`
-  to 256 for the game while it is set. The patched package compiles locally on
-  switch; drop the patch when upstream PR #2638 (proportional cursor scaling)
-  is in a release.
+- `gamescope-cursor-scale.patch` is a backport of upstream PR #2638
+  (proportional cursor scaling and resize at upload; open, not merged).
+  gamescope 3.17.3 floors the `--cursor-scale-height` ratio and never shrinks
+  a nested cursor, so a small bitmap cursor kept its own pixel size whatever
+  the flag said. Nightcap's Roblox cursor is 64×64 with the arrow only 17×24
+  px inside it, so it stayed tiny. The backport scales 1x client bitmaps (64
+  px and under) by `output height / cursor-scale-height` relative to their own
+  size, and themed cursors to the 36 px base times that ratio. On this
+  3840×2160 screen at scale 1.5, `--cursor-scale-height 1440` gives 1.5×: the
+  Roblox cursor becomes 96 px (arrow about 26×36 px), and Nightcap's SDL theme
+  cursor (the 32 px image, same as the desktop cursor's) becomes 48 px (arrow
+  about 29×38 px). `1080` gives 2× (128 px and 64 px), `1620` gives 1.33×
+  (85 px and 43 px). The flag only has this effect when gamescope draws the
+  cursor itself (for example with `--force-grab-cursor`), and gamescope sets
+  `XCURSOR_SIZE` to 256 for the game while it is set. The patched package
+  compiles locally on switch; drop the patch when PR #2638 is in a release.
+- `gamescope-mouse-speed.patch` is a backport of upstream PR #2442 (open, not
+  merged; "match desktop mouse speed in relative mode"). With
+  `--force-grab-cursor`, gamescope 3.17.3 moves its cursor by the raw mouse
+  delta inside the 1920×1080 image, so on this 4K screen at scale 1.5 the
+  cursor moves 4/3 as fast as the desktop pointer (upstream issue #196). The
+  backport makes the visible cursor use the host's accelerated movement and
+  output scale, and scales it to the focused window, so it moves at desktop
+  speed. Camera look (shift lock, right-click drag) keeps the raw relative
+  movement, so Roblox sensitivity does not change.
+  `--ignore-mouse-acceleration` restores the old behaviour. Drop the patch
+  when PR #2442 is in a release.
+- `gamescope-keyboard-repeat.patch` is a backport of upstream PR #2526 (open,
+  not merged). Gamescope 3.17.3 ignores the host's keyboard repeat settings
+  and hardcodes 25 keys per second after a 600 ms delay for its Wayland
+  clients (upstream issue #2510). Hyprland sends its own settings: 40 keys
+  per second after 250 ms here. The backport makes the nested Wayland backend
+  forward the host's repeat settings to both keyboards, so held keys repeat
+  like on the desktop, and adds `--keyboard-repeat-rate` and
+  `--keyboard-repeat-delay` flags to override them. Drop the patch when
+  PR #2526 is in a release.
 
 ## Autoclicker (`modules/gaming/autoclicker.nix`)
 

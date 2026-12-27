@@ -1,0 +1,182 @@
+diff --git a/src/Backends/WaylandBackend.cpp b/src/Backends/WaylandBackend.cpp
+index ada5d58..fc5fad0 100644
+--- a/src/Backends/WaylandBackend.cpp
++++ b/src/Backends/WaylandBackend.cpp
+@@ -3413,6 +3413,9 @@ namespace gamescope
+     }
+     void CWaylandInputThread::Wayland_Keyboard_RepeatInfo( wl_keyboard *pKeyboard, int32_t nRate, int32_t nDelay )
+     {
++        wlserver_lock();
++        wlserver_set_keyboard_repeat_info( nRate, nDelay );
++        wlserver_unlock();
+     }
+ 
+     // Relative Pointer
+diff --git a/src/main.cpp b/src/main.cpp
+index dcbd5d7..4d8ee25 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -121,6 +121,8 @@ const struct option *gamescope_options = (struct option[]){
+ 	// wlserver options
+ 	{ "xwayland-count", required_argument, nullptr, 0 },
+ 	{ "xwayland-force-touch-pointer-emulation", no_argument, nullptr, 0 },
++	{ "keyboard-repeat-rate", required_argument, nullptr, 0 },
++	{ "keyboard-repeat-delay", required_argument, nullptr, 0 },
+ 
+ 	// steamcompmgr options
+ 	{ "cursor", required_argument, nullptr, 0 },
+@@ -205,6 +207,8 @@ const char usage[] =
+ 	"  -C, --hide-cursor-delay        hide cursor image after delay\n"
+ 	"  -e, --steam                    enable Steam integration\n"
+ 	"  --xwayland-count               create N xwayland servers\n"
++	"  --keyboard-repeat-rate         keyboard repeat rate (repeats per second, default 25)\n"
++	"  --keyboard-repeat-delay        keyboard repeat delay (milliseconds, default 600)\n"
+ 	"  --prefer-vk-device             prefer Vulkan device for compositing (ex: 1002:7300)\n"
+ 	"  --force-composition-rotation   always rotate the output in the compositor instead of at scanout (autodetected otherwise)\n"
+ 	"  --force-orientation            rotate the internal display (left, right, normal, upsidedown)\n"
+@@ -328,6 +332,9 @@ bool g_bBorderlessOutputWindow = false;
+ int g_nXWaylandCount = 1;
+ bool g_bNoTouchPointerEmulation = true;
+ 
++bool g_bCustomRepeatRateSet = false;
++bool g_bCustomRepeatDelaySet = false;
++
+ float g_flMaxWindowScale = FLT_MAX;
+ 
+ uint32_t g_preferVendorID = 0;
+@@ -813,6 +820,22 @@ int main(int argc, char **argv)
+ 					}
+ 				} else if (strcmp(opt_name, "xwayland-force-touch-pointer-emulation") == 0) {
+ 					g_bNoTouchPointerEmulation = false;
++				} else if (strcmp(opt_name, "keyboard-repeat-rate") == 0) {
++					int val = parse_integer( optarg, opt_name );
++					if ( val < 0 || val > 1000 ) {
++						fprintf( stderr, "gamescope: --keyboard-repeat-rate must be between 0 and 1000\n" );
++						exit(1);
++					}
++					cv_keyboard_repeat_rate = val;
++					g_bCustomRepeatRateSet = true;
++				} else if (strcmp(opt_name, "keyboard-repeat-delay") == 0) {
++					int val = parse_integer( optarg, opt_name );
++					if ( val < 0 || val > 10000 ) {
++						fprintf( stderr, "gamescope: --keyboard-repeat-delay must be between 0 and 10000\n" );
++						exit(1);
++					}
++					cv_keyboard_repeat_delay = val;
++					g_bCustomRepeatDelaySet = true;
+ 				} else if (strcmp(opt_name, "composite-debug") == 0) {
+ 					cv_composite_debug |= CompositeDebugFlag::Markers;
+ 					cv_composite_debug |= CompositeDebugFlag::PlaneBorders;
+diff --git a/src/main.hpp b/src/main.hpp
+index b2a169f..5fa97f9 100644
+--- a/src/main.hpp
++++ b/src/main.hpp
+@@ -140,6 +140,9 @@ extern bool g_bRt;
+ extern int g_nXWaylandCount;
+ extern bool g_bNoTouchPointerEmulation;
+ 
++extern bool g_bCustomRepeatRateSet;
++extern bool g_bCustomRepeatDelaySet;
++
+ extern uint32_t g_preferVendorID;
+ extern uint32_t g_preferDeviceID;
+ 
+diff --git a/src/wlserver.cpp b/src/wlserver.cpp
+index 648ed04..688bea5 100644
+--- a/src/wlserver.cpp
++++ b/src/wlserver.cpp
+@@ -66,6 +66,7 @@
+ #include "log.hpp"
+ #include "ime.hpp"
+ #include "xwayland_ctx.hpp"
++#include "convar.h"
+ #include "refresh_rate.h"
+ #include "InputEmulation.h"
+ #include "commit.h"
+@@ -2393,6 +2394,30 @@ static std::unique_ptr<gamescope::GamescopeInputServer> g_InputServer;
+ #endif
+ 
+ static void wlserver_update_keymap();
++static void wlserver_update_keyboard_repeat();
++static thread_local bool s_bUpdatingHostKeyboardRepeat = false;
++
++gamescope::ConVar<int> cv_keyboard_repeat_rate( "keyboard_repeat_rate", 25,
++	"Keyboard repeat rate (repeats per second)",
++	[]( gamescope::ConVar<int> & ) { wlserver_update_keyboard_repeat(); } );
++
++gamescope::ConVar<int> cv_keyboard_repeat_delay( "keyboard_repeat_delay", 600,
++	"Keyboard repeat delay (milliseconds)",
++	[]( gamescope::ConVar<int> & ) { wlserver_update_keyboard_repeat(); } );
++
++static void wlserver_update_keyboard_repeat()
++{
++	if ( s_bUpdatingHostKeyboardRepeat || !wlserver.keyboard_group )
++		return;
++
++	int rate = std::clamp( (int)cv_keyboard_repeat_rate, 0, 1000 );
++	int delay = ( rate > 0 ) ? std::clamp( (int)cv_keyboard_repeat_delay, 50, 10000 )
++	                         : std::clamp( (int)cv_keyboard_repeat_delay, 0, 10000 );
++
++	wlr_keyboard_set_repeat_info( &wlserver.keyboard_group->keyboard, rate, delay );
++	if ( wlserver.wlr.virtual_keyboard_device )
++		wlr_keyboard_set_repeat_info( wlserver.wlr.virtual_keyboard_device, rate, delay );
++}
+ 
+ // Steam pushes the user's keyboard layout in here, as nothing in the session
+ // exports it to us. See gamescope_control.set_keyboard_layout and
+@@ -2469,6 +2494,25 @@ void wlserver_set_keyboard_layout( const char *pszLayout )
+ 	cv_xkb_layout = std::string{ pszLayout };
+ }
+ 
++void wlserver_set_keyboard_repeat_info( int32_t nRate, int32_t nDelay )
++{
++	assert( wlserver_is_lock_held() );
++
++	const bool bRateChanged = nRate >= 0 && !g_bCustomRepeatRateSet && (int)cv_keyboard_repeat_rate != nRate;
++	const bool bDelayChanged = nDelay >= 0 && !g_bCustomRepeatDelaySet && (int)cv_keyboard_repeat_delay != nDelay;
++	if ( !bRateChanged && !bDelayChanged )
++		return;
++
++	s_bUpdatingHostKeyboardRepeat = true;
++	if ( bRateChanged )
++		cv_keyboard_repeat_rate = nRate;
++	if ( bDelayChanged )
++		cv_keyboard_repeat_delay = nDelay;
++	s_bUpdatingHostKeyboardRepeat = false;
++
++	wlserver_update_keyboard_repeat();
++}
++
+ ///////////////////////////
+ // Clipboard bridge
+ ///////////////////////////
+@@ -2908,7 +2952,7 @@ bool wlserver_init( void ) {
+ 	// in sync (one single layout and a shared state)
+ 	wlserver.keyboard_group = wlr_keyboard_group_create();
+ 	struct wlr_keyboard *keyboard = &wlserver.keyboard_group->keyboard;
+-	wlr_keyboard_set_repeat_info(keyboard, 25, 600);
++	wlserver_update_keyboard_repeat();
+ 	wlserver_update_keymap();
+ 	wlserver.keyboard_group_modifiers.notify = wlserver_handle_modifiers;
+ 	wl_signal_add(&keyboard->events.modifiers, &wlserver.keyboard_group_modifiers);
+diff --git a/src/wlserver.hpp b/src/wlserver.hpp
+index 6e9530d..51ce4f7 100644
+--- a/src/wlserver.hpp
++++ b/src/wlserver.hpp
+@@ -293,6 +293,16 @@ void wlserver_key( uint32_t key, bool press, uint32_t time );
+ void wlserver_keyboard_modifiers( uint32_t depressed, uint32_t latched, uint32_t locked, uint32_t group );
+ void wlserver_keyboard_release_modifiers();
+ void wlserver_set_keyboard_layout( const char *pszLayout );
++void wlserver_set_keyboard_repeat_info( int32_t nRate, int32_t nDelay );
++
++namespace gamescope
++{
++	template <typename T>
++	class ConVar;
++}
++
++extern gamescope::ConVar<int> cv_keyboard_repeat_rate;
++extern gamescope::ConVar<int> cv_keyboard_repeat_delay;
+ 
+ void wlserver_mousefocus( struct wlr_surface *wlrsurface, int x = 0, int y = 0 );
+ void wlserver_clear_dropdowns();
