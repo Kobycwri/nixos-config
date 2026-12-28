@@ -51,12 +51,18 @@ because its config uses them; Noctalia is a separate feature
 - The home-manager block disables the unused `river` target (its option was
   renamed and would warn) and the MangoHud font override (the gaming base uses
   real pixel sizes).
+- It also links the configured fonts into `~/.local/share/fonts/`:
+  `JetBrainsMono/` (all Nerd Font variants), `NotoSans.ttf`, `NotoSerif.ttf`
+  and `NotoColorEmoji.ttf`. The links follow their font packages on a switch,
+  so an app that saves a font file path (Yapfast, Nightcap) can point at the
+  home path instead of a `/nix/store` path that moves on updates.
 
 ## Theming extras (`themes.nix`)
 
 NixOS-only: `xdg.icons.fallbackCursorThemes` inherits the stylix cursor so apps
 that only look up `default` (Steam/Chromium without Xresources) still find it;
-extra `noto-fonts-cjk-sans`; console font Lat2-Terminus16 from
+extra `noto-fonts-cjk-sans` (with `~/.local/share/fonts/NotoCJK` linked to it
+for the same stable-path reason); console font Lat2-Terminus16 from
 `terminus_font`.
 
 ## Hyprland (`hyprland.nix` + `hyprland.lua`)

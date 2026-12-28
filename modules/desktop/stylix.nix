@@ -65,5 +65,14 @@
     # Keep stylix from stretching MangoHud's font; the gaming base uses real
     # pixel sizes.
     stylix.targets.mangohud.fonts.enable = false;
+
+    # Stable home paths for apps that save a font file path; each link follows
+    # its font package on a switch instead of saving a /nix/store path.
+    home.file = {
+      ".local/share/fonts/JetBrainsMono".source = "${config.stylix.fonts.monospace.package}/share/fonts/truetype/NerdFonts/JetBrainsMono";
+      ".local/share/fonts/NotoSans.ttf".source = "${config.stylix.fonts.sansSerif.package}/share/fonts/noto/NotoSans.ttf";
+      ".local/share/fonts/NotoSerif.ttf".source = "${config.stylix.fonts.serif.package}/share/fonts/noto/NotoSerif.ttf";
+      ".local/share/fonts/NotoColorEmoji.ttf".source = "${config.stylix.fonts.emoji.package}/share/fonts/noto/NotoColorEmoji.ttf";
+    };
   };
 }
