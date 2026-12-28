@@ -110,6 +110,9 @@ User side (the `home-manager.users.${config.primaryUser}` block in the same file
   6 window/layer rules. The one monitor name is also in `modules/desktop/scripts/gsr-common.sh`
   because a shell script cannot read a Lua local; `scripts/check.sh` fails if they
   disagree.
+- `render.cm_auto_hdr = 0`: automatic switching to HDR is off. The TV is a
+  Samsung KU (8-bit panel, no wide colour gamut), so its HDR mode only raises the
+  backlight. SDR video stays SDR, and mpv tone-maps HDR files to SDR.
 - No tearing for gamescope: `hyprland.lua` has no `general.allow_tearing` and
   no `immediate` rule for `gamescope`, so Hyprland cannot flip the gamescope
   window mid-scanout. Gamescope windows still open fullscreen; the cost is a
