@@ -73,6 +73,13 @@ To use another login on a new host, change `primaryUser` in
   `/` and `?` search), ouch-rar (`7zz` backs Yazi's archive preview/extract),
   android-tools, bat, lazygit and btop's config (`package = null`; btop comes
   from the system as btop-cuda in `modules/core/default.nix`).
+- **Kari (`modules/apps/kari.nix`)**: terminal browser for anime, movies,
+  TV, cartoons, live/sports, manga, Stremio and Jellyfin. It installs the
+  pinned Linux x86_64 release binary from upstream and opens streams in mpv
+  (enabled by `modules/desktop/session.nix`). `yt-dlp` comes from the music
+  module; `aria2` is optional for multi-connection downloads and is not
+  installed. Run `kari` from a terminal. `kari -u` cannot write to the
+  read-only store; bump `version` and `hash` in the module instead.
 - **yapfast (`modules/apps/yapfast.nix`)**: patched locally with
   `yapfast-notifications.patch`. It gives no desktop notification while its
   window is focused, so a message in another conversation only makes a sound;
