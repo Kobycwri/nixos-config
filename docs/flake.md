@@ -34,11 +34,11 @@ ASSella is not an input: it has no upstream flake or nixpkgs package.
 directly; update it by changing the version and hash there. Fleasion is handled
 the same way in `modules/gaming/fleasion.nix`: its pinned Linux release binary,
 with the host libraries added to `programs.nix-ld.libraries` instead of a
-wrapper.
+wrapper. Kari uses a pinned Linux release binary in `modules/apps/kari.nix`.
 
 Update selectively: `nix flake update nixpkgs` bumps the root package set and
 everything that follows it. `chaotic` and `yapfast` only move when named, and
-ASSella moves only when its pinned URL changes. A bare `nix flake update`
+ASSella and Kari move only when their pinned URLs change. A bare `nix flake update`
 updates everything at once, which defeats the pins.
 
 ## Outputs

@@ -60,7 +60,7 @@ modules/
   gaming/              base (Proton, GameMode, gamescope, MangoHud), steam, games,
                        autoclicker + scripts/, amethyst, fleasion
   agents/              freebuff (+ box/filter), nix-index, llm + scripts/
-  apps/                browsers, protonvpn + scripts/, coding, cli, yapfast (+ patch)
+  apps/                browsers, protonvpn + scripts/, coding, cli, kari, yapfast (+ patch)
   music/               MPD/beets/blissify + scripts/ and patch
   services/            gc, keyrings
 docs/                  background notes (user, host, core, desktop, gaming, music,
@@ -104,7 +104,7 @@ What lives where: `modules/core` (Nix settings, boot, locale, networking, shell
 `modules/desktop` (audio, themes/stylix, Hyprland + `hyprland.lua`, session
 tools, Noctalia); `modules/gaming` (base Proton/GameMode/gamescope/MangoHud,
 Steam + ASSella, launchers, autoclicker, Amethyst, Fleasion); `modules/agents` (freebuff,
-nix-index, local LLM); `modules/apps` (browsers, Proton VPN, coding, CLI tools,
+nix-index, local LLM); `modules/apps` (browsers, Proton VPN, coding, CLI tools, kari,
 yapfast); `modules/music` (MPD/beets/blissify); `modules/services` (keyrings,
 GC). Packages this repo compiles locally opt into mold and a 32 KiB tcache during
 the build (`localBuild`); see [docs/flake.md](docs/flake.md).
@@ -119,6 +119,7 @@ tree). Everything else follows the root `nixpkgs`: `home-manager`, `stylix`,
 `sls-steam`. ASSella is not an input: `modules/gaming/steam.nix` fetches and wraps its
 pinned release AppImage directly. Fleasion is not an input either:
 `modules/gaming/fleasion.nix` fetches its pinned Linux release binary directly.
+Kari is handled the same way in `modules/apps/kari.nix`.
 
 Update selectively: `nix flake update nixpkgs` bumps the root package set and
 everything that follows it; `chaotic` and `yapfast` only move when named. A bare

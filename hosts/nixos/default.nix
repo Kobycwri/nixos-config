@@ -45,6 +45,7 @@
     ../../modules/apps/protonvpn.nix
     ../../modules/apps/coding.nix
     ../../modules/apps/cli.nix
+    ../../modules/apps/kari.nix
     ../../modules/apps/yapfast.nix
 
     # Background services
