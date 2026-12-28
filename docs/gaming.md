@@ -80,15 +80,14 @@ clients and osu!lazer) live in `modules/gaming/games.nix`; ASSella is in
 The shared gaming base is imported by both `steam.nix` and `games.nix`:
 
 - Proton-CachyOS (chaotic input; `x86_64_v3` build when the CPU has AVX2, the
-  generic build is the fallback so the profile evaluates on older CPUs) and
-  Proton-GE (nixpkgs) are linked into
-  `~/.local/share/Steam/compatibilitytools.d/`. None of Steam,
+  generic build is the fallback so the profile evaluates on older CPUs) is
+  linked into `~/.local/share/Steam/compatibilitytools.d/`. None of Steam,
   faugus-launcher or Heroic can be pointed at an existing Proton tree, so one
   shared copy is linked instead of each launcher downloading its own.
 - 32-bit graphics (`hardware.graphics.enable32Bit`) are enabled here.
-- `PROTON_ENABLE_WAYLAND = "1"` in the session: Proton-CachyOS and Proton-GE
-  use Wine's Wayland driver; XWayland stays enabled for X11-only apps. A launch
-  can override with `PROTON_ENABLE_WAYLAND=0`.
+- `PROTON_ENABLE_WAYLAND = "1"` in the session: Proton-CachyOS uses Wine's
+  Wayland driver; XWayland stays enabled for X11-only apps. A launch can
+  override with `PROTON_ENABLE_WAYLAND=0`.
 - Proton 11 uses NTSync when `/dev/ntsync` exists and falls back to
   FSync/ESync. The CachyOS kernel builds it as a module (`CONFIG_NTSYNC=m`)
   with no autoload alias, so `boot.kernelModules = ["ntsync"]` loads it at

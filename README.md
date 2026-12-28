@@ -60,7 +60,7 @@ modules/
   gaming/              base (Proton, GameMode, gamescope, MangoHud), steam, games,
                        autoclicker + scripts/, amethyst, fleasion
   agents/              freebuff (+ box/filter), nix-index, llm + scripts/
-  apps/                browsers, protonvpn + scripts/, coding, graphics, cli, yapfast (+ patch)
+  apps/                browsers, protonvpn + scripts/, coding, cli, yapfast (+ patch)
   music/               MPD/beets/blissify + scripts/ and patch
   services/            gc, keyrings
 docs/                  background notes (user, host, core, desktop, gaming, music,
@@ -104,7 +104,7 @@ What lives where: `modules/core` (Nix settings, boot, locale, networking, shell
 `modules/desktop` (audio, themes/stylix, Hyprland + `hyprland.lua`, session
 tools, Noctalia); `modules/gaming` (base Proton/GameMode/gamescope/MangoHud,
 Steam + ASSella, launchers, autoclicker, Amethyst, Fleasion); `modules/agents` (freebuff,
-nix-index, local LLM); `modules/apps` (browsers, Proton VPN, coding, graphics, CLI tools,
+nix-index, local LLM); `modules/apps` (browsers, Proton VPN, coding, CLI tools,
 yapfast); `modules/music` (MPD/beets/blissify); `modules/services` (keyrings,
 GC). Packages this repo compiles locally opt into mold and a 32 KiB tcache during
 the build (`localBuild`); see [docs/flake.md](docs/flake.md).
@@ -150,8 +150,8 @@ and refuses to run if it is missing or malformed.
   even though `check.sh` intent-adds it for its own run) and `chmod +x` it (the
   store keeps the source mode; `scripts/check.sh` fails without it), then
   reference it by absolute path.
-  - `modules/desktop/scripts/`: `gsr-clip.sh`, `gsr-common.sh`, `gsr-toggle.sh`,
-    `player-shift.sh`, `screenshot-common.sh`, `screenshot-full.sh`,
+  - `modules/desktop/scripts/`: `gammarelay.sh`, `gsr-clip.sh`, `gsr-common.sh`,
+    `gsr-toggle.sh`, `player-shift.sh`, `screenshot-common.sh`, `screenshot-full.sh`,
     `screenshot-region-body.sh`, `screenshot-region.sh`, `screenshot-window.sh`.
   - `modules/music/scripts/`: `blissify-sync.sh`, `music-common.sh`,
     `music-fetch.sh`, `music-retag.sh`.

@@ -124,6 +124,11 @@ autostart; `hyprland.nix` imports it.
   slurp, wayfreeze, netpbm (`pnmtopng` encodes the region screenshot after
   wayfreeze exits), xrdb and xsetroot (Hyprland's Lua config), wiremix,
   wl-gammarelay-rs and rayburst.
+- `wl-gammarelay-rs` is not autostarted: `modules/desktop/scripts/gammarelay.sh`
+  starts it on the first SUPER+F5/F6 brightness or SUPER+SHIFT+F5/F6 colour key
+  press and stops it when brightness is back at 100% and temperature at 6500 K.
+  Cooling is capped at 6500 K, and each press shows a notification with the
+  current brightness and temperature.
 - `services.playerctld.enable = true`: keep the MPRIS daemon resident so media
   keys target the last-active player; playerctl 2.4.1 can crash while a player
   appears or vanishes, so the unit gets `Restart = "on-failure"`,
@@ -133,8 +138,9 @@ autostart; `hyprland.nix` imports it.
   Yazi in a foot window and stays as a fallback. `mimeapps.list` has
   `force = true` so an app rewrite cannot stop a switch.
 - Scripts in `modules/desktop/scripts/` are linked to `~/.scripts`:
-  screenshots (`screenshot-*.sh`), the game recorder (`gsr-*.sh`) and
-  `player-shift.sh`. Their behaviour is in `docs/scripts.md`.
+  screenshots (`screenshot-*.sh`), the game recorder (`gsr-*.sh`), the gamma
+  helper (`gammarelay.sh`) and `player-shift.sh`. Their behaviour is in
+  `docs/scripts.md`.
 
 ## Noctalia (`modules/desktop/noctalia.nix`)
 

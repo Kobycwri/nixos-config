@@ -46,7 +46,17 @@ art_for() {
 	playerctl -p "$1" metadata mpris:artUrl 2>/dev/null || true
 }
 
-mapfile -t players < <(playerctl -l 2>/dev/null || true)
+# playerctl -l also lists playerctld itself, so count only real players and read
+# the active name from playerctld after a shift.
+real_players() {
+	playerctl -l 2>/dev/null | grep -vx playerctld || true
+}
+
+active_player() {
+	playerctl --player=playerctld metadata --format '{{playerName}}' 2>/dev/null || true
+}
+
+mapfile -t players < <(real_players)
 if ((${#players[@]} == 0)); then
 	notify "No media players are running"
 	exit 0
@@ -65,9 +75,13 @@ if ! err=$(playerctld "$action" 2>&1); then
 	fi
 fi
 
-mapfile -t players < <(playerctl -l 2>/dev/null || true)
+active=$(active_player)
+mapfile -t players < <(real_players)
 if ((${#players[@]} == 0)); then
 	notify "No media players are running"
 else
-	notify "Now controlling ${players[0]} (${#players[@]} players)" "$(art_for "${players[0]}")"
+	if [[ -z $active ]]; then
+		active=${players[0]}
+	fi
+	notify "Now controlling ${active} (${#players[@]} players)" "$(art_for "$active")"
 fi
