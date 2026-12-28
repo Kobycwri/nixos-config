@@ -20,4 +20,9 @@
     font = "Lat2-Terminus16";
     packages = [pkgs.terminus_font];
   };
+
+  # Stable home path for the same reason as the stylix font links.
+  home-manager.users.${config.primaryUser} = _: {
+    home.file.".local/share/fonts/NotoCJK".source = "${pkgs.noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk";
+  };
 }
