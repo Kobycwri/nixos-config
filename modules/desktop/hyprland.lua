@@ -120,8 +120,7 @@ local function apply_workspace_names()
 	end
 end
 
--- 4. Autostart (the colour-temperature daemon, the polkit agent, muting the
--- mic). Noctalia is not here: it is the idle daemon and the lock screen
+-- 4. Autostart (the polkit agent, muting the mic). Noctalia is not here: it is the idle daemon and the lock screen
 -- (modules/desktop/noctalia.nix), so a systemd user unit starts it and restarts
 -- it if it dies; its IPC is how the keybinds below drive it. The Foot server
 -- also runs as a systemd user unit started by the session target
@@ -157,7 +156,6 @@ hl.on("config.reloaded", fix_xwayland_cursor)
 hl.on("config.reloaded", apply_workspace_names)
 hl.on("hyprland.start", function()
 	fix_xwayland_cursor()
-	hl.exec_cmd("wl-gammarelay-rs")
 	hl.exec_cmd("hyprpolkitagent")
 	hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")
 end)
@@ -284,24 +282,28 @@ hl.bind(
 	{ repeating = true }
 )
 
+-- Software brightness and colour temperature via wl-gammarelay-rs; the
+-- script starts the daemon on demand, caps colour temperature at 6500 K,
+-- shows the current values in a notification, and stops it once both are
+-- back at default (100% brightness, 6500 K).
 hl.bind(
 	mainMod .. " + F5",
-	hl.dsp.exec_cmd("busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateBrightness d -0.02"),
+	hl.dsp.exec_cmd("$HOME/.scripts/gammarelay.sh dim"),
 	{ repeating = true }
 )
 hl.bind(
 	mainMod .. " + F6",
-	hl.dsp.exec_cmd("busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateBrightness d +0.02"),
+	hl.dsp.exec_cmd("$HOME/.scripts/gammarelay.sh bright"),
 	{ repeating = true }
 )
 hl.bind(
 	mainMod .. " + SHIFT + F5",
-	hl.dsp.exec_cmd("busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateTemperature n -100"),
+	hl.dsp.exec_cmd("$HOME/.scripts/gammarelay.sh warmer"),
 	{ repeating = true }
 )
 hl.bind(
 	mainMod .. " + SHIFT + F6",
-	hl.dsp.exec_cmd("busctl --user -- call rs.wl-gammarelay / rs.wl.gammarelay UpdateTemperature n +100"),
+	hl.dsp.exec_cmd("$HOME/.scripts/gammarelay.sh cooler"),
 	{ repeating = true }
 )
 

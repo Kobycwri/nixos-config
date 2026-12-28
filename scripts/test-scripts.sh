@@ -785,5 +785,212 @@ check 'protonvpn: picker without profiles exits 1' '1' "$vpn_rc"
 expect_pass 'protonvpn: picker without profiles names the directory' grep -qF "$vpn_work/empty-profiles" <<<"$vpn_out"
 expect_fail 'protonvpn: picker without profiles does not open the launcher' grep -q dmenu "$vpn_work/dmenu.log"
 
+# player-shift.sh: `playerctl -l` also lists playerctld itself, so the script
+# must not count it as a player and must name the player playerctld chose, not
+# the first entry of the list. Stub playerctl, playerctld and notify-send.
+player_work="$work/player-shift"
+mkdir -p "$player_work/bin" "$player_work/run"
+cat >"$player_work/bin/playerctl" <<'STUB'
+#!/usr/bin/env bash
+case ${1:-} in
+-l)
+	cat "$PLAYER_STUB_LIST"
+	;;
+-p)
+	printf 'art:%s\n' "$2"
+	;;
+--player=playerctld)
+	cat "$PLAYER_STUB_ACTIVE"
+	;;
+esac
+STUB
+cat >"$player_work/bin/playerctld" <<'STUB'
+#!/usr/bin/env bash
+if [ -e "$PLAYER_STUB_DOWN" ]; then
+	exit 1
+fi
+printf '%s\n' "$PLAYER_STUB_NEXT" >"$PLAYER_STUB_ACTIVE"
+STUB
+cat >"$player_work/bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$PLAYER_STUB_LOG"
+if [ "${1:-}" = --user ] && [ "${2:-}" = start ]; then
+	rm -f "$PLAYER_STUB_DOWN"
+fi
+STUB
+cat >"$player_work/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$PLAYER_STUB_LOG"
+STUB
+chmod +x "$player_work/bin/"*
+PLAYER_STUB_LIST="$player_work/players"
+PLAYER_STUB_ACTIVE="$player_work/active"
+PLAYER_STUB_DOWN="$player_work/down"
+PLAYER_STUB_NEXT=spotify
+PLAYER_STUB_LOG="$player_work/log"
+player_env=(
+	XDG_RUNTIME_DIR="$player_work/run"
+	PATH="$player_work/bin:$PATH"
+	PLAYER_STUB_LIST="$PLAYER_STUB_LIST"
+	PLAYER_STUB_ACTIVE="$PLAYER_STUB_ACTIVE"
+	PLAYER_STUB_DOWN="$PLAYER_STUB_DOWN"
+	PLAYER_STUB_NEXT="$PLAYER_STUB_NEXT"
+	PLAYER_STUB_LOG="$PLAYER_STUB_LOG"
+)
+player_reset() {
+	: >"$PLAYER_STUB_LOG"
+	rm -f "$PLAYER_STUB_ACTIVE" "$PLAYER_STUB_DOWN" "$player_work/run/player-shift.notification-id"
+}
+player_shift() {
+	env "${player_env[@]}" bash modules/desktop/scripts/player-shift.sh "$@"
+}
+
+player_reset
+printf 'playerctld\n' >"$PLAYER_STUB_LIST"
+player_rc=0
+player_shift shift >/dev/null 2>&1 || player_rc=$?
+check 'player-shift: only playerctld counts as no players' '0' "$player_rc"
+expect_pass 'player-shift: reports no players' grep -qF 'No media players are running' "$PLAYER_STUB_LOG"
+
+player_reset
+printf 'mpd\nplayerctld\n' >"$PLAYER_STUB_LIST"
+player_shift shift >/dev/null 2>&1
+expect_pass 'player-shift: one real player ignores playerctld' grep -qF 'Only one player: mpd' "$PLAYER_STUB_LOG"
+expect_pass 'player-shift: one real player uses its cover art' grep -qF 'image-path:art:mpd' "$PLAYER_STUB_LOG"
+
+player_reset
+printf 'mpd\nplayerctld\nspotify\n' >"$PLAYER_STUB_LIST"
+player_shift shift >/dev/null 2>&1
+expect_pass 'player-shift: names the active player from playerctld' grep -qF 'Now controlling spotify (2 players)' "$PLAYER_STUB_LOG"
+expect_pass 'player-shift: uses the active player cover art' grep -qF 'image-path:art:spotify' "$PLAYER_STUB_LOG"
+expect_fail 'player-shift: does not name the first listed player' grep -qF 'Now controlling mpd' "$PLAYER_STUB_LOG"
+
+player_reset
+printf 'mpd\nspotify\n' >"$PLAYER_STUB_LIST"
+: >"$PLAYER_STUB_DOWN"
+player_rc=0
+player_shift shift >/dev/null 2>&1 || player_rc=$?
+check 'player-shift: starts a stopped playerctld and retries' '0' "$player_rc"
+expect_pass 'player-shift: start goes through the user unit' grep -qF -- '--user start playerctld.service' "$PLAYER_STUB_LOG"
+expect_pass 'player-shift: retry shifts after start' grep -qF 'Now controlling spotify' "$PLAYER_STUB_LOG"
+
+# gammarelay.sh: start wl-gammarelay-rs only when a key changes something, and
+# stop it when brightness is back at 100% with temperature at 6500 K. Stub
+# setsid, the daemon, busctl and pkill so no compositor or D-Bus is needed.
+gamma_work="$work/gammarelay"
+mkdir -p "$gamma_work/bin" "$gamma_work/run" "$gamma_work/state"
+cat >"$gamma_work/bin/setsid" <<'STUB'
+#!/usr/bin/env bash
+exec "$@"
+STUB
+cat >"$gamma_work/bin/wl-gammarelay-rs" <<'STUB'
+#!/usr/bin/env bash
+printf 'start\n' >>"$GAMMA_STUB_LOG"
+: >"$GAMMA_STUB_STATE/running"
+STUB
+cat >"$gamma_work/bin/busctl" <<'STUB'
+#!/usr/bin/env bash
+state=$GAMMA_STUB_STATE
+[ -e "$state/running" ] || exit 1
+if [ "${3:-}" = get-property ]; then
+	case ${7:-} in
+	Brightness) printf 'd %s\n' "$(cat "$state/brightness")" ;;
+	Temperature) printf 'q %s\n' "$(cat "$state/temperature")" ;;
+	esac
+	exit 0
+fi
+if [ "${3:-}" = call ]; then
+	case ${7:-} in
+	UpdateBrightness)
+		awk -v b="$(cat "$state/brightness")" -v d="$9" 'BEGIN { b += d; if (b > 1) b = 1; if (b < 0) b = 0; printf "%.10g\n", b }' >"$state/brightness"
+		;;
+	UpdateTemperature)
+		awk -v t="$(cat "$state/temperature")" -v d="$9" 'BEGIN { t += d; printf "%d\n", t }' >"$state/temperature"
+		;;
+	esac
+	exit 0
+fi
+exit 1
+STUB
+cat >"$gamma_work/bin/pkill" <<'STUB'
+#!/usr/bin/env bash
+printf 'pkill %s\n' "$*" >>"$GAMMA_STUB_LOG"
+rm -f "$GAMMA_STUB_STATE/running"
+STUB
+cat >"$gamma_work/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$GAMMA_STUB_NOTIFY"
+printf '1\n'
+STUB
+chmod +x "$gamma_work/bin/"*
+GAMMA_STUB_STATE="$gamma_work/state"
+GAMMA_STUB_LOG="$gamma_work/log"
+GAMMA_STUB_NOTIFY="$gamma_work/notify"
+gamma_env=(
+	XDG_RUNTIME_DIR="$gamma_work/run"
+	PATH="$gamma_work/bin:$PATH"
+	GAMMA_STUB_STATE="$GAMMA_STUB_STATE"
+	GAMMA_STUB_LOG="$GAMMA_STUB_LOG"
+	GAMMA_STUB_NOTIFY="$GAMMA_STUB_NOTIFY"
+)
+gamma() {
+	env "${gamma_env[@]}" bash modules/desktop/scripts/gammarelay.sh "$@"
+}
+gamma_reset() {
+	rm -f "$gamma_work/state/running" "$gamma_work/run/gammarelay.notification-id"
+	printf '1\n' >"$gamma_work/state/brightness"
+	printf '6500\n' >"$gamma_work/state/temperature"
+	: >"$gamma_work/log"
+	: >"$gamma_work/notify"
+}
+
+gamma_reset
+gamma bright >/dev/null 2>&1
+check 'gammarelay: bright at 100% starts nothing' '' "$(cat "$GAMMA_STUB_LOG")"
+check 'gammarelay: bright at 100% leaves the daemon stopped' '1' "$(cat "$gamma_work/state/brightness")"
+expect_pass 'gammarelay: bright at 100% still shows the indicator' grep -qF 'Brightness 100% · 6500 K' "$gamma_work/notify"
+
+gamma_reset
+gamma dim >/dev/null 2>&1
+check 'gammarelay: dim starts the daemon' 'start' "$(cat "$GAMMA_STUB_LOG")"
+check 'gammarelay: dim lowers brightness' '0.98' "$(cat "$gamma_work/state/brightness")"
+expect_pass 'gammarelay: dim keeps the daemon running' test -e "$gamma_work/state/running"
+expect_pass 'gammarelay: indicator shows brightness and temperature' grep -qF 'Brightness 98% · 6500 K' "$gamma_work/notify"
+gamma bright >/dev/null 2>&1
+check 'gammarelay: bright back to max stops the daemon' '1' "$(grep -c '^pkill' "$GAMMA_STUB_LOG")"
+check 'gammarelay: brightness is back at 100%' '1' "$(cat "$gamma_work/state/brightness")"
+expect_fail 'gammarelay: daemon is stopped at max' test -e "$gamma_work/state/running"
+expect_pass 'gammarelay: second press replaces the notification' grep -qF -- '-r 1' "$gamma_work/notify"
+
+gamma_reset
+gamma cooler >/dev/null 2>&1
+check 'gammarelay: cooler at 6500 starts nothing' '' "$(cat "$GAMMA_STUB_LOG")"
+check 'gammarelay: cooler at 6500 keeps temperature' '6500' "$(cat "$gamma_work/state/temperature")"
+expect_pass 'gammarelay: cooler at 6500 shows the indicator' grep -qF 'Brightness 100% · 6500 K' "$gamma_work/notify"
+
+gamma_reset
+gamma dim >/dev/null 2>&1
+gamma cooler >/dev/null 2>&1
+check 'gammarelay: cooler at 6500 keeps a dimmed temperature' '6500' "$(cat "$gamma_work/state/temperature")"
+expect_pass 'gammarelay: cooler at 6500 keeps the dimmed daemon' test -e "$gamma_work/state/running"
+expect_pass 'gammarelay: cooler indicator keeps brightness and cap' grep -qF 'Brightness 98% · 6500 K' "$gamma_work/notify"
+
+gamma_reset
+gamma warmer >/dev/null 2>&1
+check 'gammarelay: warmer starts the daemon' '1' "$(grep -c '^start' "$GAMMA_STUB_LOG")"
+check 'gammarelay: warmer lowers temperature' '6400' "$(cat "$gamma_work/state/temperature")"
+expect_pass 'gammarelay: changed temperature keeps the daemon running' test -e "$gamma_work/state/running"
+expect_pass 'gammarelay: indicator shows the warmer temperature' grep -qF 'Brightness 100% · 6400 K' "$gamma_work/notify"
+gamma bright >/dev/null 2>&1
+expect_pass 'gammarelay: bright with changed temperature keeps the daemon' test -e "$gamma_work/state/running"
+gamma cooler >/dev/null 2>&1
+check 'gammarelay: cooling back to 6500 at 100% stops the daemon' '1' "$(grep -c '^pkill' "$GAMMA_STUB_LOG")"
+expect_fail 'gammarelay: daemon is stopped at default colour' test -e "$gamma_work/state/running"
+
+gamma_reset
+gamma_rc=0
+gamma bogus >/dev/null 2>&1 || gamma_rc=$?
+check 'gammarelay: invalid action exits 2' '2' "$gamma_rc"
+
 echo "== $passed passed, $failed failed =="
 [ "$failed" -eq 0 ]

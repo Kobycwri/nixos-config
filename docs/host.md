@@ -47,9 +47,9 @@ directly when disks or partitioning change. `nixos-generate-config
 - NVMe disk UUIDs for `/`, `/home` (`subvol=home`), `/nix` (`subvol=nix`) on
   Btrfs; `/boot` vfat (UUID `39D5-25C0`) with `fmask=0077,dmask=0077`.
 - initrd modules: `nvme`, `xhci_pci`, `ahci`, `usbhid`, `usb_storage`, `sd_mod`,
-  `sr_mod`; kernel module `kvm-amd`.
-- `hardware.cpu.amd.updateMicrocode = true` (on by default in nixpkgs; stated
-  because the errata matter for this CPU).
+  `sr_mod`.
+- `hardware.cpu.amd.updateMicrocode = true`: the option defaults to `false`; it
+  is enabled because the errata matter for this CPU.
 - NVMe disks use the `none` I/O scheduler to remove software scheduler
   overhead; other disks keep the kernel default.
 

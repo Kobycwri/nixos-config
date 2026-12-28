@@ -7,8 +7,7 @@
   localBuild,
   ...
 }: let
-  # Proton-CachyOS (chaotic input) and Proton-GE (nixpkgs). x86-64-v3 is used
-  # when available.
+  # Proton-CachyOS from the chaotic input; x86-64-v3 is used when available.
   protonCachyos = pkgs.proton-cachyos-bin_x86_64_v3 or pkgs.proton-cachyos-bin;
 
   # Local backports: PR #2638 (cursor size), PR #2442 (pointer speed),
@@ -28,7 +27,7 @@
 in {
   hardware.graphics.enable32Bit = true;
 
-  # Proton-CachyOS and Proton-GE use Wine's Wayland driver; XWayland stays on.
+  # Proton-CachyOS uses Wine's Wayland driver; XWayland stays on.
   environment.sessionVariables.PROTON_ENABLE_WAYLAND = "1";
 
   # The CachyOS kernel builds NTSync as a module with no autoload alias.
@@ -63,12 +62,10 @@ in {
     };
   };
 
-  home-manager.users.${config.primaryUser} = {pkgs, ...}: {
+  home-manager.users.${config.primaryUser} = _: {
     home.file = {
       ".local/share/Steam/compatibilitytools.d/Proton-CachyOS".source =
         protonCachyos.steamcompattool;
-      ".local/share/Steam/compatibilitytools.d/Proton-GE".source =
-        pkgs.proton-ge-bin.steamcompattool;
     };
 
     programs.mangohud = {

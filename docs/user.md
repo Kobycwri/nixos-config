@@ -69,7 +69,6 @@ To use another login on a new host, change `primaryUser` in
   marketplace on first launch and are not in `flake.lock`. Node is forced to
   Nix's Node (`node.path`, `node.npm_path`). Nix formatter is alejandra; Luau
   and Lua use stylua on save; `hl` is a global for both Lua servers.
-- **Graphics (`modules/apps/graphics.nix`)**: GIMP and Krita.
 - **CLI (`modules/apps/cli.nix`)**: fastfetch, nvtop, dust, fd, ripgrep (Yazi's
   `/` and `?` search), ouch-rar (`7zz` backs Yazi's archive preview/extract),
   android-tools, bat, lazygit and btop's config (`package = null`; btop comes
@@ -128,8 +127,8 @@ To use another login on a new host, change `primaryUser` in
 Each feature links its own scripts into `~/.scripts/<name>` from its
 `home-manager.users.${config.primaryUser}` block:
 
-- `modules/desktop/session.nix`: the screenshot, game-recorder and
-  `player-shift.sh` scripts.
+- `modules/desktop/session.nix`: the screenshot, game-recorder, gamma helper
+  and `player-shift.sh` scripts.
 - `modules/music/default.nix`: `blissify-sync.sh`, `music-common.sh`,
   `music-fetch.sh`, `music-retag.sh`.
 - `modules/apps/protonvpn.nix`: `protonvpn.sh`.

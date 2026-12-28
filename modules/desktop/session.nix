@@ -26,6 +26,7 @@
     ];
 
     home.file = {
+      ".scripts/gammarelay.sh".source = ./scripts/gammarelay.sh;
       ".scripts/gsr-clip.sh".source = ./scripts/gsr-clip.sh;
       ".scripts/gsr-common.sh".source = ./scripts/gsr-common.sh;
       ".scripts/gsr-toggle.sh".source = ./scripts/gsr-toggle.sh;

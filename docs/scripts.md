@@ -34,8 +34,8 @@ feature that links them: `modules/desktop/scripts/`, `modules/music/scripts/`,
   only; kept out of `check.sh` so a check never reloads the compositor).
 - Shebang rule: `#!/bin/sh` or `#!/usr/bin/env bash` only (`check.sh` rejects
   anything else, because `/bin/bash` does not exist on NixOS).
-- `modules/desktop/scripts/` holds: `gsr-clip.sh`, `gsr-common.sh`,
-  `gsr-toggle.sh`, `player-shift.sh`, `screenshot-common.sh`,
+- `modules/desktop/scripts/` holds: `gammarelay.sh`, `gsr-clip.sh`,
+  `gsr-common.sh`, `gsr-toggle.sh`, `player-shift.sh`, `screenshot-common.sh`,
   `screenshot-full.sh`, `screenshot-region-body.sh`, `screenshot-region.sh` and
   `screenshot-window.sh`.
 - `modules/music/scripts/` holds: `blissify-sync.sh`, `music-common.sh`,
@@ -74,6 +74,18 @@ is 30 s of 1080p60 HEVC (`-r 30`, saved whole by `gsr-clip.sh`), and it records
 every application's audio except MPD's "Music Player Daemon" stream, mixed with
 the default microphone; the saved-clip notification has a "Play in mpv"
 action. The capture settings and their reasons live in `gsr-common.sh`.
+
+## Gamma helper
+
+`gammarelay.sh` drives the software brightness (SUPER+F5/F6) and colour
+temperature (SUPER+SHIFT+F5/F6) keys. `wl-gammarelay-rs` is not autostarted:
+the script starts it on the first key that changes something (a brightness-up
+press at 100% does nothing), retries until the Wayland output is ready, and
+stops the daemon once brightness is back at 100% and temperature at 6500 K.
+Cooling is capped at 6500 K, so the screen never gets bluer than neutral, and
+a notification shows the current brightness and temperature after each press,
+replacing the previous one. The lock in `$XDG_RUNTIME_DIR` keeps repeated key
+presses in order.
 
 ## Network address toggle
 
@@ -115,5 +127,6 @@ see `docs/music.md` for the stack and `nixos-music` for the commands.
 then analyzes new paths). `modules/apps/scripts/protonvpn.sh` is the Proton VPN
 profile switcher described above. `modules/agents/scripts/llm.sh` is the local
 model launcher (`docs/agents.md`). `player-shift.sh` cycles media keys with a
-notification replaced on each press. `theclicker-toggle.sh` starts and stops
-the autoclicker (`docs/gaming.md`).
+notification replaced on each press; it ignores `playerctld` itself in the
+player count and names the active player from `playerctld`.
+`theclicker-toggle.sh` starts and stops the autoclicker (`docs/gaming.md`).
