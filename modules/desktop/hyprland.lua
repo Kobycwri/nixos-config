@@ -66,6 +66,10 @@ hl.config({
 		-- fullscreen browser, and every entry into and exit from scanout is a
 		-- mode switch the compositor has to absorb.
 		direct_scanout = 2,
+		-- The TV is a Samsung KU (8-bit panel, no wide colour gamut), so its
+		-- HDR mode only raises the backlight. Turn automatic HDR off: SDR video
+		-- stays SDR, and mpv tone-maps real HDR files to SDR.
+		cm_auto_hdr = 0,
 	},
 
 	misc = {
