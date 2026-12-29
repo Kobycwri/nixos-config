@@ -519,6 +519,23 @@
         "type": "github"
       }
     },
+    "roblox-launcher": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798544311,
+        "narHash": "sha256-ERvTfNAStPpyn0YQpwNE4oSGHutLphewl/lZP+EpCN8=",
+        "path": "/home/main/Projects/roblox-launcher",
+        "type": "path"
+      },
+      "original": {
+        "path": "/home/main/Projects/roblox-launcher",
+        "type": "path"
+      }
+    },
     "root": {
       "inputs": {
         "chaotic": "chaotic",
@@ -529,6 +546,7 @@
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs_2",
         "quadra": "quadra",
+        "roblox-launcher": "roblox-launcher",
         "sls-steam": "sls-steam",
         "stylix": "stylix",
         "yapfast": "yapfast"

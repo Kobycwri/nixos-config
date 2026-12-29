@@ -28,6 +28,11 @@ Everything else follows the root `nixpkgs`:
 - `nightcap-android` is a small source build that is cheap to rebuild, and its
   own pin added no paths the system did not already have.
 - `sls-steam` is a small local build that hooks Steam and follows the root pin.
+- `roblox-launcher` is the local GTK project in `~/Projects/roblox-launcher`
+  (`path:/home/main/Projects/roblox-launcher`), consumed as a flake input so its
+  source, flake and docs stay out of this repo. It follows the root `nixpkgs`;
+  after changing that project, update the lock with
+  `nix flake update roblox-launcher`.
 
 ASSella is not an input: it has no upstream flake or nixpkgs package.
 `modules/gaming/steam.nix` fetches and wraps its pinned release AppImage

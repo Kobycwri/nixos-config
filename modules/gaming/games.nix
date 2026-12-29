@@ -14,7 +14,7 @@
 
   nightcap = inputs.nightcap.packages.${system}.default;
   mocktail = localBuild pkgs inputs.nightcap-android.packages.${system}.default;
-  robloxLauncher = pkgs.callPackage ./roblox-launcher/package.nix {};
+  robloxLauncher = inputs.roblox-launcher.packages.${system}.default;
 
   # Nightcap's WebKitGTK helper can leave its web processes behind after it
   # exits (WebKit bug 333249). Run the real helper under a marker variable and
