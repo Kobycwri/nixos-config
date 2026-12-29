@@ -1,5 +1,6 @@
 # Non-Steam game launchers: Prism, Heroic, faugus-launcher, Quadra, both
-# Nightcap clients and osu!lazer; imports the shared Proton/game runtime base.
+# Nightcap clients, Roblox Launcher and osu!lazer; imports the shared
+# Proton/game runtime base.
 # Background: docs/gaming.md
 {
   config,
@@ -13,6 +14,7 @@
 
   nightcap = inputs.nightcap.packages.${system}.default;
   mocktail = localBuild pkgs inputs.nightcap-android.packages.${system}.default;
+  robloxLauncher = pkgs.callPackage ./roblox-launcher/package.nix {};
 
   # Nightcap's WebKitGTK helper can leave its web processes behind after it
   # exits (WebKit bug 333249). Run the real helper under a marker variable and
@@ -123,6 +125,10 @@ in {
   ];
 
   home-manager.users.${config.primaryUser} = _: {
+    # Native Roblox game browser that starts games in Nightcap.
+    # Background: docs/gaming.md.
+    home.packages = [robloxLauncher];
+
     xdg.mimeApps = {
       enable = true;
       defaultApplications = {

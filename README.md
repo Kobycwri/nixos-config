@@ -93,7 +93,7 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | host hardware, filesystems, network, peripherals, NVIDIA | [docs/host.md](docs/host.md) |
 | core modules, boot, networking, nushell, elevation, services | [docs/core.md](docs/core.md) |
 | audio, stylix, Hyprland, session tools, Noctalia | [docs/desktop.md](docs/desktop.md) |
-| Steam, Proton, SLSsteam, ASSella, Fleasion, GameMode, autoclicker, Amethyst | [docs/gaming.md](docs/gaming.md) |
+| Steam, Proton, SLSsteam, ASSella, Fleasion, GameMode, autoclicker, Amethyst, Roblox Launcher | [docs/gaming.md](docs/gaming.md) |
 | MPD, beets, scrobbling, blissify, retagging | [docs/music.md](docs/music.md) |
 | freebuff sandbox, nix-index, local LLM | [docs/agents.md](docs/agents.md) |
 | host user, base profile, apps, browsers, Proton VPN, coding, script linking | [docs/user.md](docs/user.md) |
@@ -103,7 +103,8 @@ What lives where: `modules/core` (Nix settings, boot, locale, networking, shell
 + nushell, users, base user profile); `modules/hardware/nvidia.nix`;
 `modules/desktop` (audio, themes/stylix, Hyprland + `hyprland.lua`, session
 tools, Noctalia); `modules/gaming` (base Proton/GameMode/gamescope/MangoHud,
-Steam + ASSella, launchers, autoclicker, Amethyst, Fleasion); `modules/agents` (freebuff,
+Steam + ASSella, launchers, Roblox Launcher, autoclicker, Amethyst, Fleasion);
+`modules/agents` (freebuff,
 nix-index, local LLM); `modules/apps` (browsers, Proton VPN, coding, graphics, CLI tools,
 yapfast); `modules/music` (MPD/beets/blissify); `modules/services` (keyrings,
 GC). Packages this repo compiles locally opt into mold and a 32 KiB tcache during
