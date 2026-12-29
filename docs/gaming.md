@@ -42,8 +42,8 @@ profile files. `base.nix` is the shared Proton/game runtime; `steam.nix` and
 ## Launchers and tools
 
 The non-Steam launchers (Prism, Heroic, faugus-launcher, Quadra, both Nightcap
-clients and osu!lazer) live in `modules/gaming/games.nix`; ASSella is in
-`steam.nix`.
+clients, Roblox Launcher and osu!lazer) live in `modules/gaming/games.nix`;
+ASSella is in `steam.nix`.
 
 - ASSella, the maintained fork of ACCELA, has no flake or nixpkgs package:
   fetch its pinned release AppImage and wrap it in an FHS like the old
@@ -59,6 +59,15 @@ clients and osu!lazer) live in `modules/gaming/games.nix`; ASSella is in
 - Both Nightcap editions: the Mac client keeps state under `~/.config/nightcap`
   and `~/.local/share/nightcap`; the Android one (binary `mocktail`) uses
   `~/.config/mocktail` and `~/.local/share/mocktail`, so they coexist.
+- Roblox Launcher is its own flake project at `~/Projects/roblox-launcher`
+  (`path:/home/main/Projects/roblox-launcher` input). `games.nix` installs
+  `inputs.roblox-launcher.packages.<system>.default` into the user profile; the
+  native GTK4/libadwaita app signs in with the browser cookie and starts games
+  in Nightcap. Features, API endpoints, storage paths and limits live in the
+  project's `README.md`; its agent rules are in `AGENTS.md`. Undo: drop the
+  `roblox-launcher` input from `flake.nix`, the `robloxLauncher` binding and
+  `home.packages` entry in `games.nix`, and the state under
+  `~/.config/roblox-launcher` and `~/.cache/roblox-launcher`.
 - Both clients show their sign-in and browser windows through a short-lived
   WebKitGTK helper (`nightcap_webview_helper` / `mocktail_webview_helper`).
   Destroying a GTK4 web view leaves its web process running (WebKit bug 333249;

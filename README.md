@@ -103,7 +103,8 @@ What lives where: `modules/core` (Nix settings, boot, locale, networking, shell
 + nushell, users, base user profile); `modules/hardware/nvidia.nix`;
 `modules/desktop` (audio, themes/stylix, Hyprland + `hyprland.lua`, session
 tools, Noctalia); `modules/gaming` (base Proton/GameMode/gamescope/MangoHud,
-Steam + ASSella, launchers, autoclicker, Amethyst, Fleasion); `modules/agents` (freebuff,
+Steam + ASSella, launchers, autoclicker, Amethyst, Fleasion);
+`modules/agents` (freebuff,
 nix-index, local LLM); `modules/apps` (browsers, Proton VPN, coding, CLI tools, kari,
 yapfast); `modules/music` (MPD/beets/blissify); `modules/services` (keyrings,
 GC). Packages this repo compiles locally opt into mold and a 32 KiB tcache during
@@ -115,8 +116,10 @@ All inputs are pinned in `flake.lock`. Only two keep their own `nixpkgs`:
 `chaotic` (its cache is built against its own nixpkgs, which keeps the CachyOS
 kernel and Proton off local compiles) and `yapfast` (no cache and a large Rust
 tree). Everything else follows the root `nixpkgs`: `home-manager`, `stylix`,
-`llm-agents`, `nix-index-database`, `quadra`, `nightcap`, `nightcap-android` and
-`sls-steam`. ASSella is not an input: `modules/gaming/steam.nix` fetches and wraps its
+`llm-agents`, `nix-index-database`, `quadra`, `nightcap`, `nightcap-android`,
+`sls-steam` and `roblox-launcher`. `roblox-launcher` is the local project at
+`~/Projects/roblox-launcher` (`path:/home/main/Projects/roblox-launcher`).
+ASSella is not an input: `modules/gaming/steam.nix` fetches and wraps its
 pinned release AppImage directly. Fleasion is not an input either:
 `modules/gaming/fleasion.nix` fetches its pinned Linux release binary directly.
 Kari is handled the same way in `modules/apps/kari.nix`.
