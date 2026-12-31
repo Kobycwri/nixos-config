@@ -60,8 +60,10 @@ ASSella is in `steam.nix`.
   and `~/.local/share/nightcap`; the Android one (binary `mocktail`) uses
   `~/.config/mocktail` and `~/.local/share/mocktail`, so they coexist.
 - Roblox Launcher is its own flake project at `~/Projects/roblox-launcher`
-  (`path:/home/main/Projects/roblox-launcher` input). `games.nix` installs
-  `inputs.roblox-launcher.packages.<system>.default` into the user profile; the
+  (local git input `git+file:///home/main/Projects/roblox-launcher?ref=main`;
+  commit there, then run `nix flake update roblox-launcher` here). `games.nix`
+  installs `inputs.roblox-launcher.packages.<system>.default` into the user
+  profile; the
   native GTK4/libadwaita app signs in with the browser cookie and starts games
   in Nightcap. Features, API endpoints, storage paths and limits live in the
   project's `README.md`; its agent rules are in `AGENTS.md`. Undo: drop the

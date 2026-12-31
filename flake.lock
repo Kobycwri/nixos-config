@@ -526,14 +526,18 @@
         ]
       },
       "locked": {
-        "lastModified": 1798544311,
-        "narHash": "sha256-ERvTfNAStPpyn0YQpwNE4oSGHutLphewl/lZP+EpCN8=",
-        "path": "/home/main/Projects/roblox-launcher",
-        "type": "path"
+        "lastModified": 1798563733,
+        "narHash": "sha256-uZDB559qUTVA1hTcUh2yCnDLw7hWV80k61BwibmEeyo=",
+        "ref": "main",
+        "rev": "1a25e3ca2a7d73832fa6dda863005b670fe57eb9",
+        "revCount": 5,
+        "type": "git",
+        "url": "file:///home/main/Projects/roblox-launcher"
       },
       "original": {
-        "path": "/home/main/Projects/roblox-launcher",
-        "type": "path"
+        "ref": "main",
+        "type": "git",
+        "url": "file:///home/main/Projects/roblox-launcher"
       }
     },
     "root": {
