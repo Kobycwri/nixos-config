@@ -5,7 +5,7 @@
 #
 # scripts/check.sh proves the config evaluates and builds; scripts/check-session.sh
 # proves Hyprland accepts it. Neither can tell you that /etc/shells was updated,
-# that the Noctalia or media units actually started, that a credential file kept
+# that the desktop or media units actually started, that a credential file kept
 # its 0600 mode, or that no unit failed on boot -- and those are exactly the
 # things that were checked by hand after every switch.
 #
@@ -50,21 +50,6 @@ if systemctl --user show-environment >/dev/null 2>&1; then
 	user_manager=1
 fi
 
-# Noctalia keeps a single-instance lock, so a copy started by Hyprland's old
-# `exec` (before it became a unit) makes the unit exit 1 with "already running".
-# That is a stale session, not a broken unit, and only a relogin fixes it. The
-# process is the home-manager wrapper, so comm reads ".noctalia-wrapped"
-# (truncated to 15 bytes), not "noctalia".
-noctalia_running() {
-	local comm
-	for comm in /proc/[0-9]*/comm; do
-		case $(cat "$comm" 2>/dev/null) in
-		*noctalia*) return 0 ;;
-		esac
-	done
-	return 1
-}
-
 echo "== login shell =="
 login_user=$(id -un)
 user_shell=$(getent passwd "$login_user" | cut -d: -f7)
@@ -89,7 +74,7 @@ fi
 
 echo "== user units =="
 # A failed user unit is the other half of `systemctl --failed`, which only looks
-# at system units; a broken scrobbler or noctalia would otherwise stay silent
+# at system units; a broken scrobbler or desktop unit would otherwise stay silent
 # until someone opened a status page by hand.
 if [ "$user_manager" -eq 0 ]; then
 	skip "systemctl --user --failed" "no systemd user manager for this user"
@@ -147,15 +132,17 @@ for cred in \
 	fi
 done
 
-echo "== noctalia =="
+echo "== desktop units =="
 if [ "$user_manager" -eq 0 ]; then
-	skip "noctalia.service" "no systemd user manager for this user"
-elif state=$(systemctl --user is-active noctalia 2>/dev/null) && [ "$state" = active ]; then
-	pass "noctalia.service is active"
-elif noctalia_running; then
-	skip "noctalia.service" "a noctalia from before the switch holds the instance lock; relogin to hand it to the unit"
+	skip "desktop units" "no systemd user manager for this user"
 else
-	fail "noctalia.service is ${state:-unknown} (systemctl --user status noctalia)"
+	for unit in waybar side-peek mako wallpaper polkit-gnome hypridle now-playing cliphist cliphist-images; do
+		if state=$(systemctl --user is-active "$unit" 2>/dev/null) && [ "$state" = active ]; then
+			pass "$unit.service is active"
+		else
+			fail "$unit.service is ${state:-unknown} (systemctl --user status $unit)"
+		fi
+	done
 fi
 
 echo "== Hyprland config =="

@@ -1,0 +1,65 @@
+--- a/crates/yapfast-iced/src/shell.rs
++++ b/crates/yapfast-iced/src/shell.rs
+@@ -653,12 +653,17 @@
+             } else {
+                 window::set_mode(id, window::Mode::Windowed)
+             };
+-            return Task::batch([
+-                shown,
+-                window::minimize(id, false),
+-                window::gain_focus(id),
+-                self.activate(id, token),
+-            ]);
++            // On Hyprland a tokenless focus goes through hyprctl below;
++            // winit's gain_focus would leave the window marked urgent.
++            let focus = if token.is_none()
++                && cfg!(target_os = "linux")
++                && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
++            {
++                self.activate(id, None)
++            } else {
++                Task::batch([window::gain_focus(id), self.activate(id, token)])
++            };
++            return Task::batch([shown, window::minimize(id, false), focus]);
+         }
+         self.shell.transparent = self.see_through().on();
+         let (id, opened) = window::open(self.window_settings());
+@@ -840,6 +845,38 @@
+                 desktop::desktop().activate(window, &token);
+             })
+             .discard(),
++            None if cfg!(target_os = "linux")
++                && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() =>
++            {
++                let app_id = desktop::desktop().app_id();
++                let selector = format!("class:^{}$", app_id.replace('.', "\\."));
++                window::run(id, move |window| {
++                    use window::raw_window_handle::RawDisplayHandle;
++                    if !window.display_handle().is_ok_and(|display| {
++                        matches!(display.as_raw(), RawDisplayHandle::Wayland(_))
++                    }) {
++                        return;
++                    }
++                    // Waybar gives the tray click no xdg-activation token,
++                    // and Hyprland refuses an untrusted token. winit's
++                    // gain_focus would leave the window marked urgent, so
++                    // focus our own window with hyprctl instead, retrying
++                    // while a new window is still mapping.
++                    std::thread::spawn(move || {
++                        for attempt in 0..10 {
++                            let _ = std::process::Command::new("hyprctl")
++                                .args(["dispatch", "focuswindow", &selector])
++                                .stdout(std::process::Stdio::null())
++                                .stderr(std::process::Stdio::null())
++                                .status();
++                            if attempt < 9 {
++                                std::thread::sleep(std::time::Duration::from_millis(100));
++                            }
++                        }
++                    });
++                })
++                .discard()
++            }
+             None if cfg!(target_os = "linux") => window::run(id, |window| {
+                 use window::raw_window_handle::RawDisplayHandle;
+                 window

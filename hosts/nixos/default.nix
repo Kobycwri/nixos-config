@@ -18,11 +18,11 @@
     # Hardware support
     ../../modules/hardware/nvidia.nix
 
-    # Desktop: audio, Hyprland (also imports themes and session tools) and
-    # Noctalia
+    # Desktop: audio, Hyprland (also imports themes and session tools) and the
+    # shell parts (bar, notifications, launcher, lock, idle, wallpaper)
     ../../modules/desktop/audio.nix
     ../../modules/desktop/hyprland.nix
-    ../../modules/desktop/noctalia.nix
+    ../../modules/desktop/shell.nix
 
     # Gaming: Steam and the launchers (both import the shared gaming base),
     # autoclicker, Amethyst and Fleasion

@@ -12,7 +12,7 @@
   home-manager.users.${config.primaryUser} = {config, ...}: {
     home.file.".scripts/protonvpn.sh".source = ./scripts/protonvpn.sh;
 
-    # App launcher entry: opens Noctalia's dmenu picker (protonvpn.sh switch).
+    # App launcher entry: opens the profile picker (protonvpn.sh switch).
     xdg.desktopEntries.protonvpn = {
       name = "Proton VPN";
       comment = "Choose a Proton VPN profile and connect";
@@ -21,15 +21,6 @@
       terminal = false;
       categories = ["Network"];
       settings.Keywords = "vpn;proton;wireguard;tunnel;switch;connect;disconnect;";
-    };
-
-    # `/vpn` provider: lists the profiles; choosing one connects to it.
-    programs.noctalia.settings.shell.launcher.dmenu.entry.vpn = {
-      label = "Proton VPN";
-      command = "${config.home.homeDirectory}/.scripts/protonvpn.sh list";
-      exec = "${config.home.homeDirectory}/.scripts/protonvpn.sh connect {selection}";
-      prefix = "vpn";
-      glyph = "shield";
     };
   };
 }

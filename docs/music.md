@@ -79,7 +79,24 @@ the journal.
   mpd-mpris logs the lost connection and exits with status 0, so
   `Restart=on-failure` leaves it down until the next login;
   `mpd-mpris.Service.Restart = "always"` restarts it and it reconnects when
-  MPD is back.
+  MPD is back. It also writes the current cover to a temporary file and exposes
+  it as `mpris:artUrl` (`file://...`), which `now-playing.sh` writes (decoded)
+  into `$XDG_RUNTIME_DIR/now-playing/art` for the side peek; `music-note.png` is
+  the fallback.
+- MPD side peek, bar label and song-change toast: `now-playing.service`
+  (`modules/desktop/session.nix`) runs `modules/desktop/scripts/now-playing.sh`,
+  which follows MPD only (`playerctl --player=mpd`), writes status, title,
+  artist, album, cover and the `bar.json` used by the bar's `custom/mpris`
+  label,   sends one replaced compact 300 px wide top-centre mako toast below the bar
+  per new playing track (up to 104 px high) with a 48 px cover, an 11 pt bold
+  title and 11 pt `artist — album`, with no countdown bar or time label
+  (styled by the `app-name="Now playing"` criteria in `shell.nix`), and
+  signals the wrapped Waybar process. The
+  right-edge `side-peek.service` calls `side-peek.sh` on pointer enter/leave to
+  show the state as the `app-name=Peek` cover card; the bar label and the card
+  are MPD-only, so video players never put art or a title there. Pause/resume
+  updates the bar but sends no toast; a stop clears the state and lets a replay
+  notify again. Videos never produce this toast.
 - beets (`programs.beets`): `beet import` copies downloads into the library MPD
   serves and rewrites tags, so ListenBrainz and Last.fm map listens instead of
   showing unmatched. `plugins` replaces beets' default list (which is

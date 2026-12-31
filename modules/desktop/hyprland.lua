@@ -7,7 +7,6 @@
 -- 5 keybinds, 6 window/layer rules.
 
 local mainMod = "SUPER"
-local ipc = "noctalia msg "
 
 -- The one output every rule below names. modules/desktop/scripts/gsr-common.sh records
 -- this same screen (a shell script cannot read a Lua local), so changing
@@ -76,8 +75,11 @@ hl.config({
 		disable_hyprland_logo = true,
 		disable_splash_rendering = true,
 		-- Do not load Hyprland's bundled wallpapers (0 and 1 both disable
-		-- them); Noctalia draws the desktop background here.
+		-- them); wbg draws the desktop background here.
 		force_default_wallpaper = 0,
+		-- Tray icons and other apps activate windows through xdg-activation;
+		-- without this Hyprland marks the window urgent instead of focusing it.
+		focus_on_activate = true,
 	},
 
 	-- Do not open Hyprland's update-news or donation popups.
@@ -95,7 +97,7 @@ hl.config({
 	},
 })
 
--- 3. Workspaces (persistent, named with Nerd Font glyphs for Noctalia tooltips)
+-- 3. Workspaces (persistent, named with Nerd Font glyphs; the top bar shows the numbers)
 local workspace_names = {
 	"", -- 1 web (globe)
 	"", -- 2 code (code)
@@ -124,18 +126,17 @@ local function apply_workspace_names()
 	end
 end
 
--- 4. Autostart (the polkit agent, muting the mic). Noctalia is not here: it is the idle daemon and the lock screen
--- (modules/desktop/noctalia.nix), so a systemd user unit starts it and restarts
--- it if it dies; its IPC is how the keybinds below drive it. The Foot server
--- also runs as a systemd user unit started by the session target
--- (modules/desktop/session.nix); the terminal keybinds below use footclient to
--- open windows in it. hyprpolkitagent
--- answers polkit prompts for GUI apps (partition tools, some Flatpak/Steam
--- actions) and is a small wrapper around the package's libexec binary; see
--- modules/desktop/session.nix. Terminal commands prompt in the terminal instead:
--- systemd tools (run0, the sudo shim, systemctl, ...) through the pkttyagent
--- wrapper in that file, and pkexec through the patched package in
--- modules/core/users.nix.
+-- 4. Autostart (muting the mic). The top bar, side peek, notifications, lock,
+-- idle timer, wallpaper and polkit agent are systemd user units from
+-- modules/desktop/shell.nix and modules/desktop/hyprland.nix, so they start
+-- after the compositor and not here; the keybinds below call their programs
+-- directly. The Foot server also runs as a systemd user unit started by the
+-- session target (modules/desktop/session.nix); the terminal keybinds below use
+-- footclient to open windows in it. polkit-gnome answers polkit prompts for GUI
+-- apps (partition tools, some Flatpak/Steam actions). Terminal commands prompt
+-- in the terminal instead: systemd tools (run0, the sudo shim, systemctl, ...)
+-- through the pkttyagent wrapper in modules/core/home.nix, and pkexec through
+-- the patched package in modules/core/users.nix.
 --
 -- Hyprland fixes the X11 root cursor only when XWayland starts, so a reload
 -- leaves an old cursor in place. Chromium-based Steam also reads the cursor
@@ -160,7 +161,6 @@ hl.on("config.reloaded", fix_xwayland_cursor)
 hl.on("config.reloaded", apply_workspace_names)
 hl.on("hyprland.start", function()
 	fix_xwayland_cursor()
-	hl.exec_cmd("hyprpolkitagent")
 	hl.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ 1")
 end)
 
@@ -176,8 +176,12 @@ hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
 -- ALT + F maximises: the window fills the screen and keeps the gaps and
 -- border. Hyprland has no separate maximize action; it is fullscreen mode 1.
 hl.bind("ALT + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
--- Noctalia owns the lock surface; a second request while locked is a no-op.
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(ipc .. "session lock"))
+-- hyprlock owns the lock surface; pidof keeps a second request from starting
+-- a second locker. --grace 3 matches the old 3 s passwordless window.
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("pidof hyprlock || hyprlock --grace 3"))
+-- Session menu: lock, suspend, log out, reboot or power off (SUPER+S was the
+-- old control centre key).
+hl.bind(mainMod .. " + S", hl.dsp.exec_cmd("$HOME/.scripts/power-menu.sh"))
 
 -- Focus (Arrows)
 hl.bind(mainMod .. " + Left", hl.dsp.focus({ direction = "l" }))
@@ -218,6 +222,8 @@ hl.bind(mainMod .. " + grave", hl.dsp.workspace.toggle_special("scratchpad"))
 hl.bind(mainMod .. " + SHIFT + grave", hl.dsp.window.move({ workspace = "special:scratchpad" }))
 
 -- Tools & Screenshots
+-- Clipboard history picker; SUPER+V already toggles a floating window.
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd("$HOME/.scripts/clipboard-history.sh"))
 hl.bind(mainMod .. " + Insert", hl.dsp.exec_cmd("wl-paste -t image/png | swappy -f -"))
 hl.bind("Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-region.sh"))
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("$HOME/.scripts/screenshot-window.sh"))
@@ -231,21 +237,24 @@ hl.bind(mainMod .. " + F10", hl.dsp.exec_cmd("$HOME/.scripts/gsr-clip.sh"))
 
 -- Keyboard equivalent of the push-to-talk toggle. Not `locked` either, so a
 -- passer-by cannot unmute the microphone on the lock screen.
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("$HOME/.scripts/volume.sh mic-mute"))
 
 -- Media Keys (Playback)
 -- The note key opens the terminal player; the playback keys below stay on
 -- playerctl so pressing play never starts a second player. SUPER+M is the
 -- keyboard-only equivalent. This keyboard sends XF86Tools for that key, not
--- the XF86AudioMedia / XF86Music most keyboards use.
+-- the XF86AudioMedia / XF86Music most keyboards use. Each playback key also
+-- shows the remaining time for the active video or song; SUPER+I shows it
+-- without changing playback.
 hl.bind("XF86Tools", hl.dsp.exec_cmd("footclient -e rmpc"))
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("footclient -e rmpc"))
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("$HOME/.scripts/media-osd.sh"))
 
-hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
-hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true })
-hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("$HOME/.scripts/media-osd.sh play-pause"), { locked = true })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd("$HOME/.scripts/media-osd.sh play-pause"), { locked = true })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd("$HOME/.scripts/media-osd.sh next"), { locked = true })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("$HOME/.scripts/media-osd.sh previous"), { locked = true })
+hl.bind("XF86AudioStop", hl.dsp.exec_cmd("$HOME/.scripts/media-osd.sh stop"), { locked = true })
 
 -- Switch which player the plain media keys control. playerctld keeps the
 -- order; shift/unshift move to the next/previous controllable player. The
@@ -254,41 +263,46 @@ hl.bind("XF86AudioStop", hl.dsp.exec_cmd("playerctl stop"), { locked = true })
 hl.bind(mainMod .. " + XF86AudioNext", hl.dsp.exec_cmd("$HOME/.scripts/player-shift.sh shift"), { locked = true })
 hl.bind(mainMod .. " + XF86AudioPrev", hl.dsp.exec_cmd("$HOME/.scripts/player-shift.sh unshift"), { locked = true })
 
--- Noctalia UI & Hardware Controls
-hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd(ipc .. "panel-toggle launcher"))
-hl.bind(mainMod .. " + S", hl.dsp.exec_cmd(ipc .. "panel-toggle control-center"))
-hl.bind(mainMod .. " + comma", hl.dsp.exec_cmd(ipc .. "settings-toggle"))
-hl.bind("ALT + Tab", hl.dsp.exec_cmd(ipc .. "window-switcher hold"))
-hl.bind("ALT + SHIFT + Tab", hl.dsp.exec_cmd(ipc .. "window-switcher hold reverse"))
+-- Launcher and hardware keys. volume.sh shows a small mako volume or
+-- microphone OSD; the screen is a TV with no hardware backlight, so the
+-- brightness keys use gammarelay.sh like SUPER+F5/F6.
+hl.bind(mainMod .. " + Space", hl.dsp.exec_cmd("fuzzel"))
+-- Toggle mako's do-not-disturb mode; the top bar bell shows the state and does
+-- the same on click. Signal Waybar 9 so the bell updates without polling.
+hl.bind(
+	mainMod .. " + N",
+	hl.dsp.exec_cmd("makoctl mode -t do-not-disturb && (pkill -RTMIN+9 -x .waybar-wrapped || pkill -RTMIN+9 -x waybar || true)")
+)
 
--- Volume and brightness stay available on the lock screen and repeat while
--- held. Mute is locked but not repeating, or holding it would toggle rapidly.
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd(ipc .. "volume-up"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd(ipc .. "volume-down"), { locked = true, repeating = true })
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd(ipc .. "volume-mute"), { locked = true })
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(ipc .. "brightness-up"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(ipc .. "brightness-down"), { locked = true, repeating = true })
+-- Volume stays available on the lock screen and repeats while held. Mute is
+-- locked but not repeating, or holding it would toggle rapidly.
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("$HOME/.scripts/volume.sh up"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("$HOME/.scripts/volume.sh down"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("$HOME/.scripts/volume.sh mute"), { locked = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("$HOME/.scripts/gammarelay.sh bright"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("$HOME/.scripts/gammarelay.sh dim"), { locked = true, repeating = true })
 
 -- Microphone mute and gain follow the push-to-talk rule: not `locked`, so a
--- passer-by cannot unmute the microphone on the lock screen.
+-- passer-by cannot unmute the microphone on the lock screen. volume.sh shows
+-- the microphone OSD with the same bar as the speaker OSD.
 hl.bind(
 	mainMod .. " + XF86AudioMute",
-	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
+	hl.dsp.exec_cmd("$HOME/.scripts/volume.sh mic-mute")
 )
 hl.bind(
 	mainMod .. " + XF86AudioRaiseVolume",
-	hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%+"),
+	hl.dsp.exec_cmd("$HOME/.scripts/volume.sh mic-up"),
 	{ repeating = true }
 )
 hl.bind(
 	mainMod .. " + XF86AudioLowerVolume",
-	hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 5%-"),
+	hl.dsp.exec_cmd("$HOME/.scripts/volume.sh mic-down"),
 	{ repeating = true }
 )
 
 -- Software brightness and colour temperature via wl-gammarelay-rs; the
 -- script starts the daemon on demand, caps colour temperature at 6500 K,
--- shows the current values in a notification, and stops it once both are
+-- shows the current values with a brightness bar, and stops it once both are
 -- back at default (100% brightness, 6500 K).
 hl.bind(
 	mainMod .. " + F5",
@@ -371,27 +385,19 @@ hl.window_rule({
 	suppress_event = "fullscreen",
 })
 
--- hyprpolkitagent's password dialog is a floating window with app class
--- "hyprpolkitagent". With the default input.follow_mouse = 1, moving the cursor
+-- polkit-gnome's password dialog is a floating window with app class
+-- "polkit-gnome-authentication-agent-1". With the default input.follow_mouse = 1, moving the cursor
 -- onto another window refocuses that window, so the password would go to the
 -- window behind the prompt. stay_focused holds keyboard focus on the dialog
 -- while it is visible; closing or cancelling it releases focus. Float and
 -- centre it as well, since the class alone does not guarantee a float hint.
 hl.window_rule({
-	match = { class = "^hyprpolkitagent$" },
+	match = { class = "^(polkit-gnome|polkit-gnome-authentication-agent-1)$" },
 	stay_focused = true,
 	float = true,
 	center = true,
 	fullscreen_state = "0 0",
 	suppress_event = "fullscreen",
-})
-
-hl.window_rule({
-	match = { class = "^dev\\.noctalia\\.Noctalia$" },
-	float = true,
-	center = true,
-	size = "monitor_w*0.5625 monitor_h*0.85",
-	fullscreen_state = "0 0",
 })
 
 -- Faugus Launcher is a floating launcher; keep it floating.

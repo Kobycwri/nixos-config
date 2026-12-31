@@ -59,6 +59,9 @@ ASSella is in `steam.nix`.
 - Both Nightcap editions: the Mac client keeps state under `~/.config/nightcap`
   and `~/.local/share/nightcap`; the Android one (binary `mocktail`) uses
   `~/.config/mocktail` and `~/.local/share/mocktail`, so they coexist.
+  `games.nix` rewrites their desktop entries to `Name=Nightcap (Mac)` and
+  `Name=Nightcap (Android)` (the Studio entry stays `Nightcap Studio`) so
+  Fuzzel can tell the launchers apart.
 - Roblox Launcher is its own flake project at `~/Projects/roblox-launcher`
   (`path:/home/main/Projects/roblox-launcher` input). `games.nix` installs
   `inputs.roblox-launcher.packages.<system>.default` into the user profile; the

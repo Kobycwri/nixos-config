@@ -2,7 +2,7 @@
 # Software brightness (SUPER+F5/F6) and colour temperature (SUPER+SHIFT+F5/F6).
 # The daemon starts on the first key that changes something and stops once
 # brightness is back at 100% and temperature at 6500 K. Cooling is capped at
-# 6500 K, and a notification shows the current brightness and temperature.
+# 6500 K, and a notification shows both values with a bar for the brightness.
 set -euo pipefail
 
 case ${1:-} in
@@ -28,7 +28,7 @@ flock 9
 service=rs.wl-gammarelay
 object=/
 interface=rs.wl.gammarelay
-id_file="$XDG_RUNTIME_DIR/gammarelay.notification-id"
+id_file="$XDG_RUNTIME_DIR/osd.notification-id"
 
 running() {
 	busctl --user -- get-property "$service" "$object" "$interface" Brightness >/dev/null 2>&1
@@ -48,15 +48,19 @@ stop_daemon() {
 }
 
 notify() {
-	local body=$1 id='' last_id=''
-	local args=(-a "Display" -p)
+	local text=$1 value=${2:-} id='' last_id=''
+	local args=(-a OSD -p)
+	# mako draws the freedesktop `value` hint (0-100) as a progress bar.
+	if [[ -n $value ]]; then
+		args+=(-h "int:value:$value")
+	fi
 	if [[ -r $id_file ]]; then
 		read -r last_id <"$id_file" || last_id=
 	fi
 	if [[ $last_id =~ ^[1-9][0-9]*$ ]]; then
 		args+=(-r "$last_id")
 	fi
-	id=$(notify-send "${args[@]}" "Brightness and colour" "$body" 2>/dev/null || true)
+	id=$(notify-send "${args[@]}" "$text" 2>/dev/null || true)
 	if [[ $id =~ ^[0-9]+$ ]]; then
 		printf '%s\n' "$id" >"$id_file" 2>/dev/null || true
 	fi
@@ -65,7 +69,7 @@ notify() {
 show_state() {
 	local percent
 	percent=$(awk -v b="$brightness" 'BEGIN { printf "%d", b * 100 + 0.5 }')
-	notify "Brightness ${percent}% · ${temperature} K"
+	notify "Brightness ${percent}% · ${temperature} K" "$percent"
 }
 
 started=0

@@ -1,0 +1,400 @@
+diff --git a/config.c b/config.c
+index 817f7e9..ae135aa 100644
+--- a/config.c
++++ b/config.c
+@@ -110,6 +110,7 @@ void init_default_style(struct mako_style *style) {
+ 	style->actions = true;
+ 	style->default_timeout = 0;
+ 	style->ignore_timeout = false;
++	style->pause_on_hover = false;
+ 
+ 	style->colors.background = 0x285577FF;
+ 	style->colors.text = 0xFFFFFFFF;
+@@ -311,6 +312,11 @@ bool apply_style(struct mako_style *target, const struct mako_style *style) {
+ 		target->spec.ignore_timeout = true;
+ 	}
+ 
++	if (style->spec.pause_on_hover) {
++		target->pause_on_hover = style->pause_on_hover;
++		target->spec.pause_on_hover = true;
++	}
++
+ 	if (style->spec.colors.background) {
+ 		target->colors.background = style->colors.background;
+ 		target->spec.colors.background = true;
+@@ -642,6 +648,9 @@ static bool apply_style_option(struct mako_style *style, const char *name,
+ 	} else if (strcmp(name, "ignore-timeout") == 0) {
+ 		return spec->ignore_timeout =
+ 			parse_boolean(value, &style->ignore_timeout);
++	} else if (strcmp(name, "pause-on-hover") == 0) {
++		return spec->pause_on_hover =
++			parse_boolean(value, &style->pause_on_hover);
+ 	} else if (strcmp(name, "group-by") == 0) {
+ 		return spec->group_criteria_spec =
+ 			parse_criteria_spec(value, &style->group_criteria_spec);
+diff --git a/dbus/xdg.c b/dbus/xdg.c
+index 1f91431..b808293 100644
+--- a/dbus/xdg.c
++++ b/dbus/xdg.c
+@@ -90,6 +90,47 @@ static void handle_notification_timer(void *data) {
+ 	set_dirty(surface);
+ }
+ 
++static void handle_notification_countdown(void *data) {
++	struct mako_notification *notif = data;
++	notif->timeout_timer = NULL;
++	if (notif->timer == NULL) {
++		return;
++	}
++	if (notif->surface != NULL) {
++		set_dirty(notif->surface);
++	}
++	notif->timeout_timer = add_event_loop_timer(&notif->state->event_loop, 1000,
++		handle_notification_countdown, notif);
++}
++
++void notification_pause_timeout(struct mako_notification *notif) {
++	if (!notif->style.pause_on_hover || notif->timeout_paused ||
++			notif->timer == NULL) {
++		return;
++	}
++	notif->timeout_remaining_ms = (int)notification_remaining_ms(notif);
++	destroy_timer(notif->timer);
++	notif->timer = NULL;
++	destroy_timer(notif->timeout_timer);
++	notif->timeout_timer = NULL;
++	notif->timeout_paused = true;
++}
++
++void notification_resume_timeout(struct mako_notification *notif) {
++	if (!notif->timeout_paused) {
++		return;
++	}
++	notif->timeout_paused = false;
++	int delay = notif->timeout_remaining_ms > 0 ?
++		notif->timeout_remaining_ms : 1;
++	notif->timer = add_event_loop_timer(&notif->state->event_loop, delay,
++		handle_notification_timer, notif);
++	if (strstr(notif->style.format, "%r") != NULL) {
++		notif->timeout_timer = add_event_loop_timer(&notif->state->event_loop, 1000,
++			handle_notification_countdown, notif);
++	}
++}
++
+ static int handle_notify(sd_bus_message *msg, void *data,
+ 		sd_bus_error *ret_error) {
+ 	struct mako_state *state = data;
+@@ -404,8 +445,14 @@ static int handle_notify(sd_bus_message *msg, void *data,
+ 	}
+ 
+ 	if (expire_timeout > 0) {
++		notif->timeout_total = expire_timeout;
++		notif->timeout_remaining_ms = expire_timeout;
+ 		notif->timer = add_event_loop_timer(&state->event_loop, expire_timeout,
+ 			handle_notification_timer, notif);
++		if (strstr(notif->style.format, "%r") != NULL) {
++			notif->timeout_timer = add_event_loop_timer(&state->event_loop, 1000,
++				handle_notification_countdown, notif);
++		}
+ 	}
+ 
+ 	if (notif->style.icons) {
+diff --git a/include/config.h b/include/config.h
+index 4876989..f132aaa 100644
+--- a/include/config.h
++++ b/include/config.h
+@@ -40,7 +40,7 @@ enum mako_icon_location {
+ // structs are also mirrored.
+ struct mako_style_spec {
+ 	bool width, height, outer_margin, margin, padding, border_size, border_radius, font,
+-		markup, format, text_alignment, actions, default_timeout, ignore_timeout,
++		markup, format, text_alignment, actions, default_timeout, ignore_timeout, pause_on_hover,
+ 		icons, max_icon_size, icon_path, icon_border_radius, group_criteria_spec, invisible, history,
+ 		icon_location, max_visible, layer, output, anchor;
+ 	struct {
+@@ -77,6 +77,7 @@ struct mako_style {
+ 	bool actions;
+ 	int default_timeout; // in ms
+ 	bool ignore_timeout;
++	bool pause_on_hover;
+ 
+ 	struct {
+ 		uint32_t background;
+diff --git a/include/notification.h b/include/notification.h
+index 48c96f7..f909f91 100644
+--- a/include/notification.h
++++ b/include/notification.h
+@@ -44,10 +44,15 @@ struct mako_notification {
+ 	char *desktop_entry;
+ 	char *tag;
+ 	int32_t progress;
++	int timeout_total;
++	int timeout_remaining_ms;
++	bool timeout_paused;
++	bool hovered;
+ 	struct mako_image_data *image_data;
+ 
+ 	struct mako_hotspot hotspot;
+ 	struct mako_timer *timer;
++	struct mako_timer *timeout_timer;
+ };
+ 
+ struct mako_action {
+@@ -93,6 +98,9 @@ void close_all_notifications(struct mako_state *state,
+ 	enum mako_notification_close_reason reason, bool add_to_history);
+ char *format_hidden_text(char variable, bool *markup, void *data);
+ char *format_notif_text(char variable, bool *markup, void *data);
++long long notification_remaining_ms(struct mako_notification *notif);
++void notification_pause_timeout(struct mako_notification *notif);
++void notification_resume_timeout(struct mako_notification *notif);
+ size_t format_text(const char *format, char *buf, mako_format_func_t func, void *data);
+ struct mako_notification *get_notification(struct mako_state *state, uint32_t id);
+ struct mako_notification *get_tagged_notification(struct mako_state *state, const char *tag, const char *app_name);
+diff --git a/notification.c b/notification.c
+index b556c1d..101adf7 100644
+--- a/notification.c
++++ b/notification.c
+@@ -4,6 +4,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <sys/wait.h>
++#include <time.h>
+ #include <unistd.h>
+ 
+ #include <pango/pangocairo.h>
+@@ -38,10 +39,17 @@ void reset_notification(struct mako_notification *notif) {
+ 
+ 	notif->urgency = MAKO_NOTIFICATION_URGENCY_UNKNOWN;
+ 	notif->progress = -1;
++	notif->timeout_total = 0;
++	notif->timeout_remaining_ms = 0;
++	notif->timeout_paused = false;
++	notif->hovered = false;
+ 
+ 	destroy_timer(notif->timer);
+ 	notif->timer = NULL;
+ 
++	destroy_timer(notif->timeout_timer);
++	notif->timeout_timer = NULL;
++
+ 	free(notif->app_name);
+ 	free(notif->app_icon);
+ 	free(notif->summary);
+@@ -131,6 +139,9 @@ void close_notification(struct mako_notification *notif,
+ 	destroy_timer(notif->timer);
+ 	notif->timer = NULL;
+ 
++	destroy_timer(notif->timeout_timer);
++	notif->timeout_timer = NULL;
++
+ 	if (add_to_history) {
+ 		notif->surface = NULL;
+ 		wl_list_insert(&state->history, &notif->link);
+@@ -270,6 +281,21 @@ char *format_hidden_text(char variable, bool *markup, void *data) {
+ 	return NULL;
+ }
+ 
++long long notification_remaining_ms(struct mako_notification *notif) {
++	if (notif->timeout_paused) {
++		return notif->timeout_remaining_ms;
++	}
++	if (notif->timer == NULL) {
++		return 0;
++	}
++	struct timespec now;
++	clock_gettime(CLOCK_MONOTONIC, &now);
++	long long remaining_ms =
++		(long long)(notif->timer->at.tv_sec - now.tv_sec) * 1000 +
++		(notif->timer->at.tv_nsec - now.tv_nsec) / 1000000;
++	return remaining_ms > 0 ? remaining_ms : 0;
++}
++
+ char *format_notif_text(char variable, bool *markup, void *data) {
+ 	struct mako_notification *notif = data;
+ 	switch (variable) {
+@@ -284,6 +310,19 @@ char *format_notif_text(char variable, bool *markup, void *data) {
+ 		return strdup(notif->body);
+ 	case 'g':
+ 		return mako_asprintf("%d", notif->group_count);
++	case 'r': {
++		if (notif->timeout_total <= 0 ||
++				(notif->timer == NULL && !notif->timeout_paused)) {
++			return strdup("");
++		}
++		long long remaining_ms = notification_remaining_ms(notif);
++		if (remaining_ms < 0) {
++			remaining_ms = 0;
++		}
++		long long secs = (remaining_ms + 999) / 1000;
++		*markup = true;
++		return mako_asprintf("<small>%llds left</small>", secs);
++	}
+ 	}
+ 	return NULL;
+ }
+diff --git a/render.c b/render.c
+index 8fed6d8..c537a96 100644
+--- a/render.c
++++ b/render.c
+@@ -1,4 +1,5 @@
+ #include <stdlib.h>
++#include <string.h>
+ #include <cairo/cairo.h>
+ #include <pango/pangocairo.h>
+ 
+@@ -98,7 +99,7 @@ static void set_font_options(cairo_t *cairo, struct mako_surface *surface) {
+ 
+ static int render_notification(cairo_t *cairo, struct mako_state *state, struct mako_surface *surface,
+ 		struct mako_style *style, const char *text, struct mako_icon *icon, int offset_y, int scale,
+-		struct mako_hotspot *hotspot, int progress) {
++		struct mako_hotspot *hotspot, int progress, bool progress_from_right) {
+ 	int border_size = 2 * style->border_size;
+ 	int padding_height = style->padding.top + style->padding.bottom;
+ 	int padding_width = style->padding.left + style->padding.right;
+@@ -236,12 +237,17 @@ static int render_notification(cairo_t *cairo, struct mako_state *state, struct
+ 	// it to the rounded rectangle we drew for the background. We also inset it
+ 	// a bit further so that 0 and 100 percent are aligned to the inside edge
+ 	// of the border and we can actually see the whole range.
+-	int progress_width =
+-		(notif_background_width - style->border_size) * progress / 100;
++	int progress_area_width =
++		notif_background_width - style->border_size;
++	int progress_width = progress_area_width * progress / 100;
+ 	if (progress_width < 0) {
+ 		progress_width = 0;
+-	} else if (progress_width > notif_background_width) {
+-		progress_width = notif_background_width - style->border_size;
++	} else if (progress_width > progress_area_width) {
++		progress_width = progress_area_width;
++	}
++	double progress_x = offset_x + style->border_size;
++	if (progress_from_right) {
++		progress_x += progress_area_width - progress_width;
+ 	}
+ 
+ 	cairo_save(cairo);
+@@ -249,7 +255,7 @@ static int render_notification(cairo_t *cairo, struct mako_state *state, struct
+ 	cairo_set_operator(cairo, style->colors.progress.operator);
+ 	set_source_u32(cairo, style->colors.progress.value);
+ 	set_rounded_rectangle(cairo,
+-			offset_x + style->border_size,
++			progress_x,
+ 			offset_y + style->border_size,
+ 			progress_width,
+ 			notif_height - style->border_size,
+@@ -310,7 +316,11 @@ static int render_notification(cairo_t *cairo, struct mako_state *state, struct
+ 	}
+ 
+ 	if (icon_vertical) {
+-		text_x = (notif_width - text_width - border_size) / 2;
++		/* The layout aligns text inside the full box; shifting it by its own
++		 * width as well pushes centre/right text off centre. */
++		if (style->text_alignment == PANGO_ALIGN_LEFT) {
++			text_x = (notif_width - text_width - border_size) / 2;
++		}
+ 	} else {
+ 		text_y = (notif_height - text_height - border_size) / 2;
+ 	}
+@@ -416,9 +426,26 @@ void render(struct mako_surface *surface, struct pool_buffer *buffer, int scale,
+ 		}
+ 
+ 		struct mako_icon *icon = (style->icons) ? notif->icon : NULL;
++		int progress = notif->progress;
++		bool progress_from_right = false;
++		if (strstr(style->format, "%r") != NULL &&
++				notif->timeout_total > 0 &&
++				(notif->timer != NULL || notif->timeout_paused)) {
++			long long remaining_ms = notification_remaining_ms(notif);
++			if (remaining_ms < 0) {
++				remaining_ms = 0;
++			}
++			progress = (int)(remaining_ms * 100 / notif->timeout_total);
++			if (progress < 0) {
++				progress = 0;
++			} else if (progress > 100) {
++				progress = 100;
++			}
++			progress_from_right = true;
++		}
+ 		int notif_height = render_notification(
+ 			cairo, state, surface, style, text, icon, total_height, scale,
+-			&notif->hotspot, notif->progress);
++			&notif->hotspot, progress, progress_from_right);
+ 		free(text);
+ 
+ 		int notif_width =
+@@ -470,7 +497,7 @@ void render(struct mako_surface *surface, struct pool_buffer *buffer, int scale,
+ 			format_text(style->format, text, format_hidden_text, &data);
+ 
+ 			int hidden_height = render_notification(
+-				cairo, state, surface, style, text, NULL, total_height, scale, NULL, 0);
++				cairo, state, surface, style, text, NULL, total_height, scale, NULL, 0, false);
+ 			free(text);
+ 
+ 			total_height += hidden_height;
+diff --git a/types.c b/types.c
+index 3ff3d88..d0ae4c5 100644
+--- a/types.c
++++ b/types.c
+@@ -13,7 +13,7 @@
+ #include "types.h"
+ 
+ 
+-const char VALID_FORMAT_SPECIFIERS[] = "%asbhtgi";
++const char VALID_FORMAT_SPECIFIERS[] = "%asbhtgir";
+ 
+ 
+ bool parse_boolean(const char *string, bool *out) {
+diff --git a/wayland.c b/wayland.c
+index 6dd9185..96d1573 100644
+--- a/wayland.c
++++ b/wayland.c
+@@ -102,6 +102,22 @@ static struct mako_surface *get_surface(struct mako_state *state,
+ 	return NULL;
+ }
+ 
++static void update_pointer_hover(struct mako_state *state,
++		struct mako_surface *surface, int32_t x, int32_t y) {
++	struct mako_notification *notif;
++	wl_list_for_each(notif, &state->notifications, link) {
++		bool over = surface != NULL && notif->surface == surface &&
++			hotspot_at(&notif->hotspot, x, y);
++		if (over && !notif->hovered) {
++			notif->hovered = true;
++			notification_pause_timeout(notif);
++		} else if (!over && notif->hovered) {
++			notif->hovered = false;
++			notification_resume_timeout(notif);
++		}
++	}
++}
++
+ static void touch_handle_motion(void *data, struct wl_touch *wl_touch,
+ 		uint32_t time, int32_t id,
+ 		wl_fixed_t surface_x, wl_fixed_t surface_y) {
+@@ -201,6 +217,8 @@ static void pointer_handle_enter(void *data, struct wl_pointer *wl_pointer,
+ 	seat->pointer.x = wl_fixed_to_int(surface_x);
+ 	seat->pointer.y = wl_fixed_to_int(surface_y);
+ 	seat->pointer.surface = get_surface(state, wl_surface);
++	update_pointer_hover(state, seat->pointer.surface,
++		seat->pointer.x, seat->pointer.y);
+ 
+ 	int scale = 1;
+ 
+@@ -234,6 +252,7 @@ static void pointer_handle_enter(void *data, struct wl_pointer *wl_pointer,
+ static void pointer_handle_leave(void *data, struct wl_pointer *wl_pointer,
+ 		uint32_t serial, struct wl_surface *wl_surface) {
+ 	struct mako_seat *seat = data;
++	update_pointer_hover(seat->state, NULL, 0, 0);
+ 	seat->pointer.surface = NULL;
+ }
+ 
+@@ -242,6 +261,8 @@ static void pointer_handle_motion(void *data, struct wl_pointer *wl_pointer,
+ 	struct mako_seat *seat = data;
+ 	seat->pointer.x = wl_fixed_to_int(surface_x);
+ 	seat->pointer.y = wl_fixed_to_int(surface_y);
++	update_pointer_hover(seat->state, seat->pointer.surface,
++		seat->pointer.x, seat->pointer.y);
+ }
+ 
+ static void pointer_handle_button(void *data, struct wl_pointer *wl_pointer,

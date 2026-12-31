@@ -29,7 +29,9 @@ nixos-rebuild --elevate=run0 switch --flake .#nixos
 
 `post-switch.sh` reports the login shell against `/etc/shells`, failed system
 and user units, `mpd`/`mpd-mpris`/`playerctld`/the two scrobblers/the blissify
-timer, the 0600 modes of the three credential files, `noctalia.service`, `hyprctl configerrors`, a
+timer, the 0600 modes of the three credential files, the desktop units
+(`waybar`, `side-peek`, `mako`, `wallpaper`, `polkit-gnome`, `hypridle`,
+`now-playing`, `cliphist`, `cliphist-images`), `hyprctl configerrors`, a
 warning when the loaded NVIDIA kernel module differs from the current system's
 (reboot needed), a bounded `journalctl -b -p err` digest, and the package diff
 against the previous generation. Items it cannot check (no Hyprland session, no
@@ -52,9 +54,21 @@ hundreds of paths. What matters is a *named* package you expected appearing as
   aside as `*.bak` when the module took those files over; `home.backupFileExtension`
   is `"backup"` now, so a colliding real file is moved to `*.backup` instead of
   aborting activation. An OLD session keeps the old shell until it is restarted.
-- **Noctalia**: `systemctl --user status noctalia` is `active (running)` and it
-  survives `systemctl --user restart noctalia`; the bar and the lock screen come
-  back without a relogin.
+- **Desktop shell parts**: `systemctl --user status waybar side-peek mako
+  wallpaper polkit-gnome hypridle now-playing cliphist cliphist-images` are
+  `active (running)` and survive a restart; the top bar and side peek strip come
+  back without a relogin. Pressing SUPER+L shows hyprlock and unlocks the
+  session. The Waybar top bar (highlighted workspaces, now-playing label,
+  clock, VPN, CPU/RAM click notifications, volume, larger DND bell, tray with
+  context menus), the
+  right-edge hover card showing the MPD cover/title/artist, the compact
+  top-centre MPD song-change toast with cover, SUPER+S session
+  menu, clipboard history (SUPER+SHIFT+V), speaker and microphone volume-key
+  OSD, media-key remaining-time OSD (SUPER+I shows it), tray-click focus
+  (Yapfast should switch to its workspace without turning urgent/red) and the
+  polkit-gnome prompt are session-only: check them by eye or key after the
+  switch. The old `hyprpolkitagent` from a pre-switch session is stopped by
+  `polkit-gnome.service` before it starts.
 - **Hyprland**: `hyprctl configerrors` is silent after
   `./scripts/check-session.sh` — a Lua edit is only applied by a reload.
 - **Keybinds**: a script that is not executable, or a misspelled `hl.*` call,

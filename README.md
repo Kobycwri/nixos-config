@@ -39,7 +39,7 @@ flake.nix                     inputs, nixosConfigurations.nixos, repo tooling
   login name is never written in a shared module, so the same file follows
   whichever user the host declares.
 - **The recipe is the import list in `hosts/nixos/default.nix`.** Each line is a
-  feature you can drop or add: audio, Hyprland, Noctalia, Steam, games,
+  feature you can drop or add: audio, Hyprland, shell parts, Steam, games,
   freebuff, the local LLM, browsers, coding, music, and so on. Hyprland imports
   its theme and session tools; Steam and games import the shared gaming base.
 - **`docs/`** holds the long background, history and incident notes that used
@@ -56,11 +56,12 @@ modules/
                        and the base user profile (home.nix)
   hardware/            nvidia.nix (GPU drivers)
   desktop/             audio, themes + stylix, Hyprland (+ hyprland.lua), session
-                       tools and scripts/, Noctalia
+                       tools and scripts/, shell parts (bar, notifications,
+                       launcher, lock, idle, wallpaper, clipboard history)
   gaming/              base (Proton, GameMode, gamescope, MangoHud), steam, games,
                        autoclicker + scripts/, amethyst, fleasion
   agents/              freebuff (+ box/filter), nix-index, llm + scripts/
-  apps/                browsers, protonvpn + scripts/, coding, cli, kari, yapfast (+ patch)
+  apps/                browsers, protonvpn + scripts/, coding, cli, kari, yapfast (+ patches)
   music/               MPD/beets/blissify + scripts/ and patch
   services/            gc, keyrings
 docs/                  background notes (user, host, core, desktop, gaming, music,
@@ -79,7 +80,7 @@ scripts/measure.sh     union closure size of packages, for sizing a removal
 scripts/nix-eval.sh    nix eval that can see untracked files
 scripts/pty-run.sh     run an interactive program with a pty, for checking it
 scripts/post-switch.sh read-only smoke test of the state a switch should produce (host only)
-scripts/test-scripts.sh  pure-logic, stub-driven music flows and static-list tests (tag cleaners, PNG, shares, notify watcher, worktree helper; run by check.sh)
+scripts/test-scripts.sh  pure-logic, stub-driven music and desktop flows and static-list tests (tag cleaners, PNG, shares, notify watcher, worktree helper; run by check.sh)
 scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 .githooks/pre-commit   fast lint of staged files (opt in per clone)
 .github/workflows/     CI: the fast half of check.sh on every push and PR
@@ -92,17 +93,17 @@ scripts/untracked.sh   intent-to-add helpers shared by check.sh and nix-eval.sh
 | flake inputs, local builds, checks, devShells | [docs/flake.md](docs/flake.md) |
 | host hardware, filesystems, network, peripherals, NVIDIA | [docs/host.md](docs/host.md) |
 | core modules, boot, networking, nushell, elevation, services | [docs/core.md](docs/core.md) |
-| audio, stylix, Hyprland, session tools, Noctalia | [docs/desktop.md](docs/desktop.md) |
+| audio, stylix, Hyprland, session tools, shell parts | [docs/desktop.md](docs/desktop.md) |
 | Steam, Proton, SLSsteam, ASSella, Fleasion, GameMode, autoclicker, Amethyst | [docs/gaming.md](docs/gaming.md) |
 | MPD, beets, scrobbling, blissify, retagging | [docs/music.md](docs/music.md) |
 | freebuff sandbox, nix-index, local LLM | [docs/agents.md](docs/agents.md) |
 | host user, base profile, apps, browsers, Proton VPN, coding, script linking | [docs/user.md](docs/user.md) |
-| helper scripts (screenshots, recorder, IP toggle, Proton VPN) | [docs/scripts.md](docs/scripts.md) |
+| helper scripts (screenshots, recorder, desktop pickers/toasts, IP toggle, Proton VPN) | [docs/scripts.md](docs/scripts.md) |
 
 What lives where: `modules/core` (Nix settings, boot, locale, networking, shell
 + nushell, users, base user profile); `modules/hardware/nvidia.nix`;
 `modules/desktop` (audio, themes/stylix, Hyprland + `hyprland.lua`, session
-tools, Noctalia); `modules/gaming` (base Proton/GameMode/gamescope/MangoHud,
+tools, shell parts); `modules/gaming` (base Proton/GameMode/gamescope/MangoHud,
 Steam + ASSella, launchers, autoclicker, Amethyst, Fleasion);
 `modules/agents` (freebuff,
 nix-index, local LLM); `modules/apps` (browsers, Proton VPN, coding, CLI tools, kari,
@@ -154,9 +155,12 @@ and refuses to run if it is missing or malformed.
   even though `check.sh` intent-adds it for its own run) and `chmod +x` it (the
   store keeps the source mode; `scripts/check.sh` fails without it), then
   reference it by absolute path.
-  - `modules/desktop/scripts/`: `gammarelay.sh`, `gsr-clip.sh`, `gsr-common.sh`,
-    `gsr-toggle.sh`, `player-shift.sh`, `screenshot-common.sh`, `screenshot-full.sh`,
-    `screenshot-region-body.sh`, `screenshot-region.sh`, `screenshot-window.sh`.
+  - `modules/desktop/scripts/`: `bar-status.sh`, `clipboard-history.sh`,
+    `gammarelay.sh`, `gsr-clip.sh`, `gsr-common.sh`, `gsr-toggle.sh`,
+    `media-osd.sh`, `music-note.png`, `now-playing.sh`, `player-shift.sh`,
+    `power-menu.sh`, `screenshot-common.sh`, `screenshot-full.sh`,
+    `screenshot-region-body.sh`, `screenshot-region.sh`,
+    `screenshot-window.sh`, `side-peek.sh`, `volume.sh`.
   - `modules/music/scripts/`: `blissify-sync.sh`, `music-common.sh`,
     `music-fetch.sh`, `music-retag.sh`.
   - `modules/apps/scripts/protonvpn.sh`, `modules/agents/scripts/llm.sh`,
@@ -257,8 +261,8 @@ nix develop --command shfmt -w .
 # consistency, formatting, evaluation, the checks (lint, shellcheck, shellformat,
 # workflows, lua) and the dry-build (--fast stops before the dry-build). --ci
 # skips the lua check, as GitHub Actions does. Marks untracked
-# .nix/.sh/.lua/.yaml/.c files intent-to-add first, since Nix ignores them
-# otherwise, and removes the marks it created on exit (content another agent
+# .nix/.sh/.lua/.yaml/.c/.patch/.png files intent-to-add first, since
+# Nix ignores them otherwise, and removes the marks it created on exit (content another agent
 # staged for the same path is left alone). Holds an exclusive lock in the
 # worktree's git directory while it runs and warns if the tree changed
 # underneath it. Prints a summary of
@@ -279,7 +283,7 @@ nix run .#check             # from inside the repository
 
 # Read-only check of what a switch should have produced: login shell vs
 # /etc/shells, failed system and user units, the media units, credential file
-# modes, noctalia.service, hyprctl configerrors, an NVIDIA kernel-module
+# modes, the desktop units, hyprctl configerrors, an NVIDIA kernel-module
 # version warning, a bounded journal digest, and the package diff against the
 # previous generation (host only; exits 2 when there is no system bus)
 ./scripts/post-switch.sh

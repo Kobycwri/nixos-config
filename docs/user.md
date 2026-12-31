@@ -43,12 +43,13 @@ To use another login on a new host, change `primaryUser` in
   with "would be clobbered".
 - `home.stateVersion = "26.05"`.
 - `home.backupFileExtension = "backup"`: move an existing real file to
-  `<name>.backup` before linking a managed file instead of aborting activation.
-  Apps such as Noctalia rewrite their config, so a switch can hit a collision.
+  `<name>.backup` before linking a managed file instead of aborting activation,
+  so an app that rewrites its config cannot stop a switch.
 - The `pkttyagent` wrapper drops `--fallback` so systemd tools prompt in the
   terminal (see `docs/core.md`).
-- `stylix.targets.river.enable = false` and the MangoHud font override live in
-  the user block of `modules/desktop/stylix.nix`.
+- The user block of `modules/desktop/stylix.nix` disables the `river`, `waybar`
+  and Qt targets and the MangoHud font override; the top-level Qt target is off
+  too because no Qt app remains.
 
 ## Apps
 
@@ -81,11 +82,18 @@ To use another login on a new host, change `primaryUser` in
   installed. Run `kari` from a terminal. `kari -u` cannot write to the
   read-only store; bump `version` and `hash` in the module instead.
 - **yapfast (`modules/apps/yapfast.nix`)**: patched locally with
-  `yapfast-notifications.patch`. It gives no desktop notification while its
-  window is focused, so a message in another conversation only makes a sound;
-  the patch shows the notification unless that conversation is being read, as
-  the sound already does. It uses `localBuild` (mold + 32 KiB tcache; upstream
-  builds bundled AWS-LC with cmake).
+  `yapfast-notifications.patch` and `yapfast-hyprland-focus.patch`.
+  `yapfast-notifications.patch` shows a desktop notification unless its window
+  is focused and that conversation is being read, so another conversation still
+  notifies while the window is focused. `yapfast-hyprland-focus.patch` fixes
+  the tray icon opening Yapfast on Hyprland: Waybar sends no xdg-activation
+  token, Hyprland refuses an untrusted one, and winit's `gain_focus` on an
+  existing window leaves it marked urgent (red). The patch skips `gain_focus`
+  for a tokenless open on Hyprland and runs `hyprctl dispatch focuswindow
+  class:^io\.github\.yapfast\.Yapfast$`, retrying up to ten times (100 ms apart)
+  while a new window maps; other Wayland compositors keep `gain_focus` and the
+  attention request. It uses `localBuild` (mold + 32 KiB tcache; upstream builds
+  bundled AWS-LC with cmake).
 - **Proton VPN (`modules/apps/protonvpn.nix`)**: a `wg-quick` WireGuard tunnel
   named `proton` that reads `/etc/wireguard/proton.conf` and does not
   autostart, so boot does not fail before the file exists. Profiles are Proton
@@ -99,12 +107,14 @@ To use another login on a new host, change `primaryUser` in
   not installed (it needs NetworkManager and a Python daemon; 686 MiB closure).
   `wireguard-tools` adds 111 MiB and uses the kernel's WireGuard.
 
-  Launcher integration is built in: the **Proton VPN** app entry opens
-  Noctalia's picker (`noctalia dmenu`) to choose a profile, and typing `/vpn`
-  in the launcher lists the profiles plus `disconnect` while connected (the
-  dmenu provider in the module runs `protonvpn.sh list` and `connect`). From a
-  terminal, `~/.scripts/protonvpn.sh connect <name>`, `disconnect`, `status`
-  and `switch` do the same; root actions raise a polkit prompt through `run0`.
+  Launcher integration is built in: the **Proton VPN** app entry opens the
+  picker (`fuzzel --dmenu`) to choose a profile, plus `disconnect` while
+  connected. The top bar's VPN indicator (fed by `bar-status.sh`) shows the
+  active profile or `VPN off` and opens the same picker on click. From a
+  terminal,
+  `~/.scripts/protonvpn.sh connect <name>`,
+  `disconnect`, `status` and `switch` do the same; root actions raise a polkit
+  prompt through `run0`.
 
   One-time setup: sign in at https://account.protonvpn.com/downloads, open
   **WireGuard configuration**, pick a server (on the free plan, pick one of
@@ -134,8 +144,9 @@ To use another login on a new host, change `primaryUser` in
 Each feature links its own scripts into `~/.scripts/<name>` from its
 `home-manager.users.${config.primaryUser}` block:
 
-- `modules/desktop/session.nix`: the screenshot, game-recorder, gamma helper
-  and `player-shift.sh` scripts.
+- `modules/desktop/session.nix`: the desktop and bar helper scripts
+  (`volume.sh`, `media-osd.sh`, `bar-status.sh`, `side-peek.sh`,
+  `now-playing.sh`, `player-shift.sh`, screenshots, recorder and gamma helper).
 - `modules/music/default.nix`: `blissify-sync.sh`, `music-common.sh`,
   `music-fetch.sh`, `music-retag.sh`.
 - `modules/apps/protonvpn.nix`: `protonvpn.sh`.

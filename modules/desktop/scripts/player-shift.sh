@@ -10,8 +10,7 @@
 # Each press replaces the previous toast by reusing its notification ID, so
 # repeated presses leave one notification instead of a stack. When MPRIS
 # reports `mpris:artUrl`, the icon is the current track's cover or video
-# thumbnail; Noctalia reads it from the image-path hint, which keeps the
-# artwork untinted (app_icon would be tinted by colorize_icons).
+# thumbnail, passed as the image-path hint that mako draws untinted.
 set -euo pipefail
 
 case ${1:-} in

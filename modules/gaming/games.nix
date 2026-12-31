@@ -89,6 +89,11 @@
     postBuild = ''
       rm "$out/bin/nightcap"
       install -m755 ${nightcapCli}/bin/nightcap "$out/bin/nightcap"
+      # Fuzzel shows only Name; tell the two Nightcap clients apart.
+      desktop="$out/share/applications/io.github.CoderDayton.nightcap-mac.desktop"
+      rm "$desktop"
+      sed 's/^Name=Nightcap$/Name=Nightcap (Mac)/' \
+        ${nightcap}/share/applications/io.github.CoderDayton.nightcap-mac.desktop >"$desktop"
     '';
   };
 
@@ -102,10 +107,13 @@
     postBuild = ''
       rm "$out/bin/mocktail"
       install -m755 ${mocktailCli}/bin/mocktail "$out/bin/mocktail"
-      # mocktail's desktop entry stores the package path; point it at this wrapper.
+      # mocktail's desktop entry stores the package path; point it at this
+      # wrapper and give it a name Fuzzel can tell apart from the Mac client.
       desktop="$out/share/applications/io.github.CoderDayton.nightcap.desktop"
       rm "$desktop"
-      sed "s|${mocktail}|$out|g" ${mocktail}/share/applications/io.github.CoderDayton.nightcap.desktop >"$desktop"
+      sed -e "s|${mocktail}|$out|g" \
+        -e 's/^Name=Nightcap$/Name=Nightcap (Android)/' \
+        ${mocktail}/share/applications/io.github.CoderDayton.nightcap.desktop >"$desktop"
     '';
   };
 in {
