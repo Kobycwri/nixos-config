@@ -15,10 +15,10 @@ png_complete() {
 
 # Replace the clipboard with empty text when a capture starts, so a quick paste
 # cannot send the previous screenshot. wl-copy --clear is not used: it sets a
-# null selection, and Noctalia's clipboard service treats that as its source
-# closing and restores the previous clipboard from its backup. A live
-# empty-text selection offers no image and is never restored. A failed clear is
-# non-fatal: the final wl-copy replaces the clipboard or reports the failure.
+# null selection, which a clipboard history can treat as a closed source and
+# restore from its backup. A live empty-text selection offers no image and is
+# never restored. A failed clear is non-fatal: the final wl-copy replaces the
+# clipboard or reports the failure.
 screenshot_clear_clipboard() {
 	printf '' | wl-copy -t text/plain >/dev/null 2>&1 || true
 }

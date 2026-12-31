@@ -12,6 +12,8 @@
     polarity = "dark";
     # Vendored palette: a path literal avoids import-from-derivation on CI.
     base16Scheme = ./rose-pine.yaml;
+    # Wallpaper for wbg and hyprlock (the old shell's default image).
+    image = ./wallpaper.png;
 
     cursor = {
       package = pkgs.catppuccin-cursors.mochaMauve;
@@ -26,8 +28,10 @@
       light = "rose-pine-dawn";
     };
 
-    # Explicit so Qt theming does not depend on stylix auto-enable.
-    targets.qt.enable = true;
+    # Quickshell was the only Qt app. Keep Stylix's Qt target off so qt5ct,
+    # qt6ct and Kvantum stay out of the profile; turn it back on here and in
+    # the home block if a Qt app needs the theme.
+    targets.qt.enable = false;
 
     fonts = {
       monospace = {
@@ -57,14 +61,27 @@
   };
 
   home-manager.users.${config.primaryUser} = _: {
-    # Stylix's river target still defines the pre-rename
-    # wayland.windowManager.river.settings option, which current home-manager
-    # only provides as a renamed alias; river is not used here.
-    stylix.targets.river.enable = false;
+    stylix.targets = {
+      # wbg draws the wallpaper; stop the stylix Hyprland target auto-enabling
+      # hyprpaper and the hyprpaper target itself.
+      hyprland.hyprpaper.enable = false;
+      hyprpaper.enable = false;
 
-    # Keep stylix from stretching MangoHud's font; the gaming base uses real
-    # pixel sizes.
-    stylix.targets.mangohud.fonts.enable = false;
+      # Stylix's river target still defines the pre-rename
+      # wayland.windowManager.river.settings option, which current home-manager
+      # only provides as a renamed alias; river is not used here.
+      river.enable = false;
+
+      # Keep stylix from stretching MangoHud's font; the gaming base uses real
+      # pixel sizes.
+      mangohud.fonts.enable = false;
+
+      # The Waybar CSS lives in shell.nix; disabling the target stops stylix
+      # from replacing it.
+      waybar.enable = false;
+      # Match the top-level Qt target: no Qt apps remain.
+      qt.enable = false;
+    };
 
     # Stable home paths for apps that save a font file path; each link follows
     # its font package on a switch instead of saving a /nix/store path.

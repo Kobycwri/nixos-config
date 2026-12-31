@@ -155,7 +155,7 @@ block of the same file:
   ...) start `pkttyagent --fallback`, which loses to the GUI agent and opens a
   window. The `pkttyagent` wrapper in `modules/core/home.nix` drops
   `--fallback`, so the prompt stays on the terminal. It only starts with a
-  controlling terminal, so GUI-launched prompts still use `hyprpolkitagent`.
+  controlling terminal, so GUI-launched prompts still use `polkit-gnome`.
 
 ## Services
 

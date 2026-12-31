@@ -7,7 +7,7 @@ Background moved out of `hosts/nixos/*.nix` and `modules/hardware/*.nix`.
 `default.nix` is the recipe. It imports the machine files (`hardware.nix`,
 `filesystems.nix`, `network.nix`, `peripherals.nix`), the host user
 (`user.nix`), the chosen feature modules from `modules/` (core, NVIDIA, audio,
-Hyprland, Noctalia, gaming, agents, music, apps, services) and
+Hyprland, shell parts, gaming, agents, music, apps, services) and
 `home-manager.nix`. Each feature line can be dropped or added on its own;
 Hyprland imports its theme and session tools, and Steam and games import the
 shared gaming base.

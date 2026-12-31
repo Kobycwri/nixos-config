@@ -31,17 +31,32 @@
     pkgs,
     ...
   }: {
-    # Hyprland creates hyprland-session.target; user units (Noctalia) must
-    # start after the compositor, not just after login.
+    # Hyprland creates hyprland-session.target; user units (waybar, side-peek,
+    # mako, wallpaper, hypridle, polkit-gnome) must start after the compositor.
     wayland.systemd.target = "hyprland-session.target";
 
-    # The GUI polkit agent autostarted by hyprland.lua; the package only ships
-    # libexec/hyprpolkitagent, so a wrapper gives it a plain command.
-    home.packages = [
-      (pkgs.writeShellScriptBin "hyprpolkitagent" ''
-        exec ${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent
-      '')
-    ];
+    # polkit-gnome is the GUI agent for prompts without a terminal; it runs as
+    # a unit like the shell parts instead of being spawned by hyprland.lua.
+    home.packages = [pkgs.polkit_gnome];
+
+    systemd.user.services.polkit-gnome = {
+      Unit = {
+        Description = "Polkit GNOME authentication agent";
+        PartOf = [config.wayland.systemd.target];
+        After = [config.wayland.systemd.target];
+        ConditionEnvironment = "WAYLAND_DISPLAY";
+      };
+      Service = {
+        # A session started before the switch still runs the old
+        # hyprpolkitagent, which blocks the new agent; stop it first so a live
+        # switch needs no relogin.
+        ExecStartPre = "-${pkgs.procps}/bin/pkill -x hyprpolkitagent";
+        ExecStart = "${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1";
+        Restart = "always";
+        RestartSec = "2s";
+      };
+      Install.WantedBy = [config.wayland.systemd.target];
+    };
 
     wayland.windowManager.hyprland = {
       enable = true;
@@ -50,7 +65,7 @@
       portalPackage = null;
       configType = "lua";
 
-      # Variables for apps Noctalia launches as systemd user services.
+      # Variables for apps launched as systemd user services.
       systemd.variables = [
         "DISPLAY"
         "HYPRLAND_INSTANCE_SIGNATURE"

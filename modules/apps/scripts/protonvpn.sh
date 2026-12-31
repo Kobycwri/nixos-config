@@ -5,8 +5,8 @@
 # in /etc/wireguard/protonvpn. Connecting copies the chosen profile over
 # /etc/wireguard/proton.conf (what the wg-quick-proton unit reads), stopping the
 # current tunnel first and restoring the old config if the new one fails to
-# start. Noctalia lists the profiles under `/vpn` and opens the picker from its
-# "Proton VPN" entry. Background: docs/user.md
+# start. The "Proton VPN" app entry runs `switch`, which picks a profile with
+# fuzzel. Background: docs/user.md
 set -euo pipefail
 
 # run0 may start with a minimal PATH; the system profile is where NixOS puts
@@ -28,7 +28,7 @@ usage: protonvpn.sh <command>
   list               list profiles for the launcher (tabs split title/description)
   connect <profile>  connect to a profile, stopping the current tunnel first
   disconnect         stop the tunnel
-  switch             pick a profile with the Noctalia launcher and connect
+  switch             pick a profile with fuzzel and connect
   status             print the connected profile, if any
 
 Profiles are .conf files in /etc/wireguard/protonvpn; the file name without
@@ -208,12 +208,14 @@ cmd_switch() {
 		notify -u critical "Proton VPN" "No profiles in $profiles_dir"
 		return 1
 	fi
-	if ! command -v noctalia >/dev/null 2>&1; then
-		printf 'protonvpn: noctalia not found; run: protonvpn.sh connect <profile>\n' >&2
+	if ! command -v fuzzel >/dev/null 2>&1; then
+		printf 'protonvpn: fuzzel not found; run: protonvpn.sh connect <profile>\n' >&2
 		notify -u critical "Proton VPN" "Launcher unavailable; use protonvpn.sh connect <profile>"
 		return 1
 	fi
-	if ! choice=$(printf '%s\n' "$lines" | noctalia dmenu -p "Proton VPN"); then
+	# --with-nth=1 shows the profile name; the tab description stays on the line
+	# that fuzzel prints back.
+	if ! choice=$(printf '%s\n' "$lines" | fuzzel --dmenu --with-nth=1 --prompt "Proton VPN "); then
 		return 0
 	fi
 	if [ -z "$choice" ]; then

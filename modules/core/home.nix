@@ -14,7 +14,7 @@
     home = {
       stateVersion = "26.05";
 
-      # Back up real files before linking; apps like Noctalia rewrite their config.
+      # Back up real files before linking; apps can rewrite their config.
       backupFileExtension = "backup";
 
       packages = [

@@ -3,10 +3,11 @@
 # file it reads by path has to be marked intent-to-add before an evaluation in a
 # dirty tree: a new module does not exist to the evaluator, and an untracked
 # script silently disappears from the profile because the feature modules read
-# their scripts/ directories by path. `.c` is here because
-# modules/agents/seccomp-filter.c is a derivation source, `.lua`/`.yaml`
-# because the Hyprland config and the stylix palette are read the same way, and
-# `.patch` because feature modules read their patches by path.
+#   their scripts/ directories by path. `.c` is here because
+# modules/agents/seccomp-filter.c and modules/desktop/side-peek.c are derivation
+# sources, `.lua`/`.yaml`/`.png` because the Hyprland config, the stylix palette
+# and the stylix wallpaper are read the same way, and `.patch` because feature
+# modules read their patches by path.
 #
 # More than one agent can work in this tree at a time (AGENTS.md), so the two
 # operations that touch the index are written not to disturb the other one:
@@ -43,7 +44,7 @@ mark_untracked_files() {
 		fi
 		git add -N -- "$f"
 		intent_added+=("$f")
-	done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' '*.lua' '*.yaml' '*.c' '*.patch')
+	done < <(git ls-files --others --exclude-standard -z -- '*.nix' '*.sh' '*.lua' '*.yaml' '*.c' '*.patch' '*.png')
 }
 
 unmark_intent_files() {

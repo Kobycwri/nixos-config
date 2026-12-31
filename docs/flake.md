@@ -75,8 +75,9 @@ Mimalloc is not preloaded into build derivations because it crashes CUDA's
 `cicc` (Nix already links mimalloc itself).
 
 Packages that opt in: `llama-cpp-cuda`, `blissify`, the patched
-`listenbrainz-mpd`, `quadra`, `nightcap-android`, `sls-steam`,
-`steamnetsock-patch` and `yapfast`.
+`listenbrainz-mpd`, `mako` (the timeout bar and hover-pause patch from
+`modules/desktop`),
+`quadra`, `nightcap-android`, `sls-steam`, `steamnetsock-patch` and `yapfast`.
 
 `sls-steam` only gets the build-time tcache setting: its Makefile hardcodes
 `g++` and its linker flags, so the mold flag is unused. It also carries a local

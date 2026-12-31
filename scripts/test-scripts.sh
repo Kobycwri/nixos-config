@@ -98,8 +98,8 @@ expect_fail 'png: non-PNG file' png_complete "$work/text.png"
 expect_fail 'png: missing file' png_complete "$work/missing.png"
 
 # The clipboard clear is one wl-copy call that writes empty text, not
-# `wl-copy --clear`: a null selection makes Noctalia's clipboard service
-# restore the previous clipboard. It must not fail a capture when wl-copy
+# `wl-copy --clear`: a null selection lets a clipboard history restore the
+# previous clipboard. It must not fail a capture when wl-copy
 # reports an error; stub it so no compositor is needed. The stub logs the
 # arguments and the number of bytes on stdin.
 mkdir -p "$work/screenshot-bin"
@@ -603,7 +603,7 @@ expect_fail 'worktree: merged remove deletes the branch' git -C "$aw_repo" show-
 expect_pass 'worktree: list reports none left' grep -q 'no agent worktrees' <<<"$(aw list)"
 
 # The Proton VPN switcher: the wg-quick unit, id, run0, notify-send and the
-# Noctalia dmenu picker are stubbed, so connect, switch, rollback and
+# fuzzel picker are stubbed, so connect, switch, rollback and
 # disconnect run without root or a tunnel. The config and state paths are
 # redirected into $work.
 vpn_work="$work/protonvpn"
@@ -643,7 +643,7 @@ cat >"$vpn_work/bin/notify-send" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$VPN_STUB_NOTIFY_LOG"
 STUB
-cat >"$vpn_work/bin/noctalia" <<'STUB'
+cat >"$vpn_work/bin/fuzzel" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$VPN_STUB_DMENU_LOG"
 cat >"$VPN_STUB_DMENU_IN"
@@ -764,6 +764,7 @@ check 'protonvpn: picker connects the selection' '0' "$vpn_rc"
 check 'protonvpn: picker connects the chosen profile' 'PrivateKey = test-nl' "$(sed -n 2p "$vpn_work/etc/proton.conf")"
 check 'protonvpn: picker lists profiles' $'nl\nus' "$(cat "$vpn_work/dmenu.in")"
 expect_pass 'protonvpn: picker asks for a Proton VPN profile' grep -qF 'Proton VPN' "$vpn_work/dmenu.log"
+expect_pass 'protonvpn: picker shows the profile column' grep -qF -- '--with-nth=1' "$vpn_work/dmenu.log"
 vpn_logs_reset
 vpn_rc=0
 env "${vpn_env[@]}" VPN_PICK=$'disconnect\tStop the active Proton VPN tunnel' bash modules/apps/scripts/protonvpn.sh switch >/dev/null 2>&1 || vpn_rc=$?
@@ -937,7 +938,7 @@ gamma() {
 	env "${gamma_env[@]}" bash modules/desktop/scripts/gammarelay.sh "$@"
 }
 gamma_reset() {
-	rm -f "$gamma_work/state/running" "$gamma_work/run/gammarelay.notification-id"
+	rm -f "$gamma_work/state/running" "$gamma_work/run/osd.notification-id"
 	printf '1\n' >"$gamma_work/state/brightness"
 	printf '6500\n' >"$gamma_work/state/temperature"
 	: >"$gamma_work/log"
@@ -949,6 +950,8 @@ gamma bright >/dev/null 2>&1
 check 'gammarelay: bright at 100% starts nothing' '' "$(cat "$GAMMA_STUB_LOG")"
 check 'gammarelay: bright at 100% leaves the daemon stopped' '1' "$(cat "$gamma_work/state/brightness")"
 expect_pass 'gammarelay: bright at 100% still shows the indicator' grep -qF 'Brightness 100% · 6500 K' "$gamma_work/notify"
+expect_pass 'gammarelay: full brightness sets a full bar' grep -qF -- '-h int:value:100' "$gamma_work/notify"
+expect_pass 'gammarelay: indicator uses the OSD app name' grep -qF -- '-a OSD' "$gamma_work/notify"
 
 gamma_reset
 gamma dim >/dev/null 2>&1
@@ -956,6 +959,7 @@ check 'gammarelay: dim starts the daemon' 'start' "$(cat "$GAMMA_STUB_LOG")"
 check 'gammarelay: dim lowers brightness' '0.98' "$(cat "$gamma_work/state/brightness")"
 expect_pass 'gammarelay: dim keeps the daemon running' test -e "$gamma_work/state/running"
 expect_pass 'gammarelay: indicator shows brightness and temperature' grep -qF 'Brightness 98% · 6500 K' "$gamma_work/notify"
+expect_pass 'gammarelay: indicator sets the brightness bar' grep -qF -- '-h int:value:98' "$gamma_work/notify"
 gamma bright >/dev/null 2>&1
 check 'gammarelay: bright back to max stops the daemon' '1' "$(grep -c '^pkill' "$GAMMA_STUB_LOG")"
 check 'gammarelay: brightness is back at 100%' '1' "$(cat "$gamma_work/state/brightness")"
@@ -991,6 +995,777 @@ gamma_reset
 gamma_rc=0
 gamma bogus >/dev/null 2>&1 || gamma_rc=$?
 check 'gammarelay: invalid action exits 2' '2' "$gamma_rc"
+
+# clipboard-history.sh: cliphist list in fuzzel, pick by index and decode;
+# image entries keep their MIME type. Stub cliphist, fuzzel and wl-copy.
+clip_work="$work/clipboard-history"
+mkdir -p "$clip_work/bin" "$clip_work/state"
+cat >"$clip_work/bin/cliphist" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$CLIP_STUB_LOG"
+case ${1:-} in
+list) cat "$CLIP_STUB_LIST" ;;
+decode) cat "$CLIP_STUB_DATA/data-$2" ;;
+esac
+STUB
+cat >"$clip_work/bin/fuzzel" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$CLIP_STUB_LOG"
+cat >"$CLIP_STUB_DMENU_IN"
+[ "${CLIP_CANCEL:-0}" = 1 ] && exit 1
+[ -n "${CLIP_PICK:-}" ] && printf '%s\n' "$CLIP_PICK"
+exit 0
+STUB
+cat >"$clip_work/bin/wl-copy" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$CLIP_STUB_COPY_LOG"
+cat >"$CLIP_STUB_COPIED"
+STUB
+chmod +x "$clip_work/bin/"*
+printf 'hello world\n' >"$clip_work/state/data-1"
+printf 'PNGDATA\n' >"$clip_work/state/data-2"
+printf 'JPEGDATA\n' >"$clip_work/state/data-3"
+printf '1\thello world\n2\t[[ binary data 7 bytes png 800x600 ]]\n3\t[[ binary data 8 bytes jpeg 1024x768 ]]\n' >"$clip_work/state/list"
+: >"$clip_work/state/empty"
+clip_env=(
+	PATH="$clip_work/bin:$PATH"
+	CLIP_STUB_LOG="$clip_work/state/log"
+	CLIP_STUB_COPY_LOG="$clip_work/state/copy.log"
+	CLIP_STUB_DMENU_IN="$clip_work/state/dmenu.in"
+	CLIP_STUB_COPIED="$clip_work/state/copied"
+	CLIP_STUB_LIST="$clip_work/state/list"
+	CLIP_STUB_DATA="$clip_work/state"
+)
+clip_reset() {
+	: >"$clip_work/state/log"
+	: >"$clip_work/state/copy.log"
+	: >"$clip_work/state/dmenu.in"
+	: >"$clip_work/state/copied"
+}
+clip_pick() {
+	env "${clip_env[@]}" CLIP_PICK="$1" bash modules/desktop/scripts/clipboard-history.sh
+}
+clip_reset
+clip_rc=0
+clip_pick 0 >/dev/null 2>&1 || clip_rc=$?
+check 'clipboard-history: text pick exits 0' '0' "$clip_rc"
+check 'clipboard-history: text pick decodes its id' 'decode 1' "$(grep '^decode ' "$clip_work/state/log")"
+check 'clipboard-history: text pick copies plain text' 'hello world' "$(cat "$clip_work/state/copied")"
+check 'clipboard-history: text pick sets no image type' '' "$(tr -d '\n' <"$clip_work/state/copy.log")"
+expect_pass 'clipboard-history: picker hides the id column' grep -qF -- '--with-nth=2' "$clip_work/state/log"
+expect_pass 'clipboard-history: picker returns the input index' grep -qF -- '--index' "$clip_work/state/log"
+check 'clipboard-history: picker lists every entry' $'1\thello world\n2\t[[ binary data 7 bytes png 800x600 ]]\n3\t[[ binary data 8 bytes jpeg 1024x768 ]]' "$(cat "$clip_work/state/dmenu.in")"
+clip_reset
+clip_pick 1 >/dev/null 2>&1
+check 'clipboard-history: png pick decodes its id' 'decode 2' "$(grep '^decode ' "$clip_work/state/log")"
+check 'clipboard-history: png pick sets the png type' '--type image/png' "$(cat "$clip_work/state/copy.log")"
+check 'clipboard-history: png pick copies the image bytes' 'PNGDATA' "$(cat "$clip_work/state/copied")"
+clip_reset
+clip_pick 2 >/dev/null 2>&1
+check 'clipboard-history: jpeg pick sets the jpeg type' '--type image/jpeg' "$(cat "$clip_work/state/copy.log")"
+check 'clipboard-history: jpeg pick copies the image bytes' 'JPEGDATA' "$(cat "$clip_work/state/copied")"
+clip_reset
+clip_rc=0
+env "${clip_env[@]}" CLIP_CANCEL=1 bash modules/desktop/scripts/clipboard-history.sh >/dev/null 2>&1 || clip_rc=$?
+check 'clipboard-history: cancelled picker exits 0' '0' "$clip_rc"
+expect_fail 'clipboard-history: cancelled picker decodes nothing' grep -q '^decode ' "$clip_work/state/log"
+check 'clipboard-history: cancelled picker copies nothing' '' "$(cat "$clip_work/state/copy.log")"
+clip_reset
+clip_rc=0
+env "${clip_env[@]}" CLIP_STUB_LIST="$clip_work/state/empty" bash modules/desktop/scripts/clipboard-history.sh >/dev/null 2>&1 || clip_rc=$?
+check 'clipboard-history: empty history exits 0' '0' "$clip_rc"
+check 'clipboard-history: empty history skips the picker' 'list' "$(cat "$clip_work/state/log")"
+
+# power-menu.sh: fuzzel picks one action; stub the launcher, lock, logind and
+# Hyprland commands so no session or system bus is needed.
+power_work="$work/power-menu"
+mkdir -p "$power_work/bin"
+cat >"$power_work/bin/fuzzel" <<'STUB'
+#!/usr/bin/env bash
+printf 'fuzzel %s\n' "$*" >>"$POWER_STUB_LOG"
+cat >"$POWER_STUB_DMENU_IN"
+[ "${POWER_CANCEL:-0}" = 1 ] && exit 1
+printf '%s\n' "${POWER_PICK:-}"
+STUB
+cat >"$power_work/bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+printf 'systemctl %s\n' "$*" >>"$POWER_STUB_LOG"
+STUB
+cat >"$power_work/bin/hyprctl" <<'STUB'
+#!/usr/bin/env bash
+printf 'hyprctl %s\n' "$*" >>"$POWER_STUB_LOG"
+STUB
+cat >"$power_work/bin/pidof" <<'STUB'
+#!/usr/bin/env bash
+printf 'pidof %s\n' "$*" >>"$POWER_STUB_LOG"
+[ "${POWER_LOCK_RUNNING:-0}" = 1 ]
+STUB
+cat >"$power_work/bin/hyprlock" <<'STUB'
+#!/usr/bin/env bash
+printf 'hyprlock %s\n' "$*" >>"$POWER_STUB_LOG"
+STUB
+chmod +x "$power_work/bin/"*
+power_env=(
+	PATH="$power_work/bin:$PATH"
+	POWER_STUB_LOG="$power_work/log"
+	POWER_STUB_DMENU_IN="$power_work/dmenu.in"
+)
+power_reset() {
+	: >"$power_work/log"
+	: >"$power_work/dmenu.in"
+}
+power_pick() {
+	env "${power_env[@]}" POWER_PICK="$1" bash modules/desktop/scripts/power-menu.sh
+}
+power_reset
+power_rc=0
+power_pick 'Lock screen' >/dev/null 2>&1 || power_rc=$?
+check 'power-menu: lock exits 0' '0' "$power_rc"
+check 'power-menu: lock starts hyprlock' 'hyprlock --grace 3' "$(grep '^hyprlock ' "$power_work/log")"
+expect_fail 'power-menu: lock does not run another action' grep -qE '^(systemctl|hyprctl) ' "$power_work/log"
+check 'power-menu: picker lists every action' $'Lock screen\nSuspend\nLog out\nReboot\nPower off' "$(cat "$power_work/dmenu.in")"
+expect_pass 'power-menu: picker asks for a session action' grep -qF 'Session ' "$power_work/log"
+power_reset
+power_rc=0
+env "${power_env[@]}" POWER_LOCK_RUNNING=1 POWER_PICK='Lock screen' bash modules/desktop/scripts/power-menu.sh >/dev/null 2>&1 || power_rc=$?
+check 'power-menu: running lock exits 0' '0' "$power_rc"
+check 'power-menu: a running hyprlock is not duplicated' 'pidof hyprlock' "$(grep -v '^fuzzel ' "$power_work/log")"
+for pair in 'Suspend|systemctl suspend' 'Log out|hyprctl dispatch exit' 'Reboot|systemctl reboot' 'Power off|systemctl poweroff'; do
+	power_reset
+	power_pick "${pair%%|*}" >/dev/null 2>&1
+	check "power-menu: ${pair%%|*}" "${pair#*|}" "$(grep -v '^fuzzel ' "$power_work/log")"
+done
+power_reset
+power_rc=0
+env "${power_env[@]}" POWER_CANCEL=1 bash modules/desktop/scripts/power-menu.sh >/dev/null 2>&1 || power_rc=$?
+check 'power-menu: cancelled picker exits 0' '0' "$power_rc"
+check 'power-menu: cancelled picker runs nothing' '' "$(grep -v '^fuzzel ' "$power_work/log")"
+
+# now-playing.sh: follow MPD only, notify once per new playing track
+# (pause/resume stays quiet, stop forgets the track, each toast replaces the
+# previous one). Videos must not produce toasts.
+np_work="$work/now-playing"
+mkdir -p "$np_work/bin" "$np_work/run" "$np_work/state"
+cat >"$np_work/bin/playerctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$NOW_STUB_LOG"
+case " $* " in
+*" position "*) cat "$NOW_STUB_POS" 2>/dev/null || true ;;
+*) cat "$NOW_STUB_FOLLOW" ;;
+esac
+STUB
+cat >"$np_work/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$NOW_STUB_NOTIFY"
+n=$(($(cat "$NOW_STUB_COUNTER" 2>/dev/null || echo 0) + 1))
+printf '%s\n' "$n" >"$NOW_STUB_COUNTER"
+printf '%s\n' "$n"
+STUB
+cat >"$np_work/bin/pkill" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$NOW_STUB_SIGNAL"
+STUB
+chmod +x "$np_work/bin/"*
+np_sep=$'\x1f'
+np_cover1="$np_work/state/cover1.jpg"
+np_cover2="$np_work/state/cover 2.jpg"
+: >"$np_cover1"
+: >"$np_cover2"
+np_follow() {
+	printf '%s%s%s%s%s%s%s%s%s%s%s%s%s\n' "$1" "$np_sep" "$2" "$np_sep" "$3" "$np_sep" "$4" "$np_sep" "$5" "$np_sep" "$6" "$np_sep" "$7"
+}
+{
+	np_follow Playing Artist Album Song track1 "file://$np_cover1" 180000000
+	np_follow Paused Artist Album Song track1 "file://$np_cover1" 180000000
+	np_follow Playing Artist Album Song track1 "file://$np_cover1" 180000000
+	np_follow Playing Artist Album Other track2 "file://$np_cover2" 180000000
+	np_follow Stopped '' '' '' '' '' ''
+	np_follow Playing Artist Album Song track1 "file://$np_cover1" 180000000
+} >"$np_work/state/follow"
+np_env=(
+	XDG_RUNTIME_DIR="$np_work/run"
+	PATH="$np_work/bin:$PATH"
+	NOW_STUB_LOG="$np_work/state/log"
+	NOW_STUB_NOTIFY="$np_work/state/notify"
+	NOW_STUB_COUNTER="$np_work/state/counter"
+	NOW_STUB_FOLLOW="$np_work/state/follow"
+	NOW_STUB_POS="$np_work/state/pos"
+	NOW_STUB_SIGNAL="$np_work/state/signal"
+)
+np_reset() {
+	: >"$np_work/state/log"
+	: >"$np_work/state/notify"
+	: >"$np_work/state/signal"
+	printf '30.0\n' >"$np_work/state/pos"
+	rm -f "$np_work/state/counter" "$np_work/run/now-playing.notification-id" \
+		"$np_work/run/now-playing/status" "$np_work/run/now-playing/artist" \
+		"$np_work/run/now-playing/album" "$np_work/run/now-playing/title" \
+		"$np_work/run/now-playing/art" "$np_work/run/now-playing/bar.json"
+}
+np_reset
+np_rc=0
+env "${np_env[@]}" bash modules/desktop/scripts/now-playing.sh >/dev/null 2>&1 || np_rc=$?
+check 'now-playing: exits 0 at end of follow' '0' "$np_rc"
+expect_pass 'now-playing: follows MPD metadata' grep -qF -- '--player=mpd --follow metadata --format' "$np_work/state/log"
+check 'now-playing: pauses and replays do not repeat a toast' '3' "$(wc -l <"$np_work/state/notify" | tr -d ' ')"
+expect_pass 'now-playing: first toast shows title, artist and album' grep -qF -- 'Song Artist — Album' "$np_work/state/notify"
+expect_pass 'now-playing: toast uses the Now playing app name' grep -qF -- '-a Now playing' "$np_work/state/notify"
+expect_pass 'now-playing: toast has a 3 s timeout' grep -qF -- '-t 3000' "$np_work/state/notify"
+expect_pass 'now-playing: toast uses the cover icon' grep -qF -- "-i $np_cover1" "$np_work/state/notify"
+check 'now-playing: first toast is not a replacement' '0' "$(sed -n 1p "$np_work/state/notify" | grep -c -- ' -r ' || true)"
+check 'now-playing: second toast replaces the first' '1' "$(sed -n 2p "$np_work/state/notify" | grep -cF -- '-r 1 Other Artist — Album' || true)"
+expect_pass 'now-playing: stop forgets the track for a replay' grep -qF -- '-r 2 Song Artist — Album' "$np_work/state/notify"
+check 'now-playing: signals Waybar on every state update' '6' "$(wc -l <"$np_work/state/signal" | tr -d ' ')"
+expect_pass 'now-playing: signal targets the wrapped Waybar process' grep -qF -- '-RTMIN+8 -x .waybar-wrapped' "$np_work/state/signal"
+check 'now-playing: writes playing state status' 'Playing' "$(cat "$np_work/run/now-playing/status")"
+check 'now-playing: writes state artist' 'Artist' "$(cat "$np_work/run/now-playing/artist")"
+check 'now-playing: writes state album' 'Album' "$(cat "$np_work/run/now-playing/album")"
+check 'now-playing: writes state title' 'Song' "$(cat "$np_work/run/now-playing/title")"
+check 'now-playing: writes state art path' "$np_cover1" "$(cat "$np_work/run/now-playing/art")"
+expect_pass 'now-playing: bar text has the time' grep -qF '"text":" Song - Artist - Album [0:30/3:00]"' "$np_work/run/now-playing/bar.json"
+expect_pass 'now-playing: bar tooltip has the playback line' grep -qF 'Playing 0:30 / 3:00' "$np_work/run/now-playing/bar.json"
+np_reset
+np_follow Paused Artist 'Album Two' 'Track Two' track3 "file://$np_cover2" 180000000 >"$np_work/state/follow"
+printf '45.6\n' >"$np_work/state/pos"
+env "${np_env[@]}" bash modules/desktop/scripts/now-playing.sh >/dev/null 2>&1
+check 'now-playing: decodes %20 in the state art path' "$np_cover2" "$(cat "$np_work/run/now-playing/art")"
+check 'now-playing: paused sends no toast' '' "$(cat "$np_work/state/notify")"
+expect_pass 'now-playing: paused bar has the paused class' grep -qF '"class":"paused"' "$np_work/run/now-playing/bar.json"
+expect_pass 'now-playing: paused bar uses the Nerd Font pause icon' grep -qF '"text":" ' "$np_work/run/now-playing/bar.json"
+expect_pass 'now-playing: paused bar shows the time' grep -qF '[0:45/3:00]' "$np_work/run/now-playing/bar.json"
+np_reset
+np_follow Playing Artist Album 'A very long song title that should be shortened before the clock' track4 "file://$np_cover1" 180000000 >"$np_work/state/follow"
+printf '240.0\n' >"$np_work/state/pos"
+env "${np_env[@]}" bash modules/desktop/scripts/now-playing.sh >/dev/null 2>&1
+np_bar=$(cat "$np_work/run/now-playing/bar.json")
+expect_pass 'now-playing: long title is truncated' grep -qF '…' <<<"$np_bar"
+expect_pass 'now-playing: long title keeps the time visible' grep -qF '[3:00/3:00]' <<<"$np_bar"
+expect_pass 'now-playing: position is clamped to the length' grep -qF '[3:00/3:00]' <<<"$np_bar"
+expect_pass 'now-playing: long toast title is clipped' grep -qF '…' "$np_work/state/notify"
+np_reset
+np_long=$(printf '日%.0s' {1..45})
+np_expect=$(printf '日%.0s' {1..39})
+np_follow Playing '' '' "$np_long" track5 '' 0 >"$np_work/state/follow"
+env "${np_env[@]}" LC_ALL=C bash modules/desktop/scripts/now-playing.sh >/dev/null 2>&1
+np_bar=$(cat "$np_work/run/now-playing/bar.json")
+expect_pass 'now-playing: truncates multibyte titles by characters in the C locale' grep -qF " ${np_expect}…" <<<"$np_bar"
+np_reset
+np_follow Stopped '' '' '' '' '' '' >"$np_work/state/follow"
+env "${np_env[@]}" bash modules/desktop/scripts/now-playing.sh >/dev/null 2>&1
+check 'now-playing: stop writes Stopped state' 'Stopped' "$(cat "$np_work/run/now-playing/status")"
+check 'now-playing: stop clears the title' '' "$(cat "$np_work/run/now-playing/title")"
+check 'now-playing: stop clears the artist' '' "$(cat "$np_work/run/now-playing/artist")"
+check 'now-playing: stop clears the album' '' "$(cat "$np_work/run/now-playing/album")"
+check 'now-playing: stop clears the bar text' '{"text":"","class":"","tooltip":""}' "$(cat "$np_work/run/now-playing/bar.json")"
+expect_fail 'now-playing: stop removes the art file' test -e "$np_work/run/now-playing/art"
+np_reset
+: >"$np_work/state/follow"
+np_rc=0
+env "${np_env[@]}" bash modules/desktop/scripts/now-playing.sh >/dev/null 2>&1 || np_rc=$?
+check 'now-playing: empty follow exits 0' '0' "$np_rc"
+check 'now-playing: empty follow sends nothing' '' "$(cat "$np_work/state/notify")"
+check 'now-playing: empty follow logs nothing extra' '1' "$(wc -l <"$np_work/state/log" | tr -d ' ')"
+
+# volume.sh: wpctl changes the default sink and a small mako OSD replaces the
+# previous toast with a progress bar through the value hint.
+vol_work="$work/volume"
+mkdir -p "$vol_work/bin" "$vol_work/run" "$vol_work/state"
+cat >"$vol_work/bin/wpctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$VOL_STUB_LOG"
+case ${1:-} in
+get-volume)
+	if [ -e "$VOL_STUB_MUTED" ]; then
+		printf 'Volume: %s [MUTED]\n' "$(cat "$VOL_STUB_LEVEL")"
+	else
+		printf 'Volume: %s\n' "$(cat "$VOL_STUB_LEVEL")"
+	fi
+	;;
+set-volume)
+	arg=${3:-}
+	awk -v v="$(cat "$VOL_STUB_LEVEL")" -v d="$arg" 'BEGIN {
+		sign = (d ~ /%\+$/) ? 1 : -1;
+		gsub(/[^0-9]/, "", d);
+		v += sign * d / 100;
+		if (v > 1) v = 1;
+		if (v < 0) v = 0;
+		printf "%.2f\n", v;
+	}' >"$VOL_STUB_LEVEL"
+	;;
+set-mute)
+	if [ -e "$VOL_STUB_MUTED" ]; then
+		rm -f "$VOL_STUB_MUTED"
+	else
+		: >"$VOL_STUB_MUTED"
+	fi
+	;;
+esac
+STUB
+cat >"$vol_work/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$VOL_STUB_NOTIFY"
+n=$(($(cat "$VOL_STUB_COUNTER" 2>/dev/null || echo 0) + 1))
+printf '%s\n' "$n" >"$VOL_STUB_COUNTER"
+printf '%s\n' "$n"
+STUB
+chmod +x "$vol_work/bin/"*
+vol_env=(
+	XDG_RUNTIME_DIR="$vol_work/run"
+	PATH="$vol_work/bin:$PATH"
+	VOL_STUB_LOG="$vol_work/state/log"
+	VOL_STUB_NOTIFY="$vol_work/state/notify"
+	VOL_STUB_COUNTER="$vol_work/state/counter"
+	VOL_STUB_LEVEL="$vol_work/state/level"
+	VOL_STUB_MUTED="$vol_work/state/muted"
+)
+volume() {
+	env "${vol_env[@]}" bash modules/desktop/scripts/volume.sh "$@"
+}
+vol_reset() {
+	printf '0.40\n' >"$vol_work/state/level"
+	rm -f "$vol_work/state/muted" "$vol_work/state/counter" "$vol_work/run/osd.notification-id"
+	: >"$vol_work/state/log"
+	: >"$vol_work/state/notify"
+}
+vol_reset
+vol_rc=0
+volume up >/dev/null 2>&1 || vol_rc=$?
+check 'volume: up exits 0' '0' "$vol_rc"
+check 'volume: up raises the sink by 5%' 'set-volume @DEFAULT_AUDIO_SINK@ 5%+' "$(sed -n 1p "$vol_work/state/log")"
+check 'volume: up leaves the sink at 45%' '0.45' "$(cat "$vol_work/state/level")"
+expect_pass 'volume: OSD uses the OSD app name' grep -qF -- '-a OSD' "$vol_work/state/notify"
+expect_pass 'volume: up sets the progress bar' grep -qF -- '-h int:value:45' "$vol_work/state/notify"
+expect_pass 'volume: up names the volume level' grep -qF 'Volume 45%' "$vol_work/state/notify"
+check 'volume: first OSD is not a replacement' '0' "$(grep -c -- ' -r ' "$vol_work/state/notify" || true)"
+volume down >/dev/null 2>&1
+check 'volume: down lowers the sink to 40%' '0.40' "$(cat "$vol_work/state/level")"
+expect_pass 'volume: second OSD replaces the first' grep -qF -- '-r 1' "$vol_work/state/notify"
+volume mute >/dev/null 2>&1
+expect_pass 'volume: mute toggles the sink' grep -qF 'set-mute @DEFAULT_AUDIO_SINK@ toggle' "$vol_work/state/log"
+expect_pass 'volume: muted OSD says Muted' grep -qF 'Muted' "$vol_work/state/notify"
+check 'volume: muted OSD shows an empty bar' '1' "$(tail -n 1 "$vol_work/state/notify" | grep -cF -- '-h int:value:0' || true)"
+volume mute >/dev/null 2>&1
+check 'volume: unmute keeps the level' '0.40' "$(cat "$vol_work/state/level")"
+check 'volume: unmute OSD says the level' '1' "$(tail -n 1 "$vol_work/state/notify" | grep -cF 'Volume 40%' || true)"
+vol_reset
+volume mic-up >/dev/null 2>&1
+check 'volume: mic-up raises the microphone' 'set-volume @DEFAULT_AUDIO_SOURCE@ 5%+' "$(sed -n 1p "$vol_work/state/log")"
+check 'volume: mic-up leaves the microphone at 45%' '0.45' "$(cat "$vol_work/state/level")"
+expect_pass 'volume: mic OSD names the microphone' grep -qF 'Mic 45%' "$vol_work/state/notify"
+expect_pass 'volume: mic OSD sets the progress bar' grep -qF -- '-h int:value:45' "$vol_work/state/notify"
+volume mic-down >/dev/null 2>&1
+check 'volume: mic-down lowers the microphone to 40%' '0.40' "$(cat "$vol_work/state/level")"
+volume mic-mute >/dev/null 2>&1
+expect_pass 'volume: mic-mute toggles the microphone' grep -qF 'set-mute @DEFAULT_AUDIO_SOURCE@ toggle' "$vol_work/state/log"
+expect_pass 'volume: muted microphone OSD says so' grep -qF 'Mic muted' "$vol_work/state/notify"
+check 'volume: muted microphone OSD shows an empty bar' '1' "$(tail -n 1 "$vol_work/state/notify" | grep -cF -- '-h int:value:0' || true)"
+volume mic-mute >/dev/null 2>&1
+expect_pass 'volume: unmuted microphone OSD shows the level' grep -qF 'Mic 40%' "$vol_work/state/notify"
+vol_reset
+vol_rc=0
+volume bogus >/dev/null 2>&1 || vol_rc=$?
+check 'volume: invalid action exits 2' '2' "$vol_rc"
+check 'volume: invalid action sends no OSD' '' "$(cat "$vol_work/state/notify")"
+
+# bar-status.sh: one line of Waybar JSON for the VPN and DND modules from the
+# wg-quick unit, the Proton profile marker and mako mode; CPU/RAM text plus
+# click-only notification details.
+bs_work="$work/bar-status"
+mkdir -p "$bs_work/bin" "$bs_work/run"
+cat >"$bs_work/bin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$BS_STUB_LOG"
+[ "${1:-}" = is-active ] || exit 2
+[ -e "$BS_STUB_UNIT" ]
+STUB
+cat >"$bs_work/bin/makoctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$BS_STUB_LOG"
+if [ "${1:-}" = mode ]; then
+	if [ -e "$BS_STUB_DND" ]; then echo do-not-disturb; else echo default; fi
+fi
+STUB
+cat >"$bs_work/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$BS_NOTIFY_LOG"
+STUB
+cat >"$bs_work/bin/playerctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$BS_PLAYER_LOG"
+[ ! -e "$BS_PLAYER_FAIL" ] || exit 1
+case " $* " in
+*" position "*) cat "$BS_PLAYER_POS" ;;
+*) cat "$BS_PLAYER_META" ;;
+esac
+STUB
+chmod +x "$bs_work/bin/"*
+bs_env=(
+	XDG_RUNTIME_DIR="$bs_work/run"
+	PATH="$bs_work/bin:$PATH"
+	PROTONVPN_ACTIVE="$bs_work/active"
+	BS_STUB_UNIT="$bs_work/unit"
+	BS_STUB_LOG="$bs_work/log"
+	BS_STUB_DND="$bs_work/dnd"
+	BS_NOTIFY_LOG="$bs_work/notify.log"
+	BS_PLAYER_LOG="$bs_work/player.log"
+	BS_PLAYER_META="$bs_work/player.meta"
+	BS_PLAYER_POS="$bs_work/player.pos"
+	BS_PLAYER_FAIL="$bs_work/player.fail"
+)
+bs_output() {
+	env "${bs_env[@]}" bash modules/desktop/scripts/bar-status.sh "$@"
+}
+rm -f "$bs_work/unit" "$bs_work/active" "$bs_work/dnd" "$bs_work/log" \
+	"$bs_work/run/now-playing/bar.json" "$bs_work/player.fail"
+check 'bar-status: off VPN JSON' '{"text":"VPN off","class":"off","tooltip":"Proton VPN: off"}' "$(bs_output vpn)"
+: >"$bs_work/unit"
+printf 'nl\n' >"$bs_work/active"
+check 'bar-status: active profile JSON' '{"text":"VPN nl","class":"active","tooltip":"Proton VPN: nl"}' "$(bs_output vpn)"
+rm -f "$bs_work/active"
+check 'bar-status: active without a profile says on' '{"text":"VPN on","class":"active","tooltip":"Proton VPN: on"}' "$(bs_output vpn)"
+rm -f "$bs_work/dnd"
+bs_dnd_off=$(bs_output dnd)
+expect_pass 'bar-status: DND off has the on class' grep -qF '"class":"on"' <<<"$bs_dnd_off"
+expect_pass 'bar-status: DND off tooltip' grep -qF '"tooltip":"Do not disturb: off"' <<<"$bs_dnd_off"
+: >"$bs_work/dnd"
+bs_dnd_on=$(bs_output dnd)
+expect_pass 'bar-status: DND on has the dnd class' grep -qF '"class":"dnd"' <<<"$bs_dnd_on"
+expect_pass 'bar-status: DND on tooltip' grep -qF '"tooltip":"Do not disturb: on"' <<<"$bs_dnd_on"
+expect_pass 'bar-status: checks the wg-quick unit' grep -qF 'is-active --quiet wg-quick-proton' "$bs_work/log"
+expect_pass 'bar-status: reads mako mode' grep -qF 'mode' "$bs_work/log"
+: >"$bs_work/player.fail"
+check 'bar-status: music with no state is empty JSON' '{"text":"","class":"","tooltip":""}' "$(bs_output music)"
+mkdir -p "$bs_work/run/now-playing"
+printf '{"text":" Song [0:30/3:00]","class":"paused","tooltip":"Song"}\n' >"$bs_work/run/now-playing/bar.json"
+: >"$bs_work/player.log"
+check 'bar-status: music prints bar.json' '{"text":" Song [0:30/3:00]","class":"paused","tooltip":"Song"}' "$(bs_output music)"
+check 'bar-status: music uses bar.json without calling playerctl' '0' "$(wc -l <"$bs_work/player.log" | tr -d ' ')"
+rm -f "$bs_work/player.fail"
+printf 'Playing\x1fArtist\x1fAlbum\x1fSong\x1f180000000\n' >"$bs_work/player.meta"
+printf '30.0\n' >"$bs_work/player.pos"
+printf '{"text":"","class":"","tooltip":""}\n' >"$bs_work/run/now-playing/bar.json"
+check 'bar-status: music falls back to playerctl when bar.json is empty' '{"text":" Song - Artist - Album [0:30/3:00]","class":"","tooltip":"Song\nArtist - Album\nPlaying 0:30 / 3:00"}' "$(bs_output music)"
+
+# CPU/RAM modules: /proc/stat diff, MemAvailable, hwmon CPU temperature and
+# click-only nvidia-smi details; the normal poll never queries the GPU.
+mkdir -p "$bs_work/hwmon/hwmon0" "$bs_work/no-hwmon"
+printf 'k10temp\n' >"$bs_work/hwmon/hwmon0/name"
+printf '45500\n' >"$bs_work/hwmon/hwmon0/temp1_input"
+printf 'cpu  100 0 100 800 0 0 0 0\n' >"$bs_work/stat"
+printf 'MemTotal:       16777216 kB\nMemAvailable:    4194304 kB\nMemFree:         1024000 kB\nBuffers:          512000 kB\nCached:          2048000 kB\n' >"$bs_work/meminfo"
+cat >"$bs_work/bin/nvidia-smi" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$NVIDIA_STUB_LOG"
+[ ! -e "$NVIDIA_STUB_FAIL" ] || exit 1
+if [ -e "$NVIDIA_STUB_PARTIAL" ]; then
+	printf '52.57, [N/A], 4096.0, 8192.0\n'
+	exit 0
+fi
+printf '52.57, 17.4, 4096.0, 8192.0\n'
+STUB
+chmod +x "$bs_work/bin/nvidia-smi"
+bs_cpu_env=(
+	"${bs_env[@]}"
+	BAR_CPU_STAT="$bs_work/stat"
+	BAR_MEMINFO="$bs_work/meminfo"
+	BAR_HWMON_DIR="$bs_work/hwmon"
+	NVIDIA_SMI="$bs_work/bin/nvidia-smi"
+	NVIDIA_STUB_LOG="$bs_work/nvidia.log"
+	NVIDIA_STUB_FAIL="$bs_work/nvidia.fail"
+	NVIDIA_STUB_PARTIAL="$bs_work/nvidia.partial"
+)
+bs_cpu_output() {
+	env "${bs_cpu_env[@]}" bash modules/desktop/scripts/bar-status.sh "$@"
+}
+rm -f "$bs_work/run/bar-cpu.state" "$bs_work/run/bar-gpu.cache" "$bs_work/nvidia.log" \
+	"$bs_work/nvidia.fail" "$bs_work/nvidia.partial" "$bs_work/notify.log"
+: >"$bs_work/nvidia.log"
+: >"$bs_work/notify.log"
+bs_cpu=$(bs_cpu_output cpu)
+check 'bar-status: CPU first sample uses the boot average' '{"text":"CPU 20%","class":""}' "$bs_cpu"
+check 'bar-status: CPU polling does not query the GPU' '0' "$(wc -l <"$bs_work/nvidia.log" | tr -d ' ')"
+printf 'cpu  200 0 200 1200 0 0 0 0\n' >"$bs_work/stat"
+bs_cpu=$(bs_cpu_output cpu)
+check 'bar-status: CPU second sample uses the delta' '{"text":"CPU 33%","class":""}' "$bs_cpu"
+bs_ram=$(bs_cpu_output ram)
+check 'bar-status: RAM text shows used percentage' '{"text":"RAM 75%","class":""}' "$bs_ram"
+check 'bar-status: RAM polling does not query the GPU' '0' "$(wc -l <"$bs_work/nvidia.log" | tr -d ' ')"
+printf 'cpu  300 0 300 1800 0 0 0 0\n' >"$bs_work/stat"
+: >"$bs_work/notify.log"
+: >"$bs_work/nvidia.log"
+bs_cpu_output cpu-click >/dev/null
+check 'bar-status: CPU click queries the GPU freshly' '1' "$(wc -l <"$bs_work/nvidia.log" | tr -d ' ')"
+expect_pass 'bar-status: CPU click notifies usage and temperature' grep -qF -- '-a System CPU 25% · 46°C GPU 17% · 53°C' "$bs_work/notify.log"
+expect_fail 'bar-status: GPU query leaves no cache file' test -e "$bs_work/run/bar-gpu.cache"
+: >"$bs_work/notify.log"
+: >"$bs_work/nvidia.log"
+bs_cpu_output ram-click >/dev/null
+check 'bar-status: RAM click queries the GPU freshly' '1' "$(wc -l <"$bs_work/nvidia.log" | tr -d ' ')"
+expect_pass 'bar-status: RAM click notifies RAM and VRAM' grep -qF -- '-a System RAM 12.0 / 16.0 GiB (75%) VRAM 4.0 / 8.0 GiB (50%)' "$bs_work/notify.log"
+: >"$bs_work/nvidia.partial"
+: >"$bs_work/notify.log"
+printf 'cpu  500 0 500 3000 0 0 0 0\n' >"$bs_work/stat"
+bs_cpu_output cpu-click >/dev/null
+expect_pass 'bar-status: missing GPU utilization keeps the temperature' grep -qF 'GPU n/a · 53°C' "$bs_work/notify.log"
+: >"$bs_work/notify.log"
+bs_cpu_output ram-click >/dev/null
+expect_pass 'bar-status: missing GPU utilization still reports VRAM' grep -qF 'VRAM 4.0 / 8.0 GiB (50%)' "$bs_work/notify.log"
+rm -f "$bs_work/nvidia.partial"
+: >"$bs_work/nvidia.fail"
+: >"$bs_work/notify.log"
+printf 'cpu  400 0 400 2400 0 0 0 0\n' >"$bs_work/stat"
+bs_cpu_output cpu-click >/dev/null
+expect_pass 'bar-status: missing GPU data shows n/a in the CPU click' grep -qF 'GPU n/a' "$bs_work/notify.log"
+: >"$bs_work/notify.log"
+bs_cpu_output ram-click >/dev/null
+expect_pass 'bar-status: missing GPU data shows VRAM n/a in the RAM click' grep -qF 'VRAM n/a' "$bs_work/notify.log"
+rm -f "$bs_work/run/bar-cpu.state"
+: >"$bs_work/notify.log"
+env "${bs_cpu_env[@]}" BAR_HWMON_DIR="$bs_work/no-hwmon" bash modules/desktop/scripts/bar-status.sh cpu-click >/dev/null
+expect_pass 'bar-status: CPU click without hwmon shows n/a temperature' grep -qF 'CPU 25% · n/a' "$bs_work/notify.log"
+expect_fail 'bar-status: no GPU cache file is written' test -e "$bs_work/run/bar-gpu.cache"
+bs_rc=0
+bs_output bogus >/dev/null 2>&1 || bs_rc=$?
+check 'bar-status: invalid usage exits 2' '2' "$bs_rc"
+
+# side-peek.sh: show sends a Peek notification with the cover/title/artist and
+# remembers its id; hide dismisses only that id and forgets it.
+sp_work="$work/side-peek"
+mkdir -p "$sp_work/bin" "$sp_work/run/now-playing" "$sp_work/state"
+cat >"$sp_work/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$SP_STUB_NOTIFY"
+n=$(($(cat "$SP_STUB_COUNTER" 2>/dev/null || echo 0) + 1))
+printf '%s\n' "$n" >"$SP_STUB_COUNTER"
+printf '%s\n' "$n"
+STUB
+cat >"$sp_work/bin/makoctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$SP_STUB_LOG"
+STUB
+chmod +x "$sp_work/bin/"*
+sp_env=(
+	XDG_RUNTIME_DIR="$sp_work/run"
+	PATH="$sp_work/bin:$PATH"
+	SP_STUB_NOTIFY="$sp_work/state/notify"
+	SP_STUB_LOG="$sp_work/state/log"
+	SP_STUB_COUNTER="$sp_work/state/counter"
+)
+sp_cover="$sp_work/cover.png"
+: >"$sp_cover"
+sp_state() {
+	printf '%s\n' "$1" >"$sp_work/run/now-playing/status"
+	printf '%s\n' "$2" >"$sp_work/run/now-playing/artist"
+	printf '%s\n' "$3" >"$sp_work/run/now-playing/title"
+	if [ -n "${4:-}" ]; then printf '%s\n' "$4" >"$sp_work/run/now-playing/art"; else rm -f "$sp_work/run/now-playing/art"; fi
+}
+sp_run() {
+	env "${sp_env[@]}" bash modules/desktop/scripts/side-peek.sh "$@"
+}
+sp_reset() {
+	: >"$sp_work/state/notify"
+	: >"$sp_work/state/log"
+	rm -f "$sp_work/state/counter" "$sp_work/run/side-peek.id"
+}
+sp_reset
+sp_state Playing Artist Song "$sp_cover"
+sp_rc=0
+sp_run show >/dev/null 2>&1 || sp_rc=$?
+check 'side-peek: show exits 0' '0' "$sp_rc"
+expect_pass 'side-peek: show sends the cover, title and artist' grep -qF -- "-a Peek -p -i $sp_cover Song Artist" "$sp_work/state/notify"
+check 'side-peek: show remembers the notification id' '1' "$(cat "$sp_work/run/side-peek.id")"
+sp_run hide >/dev/null 2>&1
+check 'side-peek: hide dismisses only that id from history' 'dismiss -h -n 1' "$(cat "$sp_work/state/log")"
+expect_fail 'side-peek: hide removes the id file' test -e "$sp_work/run/side-peek.id"
+sp_reset
+sp_state Playing Artist Song "$sp_cover"
+sp_run show >/dev/null 2>&1
+sp_run show >/dev/null 2>&1
+check 'side-peek: a second show dismisses the first card' 'dismiss -h -n 1' "$(cat "$sp_work/state/log")"
+check 'side-peek: a second show keeps the new id' '2' "$(cat "$sp_work/run/side-peek.id")"
+sp_reset
+sp_state Stopped '' '' ''
+sp_run show >/dev/null 2>&1
+expect_pass 'side-peek: stopped shows Nothing playing' grep -qF 'Nothing playing' "$sp_work/state/notify"
+expect_pass 'side-peek: missing cover falls back to music-note.png' grep -qF 'music-note.png' "$sp_work/state/notify"
+sp_reset
+sp_run hide >/dev/null 2>&1
+check 'side-peek: hide with no card is quiet' '' "$(cat "$sp_work/state/log")"
+sp_rc=0
+sp_run bogus >/dev/null 2>&1 || sp_rc=$?
+check 'side-peek: invalid action exits 2' '2' "$sp_rc"
+
+# media-osd.sh: remaining time and elapsed bar for the active player, actions
+# run playerctl first, and stopping shows no OSD.
+mo_work="$work/media-osd"
+mkdir -p "$mo_work/bin" "$mo_work/run" "$mo_work/state"
+cat >"$mo_work/bin/playerctl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$MO_STUB_LOG"
+if [ "${1:-}" = --player=playerctld ]; then
+	if [ "${2:-}" = position ]; then
+		cat "$MO_STUB_POS"
+	else
+		cat "$MO_STUB_META"
+	fi
+fi
+STUB
+cat >"$mo_work/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$MO_STUB_NOTIFY"
+n=$(($(cat "$MO_STUB_COUNTER" 2>/dev/null || echo 0) + 1))
+printf '%s\n' "$n" >"$MO_STUB_COUNTER"
+printf '%s\n' "$n"
+STUB
+chmod +x "$mo_work/bin/"*
+mo_env=(
+	XDG_RUNTIME_DIR="$mo_work/run"
+	PATH="$mo_work/bin:$PATH"
+	MO_STUB_LOG="$mo_work/state/log"
+	MO_STUB_NOTIFY="$mo_work/state/notify"
+	MO_STUB_COUNTER="$mo_work/state/counter"
+	MO_STUB_META="$mo_work/state/meta"
+	MO_STUB_POS="$mo_work/state/pos"
+)
+mo_meta() {
+	printf '%s\x1f%s\x1f%s' "$1" "$2" "$3" >"$mo_work/state/meta"
+}
+mo_reset() {
+	: >"$mo_work/state/log"
+	: >"$mo_work/state/notify"
+	rm -f "$mo_work/state/counter" "$mo_work/run/osd.notification-id"
+}
+mo_run() {
+	env "${mo_env[@]}" bash modules/desktop/scripts/media-osd.sh "$@"
+}
+mo_reset
+mo_meta Playing 120000000 Song
+printf '30.0\n' >"$mo_work/state/pos"
+mo_rc=0
+mo_run >/dev/null 2>&1 || mo_rc=$?
+check 'media-osd: no action exits 0' '0' "$mo_rc"
+expect_pass 'media-osd: reads playerctld metadata and position' grep -qF -- '--player=playerctld metadata --format' "$mo_work/state/log"
+expect_pass 'media-osd: summary is the remaining time' grep -qF '1:30 left' "$mo_work/state/notify"
+expect_pass 'media-osd: body is the title' grep -qF 'Song' "$mo_work/state/notify"
+expect_pass 'media-osd: OSD uses the OSD app name and timeout' grep -qF -- '-a OSD -p -t 1200' "$mo_work/state/notify"
+expect_pass 'media-osd: elapsed bar is 25 percent' grep -qF -- '-h int:value:25' "$mo_work/state/notify"
+check 'media-osd: first OSD is not a replacement' '0' "$(grep -c -- ' -r ' "$mo_work/state/notify" || true)"
+: >"$mo_work/state/log"
+: >"$mo_work/state/notify"
+mo_run play-pause >/dev/null 2>&1
+check 'media-osd: action runs playerctl first' play-pause "$(sed -n 1p "$mo_work/state/log")"
+expect_pass 'media-osd: next OSD replaces the previous one' grep -qF -- '-r 1' "$mo_work/state/notify"
+mo_reset
+mo_meta Stopped 120000000 Song
+mo_run >/dev/null 2>&1
+expect_pass 'media-osd: stopped player says nothing is playing' grep -qF 'Nothing playing' "$mo_work/state/notify"
+expect_fail 'media-osd: nothing-playing OSD has no bar value' grep -qF -- '-h int:value' "$mo_work/state/notify"
+mo_reset
+mo_meta Playing 3725000000 Long
+printf '0\n' >"$mo_work/state/pos"
+mo_run >/dev/null 2>&1
+expect_pass 'media-osd: hours use H:MM:SS' grep -qF '1:02:05 left' "$mo_work/state/notify"
+expect_pass 'media-osd: start of track is an empty bar' grep -qF -- '-h int:value:0' "$mo_work/state/notify"
+mo_reset
+mo_meta Playing 120000000 Song
+printf '30.0\n' >"$mo_work/state/pos"
+mo_run stop >/dev/null 2>&1
+check 'media-osd: stop runs playerctl stop' stop "$(sed -n 1p "$mo_work/state/log")"
+check 'media-osd: stop shows no OSD' '' "$(cat "$mo_work/state/notify")"
+mo_reset
+mo_rc=0
+mo_run bogus >/dev/null 2>&1 || mo_rc=$?
+check 'media-osd: invalid action exits 2' '2' "$mo_rc"
+check 'media-osd: invalid action sends no OSD' '' "$(cat "$mo_work/state/notify")"
+
+# A criteria value with a space must be quoted in the mako config; an unquoted
+# [app-name=Now playing] fails to parse and leaves the default top-right toasts.
+expect_pass 'mako: Now playing criteria is quoted' grep -qF 'app-name=\"Now playing\"' modules/desktop/shell.nix
+expect_pass 'mako: Now playing sits at the top centre' grep -qF 'anchor = "top-center"' modules/desktop/shell.nix
+expect_pass 'mako: Now playing keeps the top margin' grep -qF 'margin = 48;' modules/desktop/shell.nix
+expect_pass 'mako: Peek criteria exists' grep -qF 'app-name=Peek' modules/desktop/shell.nix
+expect_pass 'mako: Now playing uses the smaller card' grep -qF 'width = 300' modules/desktop/shell.nix
+expect_pass 'mako: Now playing card has a smaller height' grep -qF 'height = 104' modules/desktop/shell.nix
+expect_pass 'mako: Now playing shows the smaller cover' grep -qF 'max-icon-size = 48' modules/desktop/shell.nix
+# shellcheck disable=SC2016 # literal Nix interpolation in the source text
+expect_pass 'mako: Now playing uses 11 pt sans' grep -qF 'font = "${sans} 11"' modules/desktop/shell.nix
+expect_fail 'mako: Now playing title span is gone' grep -qF '13312' modules/desktop/shell.nix
+expect_fail 'mako: Now playing countdown is not small' grep -qF '<small>%r</small>' modules/desktop/shell.nix
+expect_pass 'mako: Now playing timeout is 3 s' grep -qF 'default-timeout = 3000' modules/desktop/shell.nix
+np_block=$(sed -n '/"app-name=\\"Now playing\\"" = {/,/^          };/p' modules/desktop/shell.nix)
+expect_pass 'mako: Now playing text is centred' grep -qF 'text-alignment = "center"' <<<"$np_block"
+expect_fail 'mako: Now playing has no countdown specifier' grep -qF '%r' <<<"$np_block"
+expect_pass 'mako: Peek width matches the 224 px art' grep -qF 'width = 248' modules/desktop/shell.nix
+expect_pass 'mako: Peek height has text room' grep -qF 'height = 360' modules/desktop/shell.nix
+expect_pass 'mako: Peek art is 224 px' grep -qF 'max-icon-size = 224' modules/desktop/shell.nix
+# shellcheck disable=SC2016 # literal Nix interpolation in the source text
+expect_pass 'mako: Peek uses 12 pt sans' grep -qF 'font = "${sans} 12"' modules/desktop/shell.nix
+expect_fail 'mako: Peek body is not small' grep -qF '<small>%b</small>' modules/desktop/shell.nix
+expect_pass 'mako: normal toasts sit below the bar on the right' grep -qF 'margin = "48,8,8,8"' modules/desktop/shell.nix
+# shellcheck disable=SC2016 # literal Nix interpolation in the source text
+expect_pass 'mako: normal toasts use the larger sans font' grep -qF 'mkForce "${sans} 14"' modules/desktop/shell.nix
+expect_pass 'mako: normal toasts use the smaller icon' grep -qF 'max-icon-size = 40' modules/desktop/shell.nix
+expect_pass 'mako: normal toasts pause on hover' grep -qF 'pause-on-hover = true' modules/desktop/shell.nix
+expect_pass 'mako: OSD does not pause on hover' grep -qF 'pause-on-hover = false' modules/desktop/shell.nix
+# shellcheck disable=SC2016 # literal Nix interpolation in the source text
+expect_pass 'mako: normal notifications use the OSD progress colour' grep -qF 'progress-color = pkgs.lib.mkForce "over ${color "base07"}"' modules/desktop/shell.nix
+check 'mako: normal toasts align right' '1' "$(grep -c 'text-alignment = "right"' modules/desktop/shell.nix)"
+peek_block=$(sed -n '/"app-name=Peek" = {/,/^          };/p' modules/desktop/shell.nix)
+expect_pass 'mako: Peek text is centred' grep -qF 'text-alignment = "center"' <<<"$peek_block"
+# shellcheck disable=SC2016 # literal Nix interpolation in the source text
+expect_pass 'mako: OSD progress is dark' grep -qF 'progress-color = "over ${color "base07"}"' modules/desktop/shell.nix
+expect_pass 'mako: toasts show the countdown specifier' grep -qF '%r' modules/desktop/shell.nix
+expect_pass 'mako: local timeout patch adds %r' grep -qF "case 'r':" modules/desktop/mako-timeout.patch
+expect_pass 'mako: patch adds pause-on-hover' grep -qF 'pause-on-hover' modules/desktop/mako-timeout.patch
+expect_pass 'mako: patch shows remaining seconds' grep -qF 's left</small>' modules/desktop/mako-timeout.patch
+expect_fail 'mako: patch has no hash bar' grep -qF "line[pos++] = '#'" modules/desktop/mako-timeout.patch
+expect_fail 'mako: patch does not measure hash text' grep -qF 'countdown_text_width' modules/desktop/mako-timeout.patch
+expect_pass 'mako: patch draws a timeout progress fill' grep -qF 'progress = (int)(remaining_ms * 100 / notif->timeout_total);' modules/desktop/mako-timeout.patch
+expect_pass 'mako: timeout fill drains from the left' grep -qF 'progress_x += progress_area_width - progress_width;' modules/desktop/mako-timeout.patch
+expect_pass 'mako: timeout fill needs the %r format' grep -qF 'strstr(style->format, "%r")' modules/desktop/mako-timeout.patch
+expect_pass 'mako: patch redraws the countdown every second' grep -qF 'event_loop, 1000,' modules/desktop/mako-timeout.patch
+expect_fail 'mako: patch does not redraw every 100 ms' grep -qF 'event_loop, 100,' modules/desktop/mako-timeout.patch
+expect_fail 'mako: patch no longer uses the fixed five-hash bar' grep -qF 'remaining_ms * 5' modules/desktop/mako-timeout.patch
+expect_pass 'mako: patch tracks hover around hotspots' grep -qF 'update_pointer_hover' modules/desktop/mako-timeout.patch
+expect_pass 'mako: patch centres top-icon text once' grep -qF 'if (style->text_alignment == PANGO_ALIGN_LEFT) {' modules/desktop/mako-timeout.patch
+expect_pass 'mako: mako restarts when the config changes' grep -qF 'config.xdg.configFile."mako/config".source' modules/desktop/shell.nix
+expect_fail 'waybar: workspaces have no window-rewrite' grep -qF 'window-rewrite' modules/desktop/shell.nix
+expect_pass 'waybar: workspaces use the plain id format' grep -qF 'format = "{id}"' modules/desktop/shell.nix
+# shellcheck disable=SC2016 # literal Nix interpolation in the source text
+expect_pass 'waybar: workspace highlight uses a background' grep -qF 'background: ${color "base02"}' modules/desktop/shell.nix
+expect_pass 'waybar: workspace hover uses workspace-hover' grep -qF 'button.workspace-hover' modules/desktop/shell.nix
+expect_pass 'waybar: now-playing uses the custom JSON module' grep -qF 'bar-status.sh music' modules/desktop/shell.nix
+expect_pass 'waybar: now-playing escapes Pango markup' grep -qF 'escape = true' modules/desktop/shell.nix
+expect_pass 'waybar: CPU uses the custom module' grep -qF 'bar-status.sh cpu' modules/desktop/shell.nix
+expect_pass 'waybar: RAM uses the custom module' grep -qF 'bar-status.sh ram' modules/desktop/shell.nix
+# shellcheck disable=SC2016 # literal Nix interpolation in the source text
+expect_pass 'waybar: CPU stats open on click' grep -qF 'on-click = "${scripts}/bar-status.sh cpu-click"' modules/desktop/shell.nix
+# shellcheck disable=SC2016 # literal Nix interpolation in the source text
+expect_pass 'waybar: RAM stats open on click' grep -qF 'on-click = "${scripts}/bar-status.sh ram-click"' modules/desktop/shell.nix
+check 'waybar: CPU and RAM poll every 10 s' '2' "$(grep -c 'interval = 10;' modules/desktop/shell.nix | tr -d ' ')"
+check 'waybar: VPN polls every 30 s' '1' "$(grep -c 'interval = 30;' modules/desktop/shell.nix | tr -d ' ')"
+expect_fail 'waybar: no 5 s polling remains' grep -qF 'interval = 5;' modules/desktop/shell.nix
+expect_fail 'waybar: no 2 s DND polling remains' grep -qF 'interval = 2;' modules/desktop/shell.nix
+expect_pass 'waybar: DND refreshes on signal 9' grep -qF 'signal = 9' modules/desktop/shell.nix
+check 'waybar: hover tooltips are disabled on five modules' '5' "$(grep -c 'tooltip = false' modules/desktop/shell.nix | tr -d ' ')"
+expect_pass 'waybar: stats modules disable hover tooltips' grep -qF 'tooltip = false' modules/desktop/shell.nix
+expect_pass 'waybar: restarts when config or style changes' grep -qF 'X-Restart-Triggers' modules/desktop/shell.nix
+expect_pass 'session: now-playing restarts when the script changes' grep -qF 'X-Restart-Triggers' modules/desktop/session.nix
+expect_pass 'hyprland: SUPER+N signals Waybar 9' grep -qF 'pkill -RTMIN+9 -x .waybar-wrapped' modules/desktop/hyprland.lua
+expect_pass 'now-playing: signals the wrapped Waybar process' grep -qF 'pkill -RTMIN+8 -x .waybar-wrapped' modules/desktop/scripts/now-playing.sh
+expect_pass 'waybar: do-not-disturb bell is larger' grep -qF '#custom-dnd { font-size: 16pt; }' modules/desktop/shell.nix
+expect_pass 'yapfast: Hyprland skips winit gain_focus' grep -qF 'gain_focus would leave the window marked urgent' modules/apps/yapfast-hyprland-focus.patch
+expect_pass 'yapfast: Hyprland focus retries for a new window' grep -qF 'for attempt in 0..10' modules/apps/yapfast-hyprland-focus.patch
+expect_pass 'nightcap: Mac desktop entry is labelled' grep -qF 'Name=Nightcap (Mac)' modules/gaming/games.nix
+expect_pass 'nightcap: Android desktop entry is labelled' grep -qF 'Name=Nightcap (Android)' modules/gaming/games.nix
+expect_pass 'now-playing: playing prefix uses the Nerd Font play icon' grep -qF "prefix=' '" modules/desktop/scripts/now-playing.sh
+expect_pass 'now-playing: paused prefix uses the Nerd Font pause icon' grep -qF "prefix=' '" modules/desktop/scripts/now-playing.sh
+expect_pass 'bar-status: fallback playing prefix uses the Nerd Font play icon' grep -qF "prefix=' '" modules/desktop/scripts/bar-status.sh
+expect_pass 'bar-status: fallback paused prefix uses the Nerd Font pause icon' grep -qF "prefix=' '" modules/desktop/scripts/bar-status.sh
+expect_pass 'bar-status: tries the booted system nvidia-smi' grep -qF '/run/booted-system/sw/bin/nvidia-smi' modules/desktop/scripts/bar-status.sh
+expect_pass 'bar-status: accepts decimal nvidia-smi values' grep -qF '([.][0-9]+)?' modules/desktop/scripts/bar-status.sh
+# The host smoke test must name the units that replaced Quickshell and the old agent.
+expect_pass 'post-switch: checks top bar, side peek, wallpaper and polkit-gnome' grep -qF 'waybar side-peek mako wallpaper polkit-gnome' scripts/post-switch.sh
 
 echo "== $passed passed, $failed failed =="
 [ "$failed" -eq 0 ]
