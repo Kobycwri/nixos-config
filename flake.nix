@@ -45,9 +45,9 @@
       url = "github:AceSLS/SLSsteam";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Local GTK Roblox launcher (own repository at ~/Projects/roblox-launcher).
+    # Local GTK Roblox launcher (own git repository at ~/Projects/roblox-launcher).
     roblox-launcher = {
-      url = "path:/home/main/Projects/roblox-launcher";
+      url = "git+file:///home/main/Projects/roblox-launcher?ref=main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

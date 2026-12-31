@@ -118,16 +118,20 @@ All inputs are pinned in `flake.lock`. Only two keep their own `nixpkgs`:
 kernel and Proton off local compiles) and `yapfast` (no cache and a large Rust
 tree). Everything else follows the root `nixpkgs`: `home-manager`, `stylix`,
 `llm-agents`, `nix-index-database`, `quadra`, `nightcap`, `nightcap-android`,
-`sls-steam` and `roblox-launcher`. `roblox-launcher` is the local project at
-`~/Projects/roblox-launcher` (`path:/home/main/Projects/roblox-launcher`).
+`sls-steam` and `roblox-launcher`. `roblox-launcher` is the local git project
+at `~/Projects/roblox-launcher`
+(`git+file:///home/main/Projects/roblox-launcher?ref=main`); only committed
+files on `main` are used. Commit there, then run
+`nix flake update roblox-launcher` to move the lock.
 ASSella is not an input: `modules/gaming/steam.nix` fetches and wraps its
 pinned release AppImage directly. Fleasion is not an input either:
 `modules/gaming/fleasion.nix` fetches its pinned Linux release binary directly.
 Kari is handled the same way in `modules/apps/kari.nix`.
 
 Update selectively: `nix flake update nixpkgs` bumps the root package set and
-everything that follows it; `chaotic` and `yapfast` only move when named. A bare
-`nix flake update` defeats the pins. More detail in [docs/flake.md](docs/flake.md).
+everything that follows it; `chaotic`, `yapfast` and `roblox-launcher` only move
+when named. A bare `nix flake update` defeats the pins. More detail in
+[docs/flake.md](docs/flake.md).
 
 ## GitHub token
 
